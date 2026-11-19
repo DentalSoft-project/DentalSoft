@@ -1,1 +1,9 @@
 # Copy this file to application.properties and fill in local values.
+dataSource.driver=com.mysql.cj.jdbc.Driver
+dataSource.url=jdbc:mysql://localhost:3306/dentalsoftbd
+dataSource.user=root
+dataSource.pass=CHANGE_ME
+# Optionnel : chemin complet de mysqldump s'il n'est pas dans le PATH
+# backup.mysqldump=C:/Program Files/MySQL/MySQL Server 8.0/bin/mysqldump.exe
+# Optionnel : dossier des sauvegardes (défaut : backups)
+# backup.dir=backups

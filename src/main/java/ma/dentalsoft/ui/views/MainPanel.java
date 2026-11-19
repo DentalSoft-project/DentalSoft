@@ -6,6 +6,7 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.util.List;
+import java.util.function.Supplier;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -36,6 +37,10 @@ public class MainPanel extends JPanel {
             new Entree("CAISSE", "Caisse", Permission.GERER_CAISSE),
             new Entree("UTILISATEURS", "Utilisateurs", Permission.GERER_UTILISATEURS),
             new Entree("ROLES", "Rôles et permissions", Permission.GERER_ROLES),
+            // --- M2 (Khalil) : référentiels, audit, sauvegardes ---
+            new Entree("REFERENTIELS", "Référentiels", Permission.GERER_UTILISATEURS),
+            new Entree("LOGS", "Journal d'audit", Permission.GERER_UTILISATEURS),
+            new Entree("SAUVEGARDES", "Sauvegardes", Permission.GERER_UTILISATEURS),
             new Entree("PROFIL", "Mon profil", null));
 
     private final CardLayout cartes = new CardLayout();
@@ -95,8 +100,20 @@ public class MainPanel extends JPanel {
         return switch (entree.cle()) {
             case "ACCUEIL" -> texteCentre("Bienvenue, " + session.getUtilisateur().getPrenom() + " !");
             case "PROFIL" -> new ProfilPanel(session);
+            case "REFERENTIELS" -> securise(ReferentielsPanel::new);
+            case "LOGS" -> securise(LogsPanel::new);
+            case "SAUVEGARDES" -> securise(SauvegardePanel::new);
             default -> texteCentre("Module « " + entree.libelle() + " » : à venir.");
         };
+    }
+
+    /** Si un écran échoue à s'initialiser (base, configuration), on affiche l'erreur à sa place. */
+    private JComponent securise(Supplier<JComponent> fabrique) {
+        try {
+            return fabrique.get();
+        } catch (RuntimeException ex) {
+            return texteCentre("Écran indisponible : " + ex.getMessage());
+        }
     }
 
     private JComponent texteCentre(String texte) {
