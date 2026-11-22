@@ -22,3 +22,4 @@ SOURCE src/main/resources/db/schema/08_paiements.sql;
 SOURCE src/main/resources/db/schema/09_caisse.sql;
 SOURCE src/main/resources/db/schema/10_notifications.sql;
 SOURCE src/main/resources/db/schema/11_vues_financieres.sql;
+SOURCE src/main/resources/db/schema/12_lignes_facture.sql;
