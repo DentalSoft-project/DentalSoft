@@ -10,5 +10,5 @@ public record ConsultationMontantsDTO(long consultationId, long dossierId, Strin
         interventions = List.copyOf(interventions);
     }
 
-    public record Ligne(int quantite, BigDecimal prixUnitaire) { }
+    public record Ligne(String libelleActeSnapshot, int quantite, BigDecimal prixUnitaire) { }
 }

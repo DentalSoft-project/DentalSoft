@@ -1,8 +1,11 @@
 package ma.dentalsoft.service.api;
 
 import ma.dentalsoft.dto.ApercuFactureDTO;
-import ma.dentalsoft.domain.Facture;
+import ma.dentalsoft.dto.FactureDTO;
+import ma.dentalsoft.dto.LigneFactureDTO;
 import ma.dentalsoft.exceptions.DentalSoftException;
+
+import java.util.List;
 
 public interface FactureService {
 
@@ -14,9 +17,27 @@ public interface FactureService {
     ApercuFactureDTO previsualiserFacture(Long consultationId);
 
     /**
-     * Crée un brouillon depuis une consultation TERMINEE persistée avec interventions.
+     * Crée un brouillon de facture et ses lignes figées depuis une consultation TERMINEE persistée.
      * Le numéro est fourni explicitement : aucune convention automatique imposée.
      * Le total est recalculé en transaction, jamais repris depuis l'aperçu mémoire.
      */
-    Facture genererBrouillon(Long consultationId, String numero) throws DentalSoftException;
+    FactureDTO genererBrouillon(Long consultationId, String numero) throws DentalSoftException;
+
+    /** Valide une facture BROUILLON et met à jour la situation financière associée. */
+    FactureDTO validerFacture(Long factureId) throws DentalSoftException;
+
+    /** Annule une facture sans paiement enregistré en exigeant un motif. */
+    FactureDTO annulerFacture(Long factureId, String motifAnnulation) throws DentalSoftException;
+
+    /** Retourne une facture par son identifiant. */
+    FactureDTO obtenirFacture(Long factureId) throws DentalSoftException;
+
+    /** Retourne la facture associée à une consultation. */
+    FactureDTO obtenirFactureParConsultation(Long consultationId) throws DentalSoftException;
+
+    /** Liste les factures existantes, de la plus récente à la plus ancienne. */
+    List<FactureDTO> listerFactures() throws DentalSoftException;
+
+    /** Retourne les lignes figées d'une facture ordonnées par position. */
+    List<LigneFactureDTO> listerLignesFacture(Long factureId) throws DentalSoftException;
 }

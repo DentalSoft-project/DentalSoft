@@ -11,6 +11,7 @@ public class Facture extends BaseEntity {
     private final LocalDateTime dateFacture;
     private final BigDecimal total;
     private final String statut;
+    private String motifAnnulation;
 
     public Facture(Long consultationId, Long situationFinanciereId, String numero,
                    LocalDateTime dateFacture, BigDecimal total, String statut) {
@@ -28,4 +29,7 @@ public class Facture extends BaseEntity {
     public LocalDateTime getDateFacture() { return dateFacture; }
     public BigDecimal getTotal() { return total; }
     public String getStatut() { return statut; }
+    public String getMotifAnnulation() { return motifAnnulation; }
+
+    public void setMotifAnnulation(String motifAnnulation) { this.motifAnnulation = motifAnnulation; }
 }

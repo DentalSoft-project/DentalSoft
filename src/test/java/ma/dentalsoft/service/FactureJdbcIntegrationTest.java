@@ -4,6 +4,7 @@ import ma.dentalsoft.domain.Facture;
 import ma.dentalsoft.domain.Permission;
 import ma.dentalsoft.domain.Role;
 import ma.dentalsoft.domain.Utilisateur;
+import ma.dentalsoft.dto.FactureDTO;
 import ma.dentalsoft.exceptions.DatabaseException;
 import ma.dentalsoft.exceptions.ValidationException;
 import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcFactureRepository;
@@ -116,14 +117,14 @@ class FactureJdbcIntegrationTest {
     void persiste850Depuis400Et450AvecLeBonDossierEtAuteur() throws Exception {
         intervention(1, "400.00");
         intervention(1, "450.00");
-        Facture facture = service().genererBrouillon(consultationId, numero());
-        assertNotNull(facture.getId());
-        assertEquals(new BigDecimal("850.00"), facture.getTotal());
-        assertEquals("BROUILLON", facture.getStatut());
+        FactureDTO facture = service().genererBrouillon(consultationId, numero());
+        assertNotNull(facture.id());
+        assertEquals(new BigDecimal("850.00"), facture.total());
+        assertEquals("BROUILLON", facture.statut());
         try (var cn = connexion()) {
             var relue = new JdbcFactureRepository().trouverParConsultation(cn, consultationId).orElseThrow();
-            assertEquals(facture.getId(), relue.getId());
-            assertEquals(facture.getNumero(), relue.getNumero());
+            assertEquals(facture.id(), relue.getId());
+            assertEquals(facture.numero(), relue.getNumero());
             assertEquals(new BigDecimal("850.00"), relue.getTotal());
             assertEquals(auteurId, relue.getCreePar());
             assertEquals(dossierId, scalaire(cn,
@@ -137,7 +138,99 @@ class FactureJdbcIntegrationTest {
     void tientCompteDesQuantitesSansUtiliserLePrixDuCatalogue() throws Exception {
         intervention(3, "0.10");
         ouvrirSession("MEDECIN", Set.of(Permission.GERER_CAISSE));
-        assertEquals(new BigDecimal("0.30"), service().genererBrouillon(consultationId, numero()).getTotal());
+        assertEquals(new BigDecimal("0.30"), service().genererBrouillon(consultationId, numero()).total());
+    }
+
+    @Test
+    void persisteEtLitLesLignesFigéesSansImpactSiCatalogueChange() throws Exception {
+        intervention(1, "400.00");
+        intervention(2, "225.00");
+        FactureDTO facture = service().genererBrouillon(consultationId, numero());
+
+        // Modifier le prix catalogue après coup ne doit pas affecter les lignes figées (RG-09).
+        try (var cn = connexion(); var ps = cn.prepareStatement("UPDATE acte SET prix_base = 1234.00 WHERE id = ?")) {
+            ps.setLong(1, acteId);
+            ps.executeUpdate();
+        }
+
+        var lignes = service().listerLignesFacture(facture.id());
+        assertEquals(2, lignes.size());
+        assertEquals(1, lignes.get(0).position());
+        assertEquals("Acte fictif appliqué", lignes.get(0).libelleActeSnapshot());
+        assertEquals(1, lignes.get(0).quantite());
+        assertEquals(new BigDecimal("400.00"), lignes.get(0).prixUnitaire());
+        assertEquals(new BigDecimal("400.00"), lignes.get(0).sousTotal());
+
+        assertEquals(2, lignes.get(1).position());
+        assertEquals(2, lignes.get(1).quantite());
+        assertEquals(new BigDecimal("225.00"), lignes.get(1).prixUnitaire());
+        assertEquals(new BigDecimal("450.00"), lignes.get(1).sousTotal());
+    }
+
+    @Test
+    void valideBrouillonMetAJourSfEtRefuseDoubleValidation() throws Exception {
+        intervention(1, "400.00");
+        intervention(1, "450.00");
+        FactureDTO brouillon = service().genererBrouillon(consultationId, numero());
+        assertEquals("BROUILLON", brouillon.statut());
+
+        FactureDTO validee = service().validerFacture(brouillon.id());
+        assertEquals("VALIDEE", validee.statut());
+        assertEquals(new BigDecimal("850.00"), validee.total());
+        assertEquals(new BigDecimal("0.00"), validee.totalPaye());
+        assertEquals(new BigDecimal("850.00"), validee.reste());
+        assertEquals("NON_PAYEE", validee.statutReglement());
+
+        try (var cn = connexion()) {
+            assertEquals(850, scalaire(cn,
+                    "SELECT total_actes FROM situation_financiere WHERE id = ?", validee.situationFinanciereId()));
+            assertEquals(850, scalaire(cn,
+                    "SELECT credit FROM situation_financiere WHERE id = ?", validee.situationFinanciereId()));
+        }
+
+        assertThrows(ValidationException.class, () -> service().validerFacture(brouillon.id()));
+    }
+
+    @Test
+    void annuleFactureValideeAjusteSfEtRefuseSiPaiementOuMotifInvalide() throws Exception {
+        intervention(1, "850.00");
+        FactureDTO validee = service().validerFacture(service().genererBrouillon(consultationId, numero()).id());
+
+        assertThrows(ValidationException.class, () -> service().annulerFacture(validee.id(), "   "));
+
+        FactureDTO annulee = service().annulerFacture(validee.id(), "Erreur de saisie");
+        assertEquals("ANNULEE", annulee.statut());
+        assertEquals("Erreur de saisie", annulee.motifAnnulation());
+
+        try (var cn = connexion()) {
+            assertEquals(0, scalaire(cn,
+                    "SELECT total_actes FROM situation_financiere WHERE id = ?", annulee.situationFinanciereId()));
+            assertEquals(0, scalaire(cn,
+                    "SELECT credit FROM situation_financiere WHERE id = ?", annulee.situationFinanciereId()));
+        }
+
+        // Déjà annulée : refusée.
+        assertThrows(ValidationException.class, () -> service().annulerFacture(annulee.id(), "Doublon"));
+
+        // Nouvelle consultation/facture avec paiement existant : annulation refusée.
+        preparer();
+        intervention(1, "500.00");
+        FactureDTO payeePartiellement = service().validerFacture(service().genererBrouillon(consultationId, numero()).id());
+        try (var cn = connexion()) {
+            inserer(cn, """
+                    INSERT INTO paiement (facture_id, auteur_id, reference, montant, mode)
+                    VALUES (?, ?, ?, 100.00, 'ESPECES')
+                    """, payeePartiellement.id(), auteurId, UUID.randomUUID().toString());
+        }
+        assertThrows(ValidationException.class,
+                () -> service().annulerFacture(payeePartiellement.id(), "Tentative annulation"));
+
+        var relue = service().obtenirFacture(payeePartiellement.id());
+        assertEquals(new BigDecimal("100.00"), relue.totalPaye());
+        assertEquals(new BigDecimal("400.00"), relue.reste());
+        assertEquals("PARTIELLEMENT_PAYEE", relue.statutReglement());
+        assertEquals(relue.id(), service().obtenirFactureParConsultation(consultationId).id());
+        assertFalse(service().listerFactures().isEmpty());
     }
 
     @Test
@@ -160,7 +253,7 @@ class FactureJdbcIntegrationTest {
         assertThrows(ValidationException.class, () -> service().genererBrouillon(consultationId, numero()));
         verifierAucuneEcriture();
         intervention(1, "0.00");
-        assertEquals(new BigDecimal("0.00"), service().genererBrouillon(consultationId, numero()).getTotal());
+        assertEquals(new BigDecimal("0.00"), service().genererBrouillon(consultationId, numero()).total());
     }
 
     @Test
@@ -217,7 +310,7 @@ class FactureJdbcIntegrationTest {
                     VALUES (?, 100.00, 30.00, 70.00)
                     """, dossierId);
         }
-        assertEquals(sfId, service().genererBrouillon(consultationId, numero()).getSituationFinanciereId());
+        assertEquals(sfId, service().genererBrouillon(consultationId, numero()).situationFinanciereId());
         try (var cn = connexion()) {
             assertEquals(70, scalaire(cn, "SELECT credit FROM situation_financiere WHERE id = ?", sfId));
         }
