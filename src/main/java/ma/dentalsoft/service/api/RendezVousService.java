@@ -5,6 +5,7 @@ import ma.dentalsoft.dto.RendezVousRow;
 import ma.dentalsoft.exceptions.DentalSoftException;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -48,4 +49,10 @@ public interface RendezVousService {
      * Récupère les jours indisponibles d'un médecin pour un mois.
      */
     List<LocalDate> getJoursIndisponibles(Long medecinId, int annee, int mois) throws DentalSoftException;
+
+    /**
+     * Déplace un RDV existant vers un nouveau créneau.
+     * Vérifie les conflits et l'indisponibilité du médecin.
+     */
+    RendezVous deplacerRendezVous(Long rdvId, LocalDateTime nouveauDebut, LocalDateTime nouvelleFin) throws DentalSoftException;
 }
