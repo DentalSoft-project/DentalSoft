@@ -1,6 +1,7 @@
 package ma.dentalsoft.service.api;
 
 import ma.dentalsoft.domain.RendezVous;
+import ma.dentalsoft.dto.CreneauDisponibleDTO;
 import ma.dentalsoft.dto.RendezVousRow;
 import ma.dentalsoft.exceptions.DentalSoftException;
 
@@ -55,4 +56,20 @@ public interface RendezVousService {
      * Vérifie les conflits et l'indisponibilité du médecin.
      */
     RendezVous deplacerRendezVous(Long rdvId, LocalDateTime nouveauDebut, LocalDateTime nouvelleFin) throws DentalSoftException;
+
+    /**
+     * Récupère la liste des créneaux disponibles pour un médecin à une date donnée.
+     * Un créneau est considéré comme disponible s'il n'y a pas de RDV et si le jour n'est pas indisponible.
+     */
+    List<CreneauDisponibleDTO> getCreneauxDisponibles(Long medecinId, LocalDate date) throws DentalSoftException;
+
+    /**
+     * Ajoute un jour d'indisponibilité pour un médecin.
+     */
+    void ajouterJourIndisponible(Long medecinId, LocalDate dateJour, String motif) throws DentalSoftException;
+
+    /**
+     * Supprime un jour d'indisponibilité.
+     */
+    void supprimerJourIndisponible(Long jourIndisponibleId) throws DentalSoftException;
 }
