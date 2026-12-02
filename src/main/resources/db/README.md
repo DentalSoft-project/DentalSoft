@@ -1,6 +1,6 @@
 # Schéma MySQL DentalSoft
 
-Schéma d'installation neuve : **28 tables et une vue**, avec un rôle obligatoire par utilisateur. MySQL **8.0.16+**, InnoDB, utf8mb4_unicode_ci. Le schéma doit être relu par les responsables des modules avant intégration ; les écarts restant à arbitrer sont listés ci-dessous.
+Schéma d'installation neuve : **30 tables et une vue**, avec un rôle obligatoire par utilisateur. MySQL **8.0.16+**, InnoDB, utf8mb4_unicode_ci. Le schéma doit être relu par les responsables des modules avant intégration ; les écarts restant à arbitrer sont listés ci-dessous.
 
 ## Installation
 
@@ -12,7 +12,9 @@ mysql --default-character-set=utf8mb4 -u <utilisateur> -p -e "SOURCE src/main/re
 
 Le point d'entrée exécute les fichiers ci-dessous dans l'ordre. `SOURCE` est une commande du client MySQL ; ce fichier ne peut pas être envoyé tel quel à JDBC. Le mode `-e` s'arrête sur erreur ; ne pas utiliser `--force`.
 
-La base cible est `dentalsoftbd`. L'installation ne supprime aucune table et n'insère aucun compte. Elle échoue si les tables existent déjà : ce n'est ni une migration ni un script de réinitialisation. Aucun script de migration d'une base existante n'est fourni dans ce lot.
+La base cible est `dentalsoftbd`. L'installation ne supprime aucune table et n'insère aucun compte. Elle échoue si les tables existent déjà : ce n'est ni une migration ni un script de réinitialisation.
+
+Pour une base utilisant le schéma précédent, la migration additive `migrations/20261119_lignes_facture_notifications.sql` ajoute uniquement `ligne_facture` et `notification.date_lecture`. Elle se lance avec le client mysql depuis la racine, une seule fois, après vérification que les deux ajouts sont absents ; ne pas l'exécuter après l'installation neuve actualisée. Tester sur une copie jetable et obtenir l'autorisation avant application à une base partagée. Le DDL effectue des commits implicites ; inspecter tout échec partiel avant de reprendre. Aucun détail historique de facture n'est reconstruit automatiquement ; les notifications existantes deviennent non lues.
 
 Les données fictives de développement sont optionnelles, une seule fois après l'installation :
 
@@ -49,8 +51,10 @@ Ordre de développement : `install.sql`, puis `seed/dev_seed.sql`, puis éventue
 | `10_notifications.sql` | notification |
 | `11_vues_financieres.sql` | v_facture_reglement : total payé, reste et statut de règlement calculés |
 | `12_audit_sessions.sql` | session_utilisateur, journal_audit append-only |
+| `12_lignes_facture.sql` | ligne_facture : détails facturés figés, liés uniquement à la facture |
+| `12_audit_sauvegarde.sql` | sauvegarde; le journal d'audit partagé est créé par `12_audit_sessions.sql` |
 
-Les définitions sont uniquement dans les treize fichiers `schema/*.sql` ; `install.sql` ne les duplique pas. Le script 00 crée la base et le cabinet avant les catalogues et utilisateurs ; l'ordre garantit aussi la création des consultations avant les factures.
+Les définitions sont uniquement dans les quinze fichiers `schema/*.sql` ; `install.sql` ne les duplique pas. Le script 00 crée la base et le cabinet avant les catalogues et utilisateurs ; l'ordre garantit aussi la création des consultations avant les factures.
 
 ## Provenance du modèle
 
@@ -75,6 +79,8 @@ Le diagramme blanc fournit la structure de référence. Le diagramme sombre four
 - Le service vérifie l'appartenance au cabinet selon le rôle. Un CHECK SQL ne peut pas lire roles.code et aucun identifiant numérique de rôle n'est supposé. La FK cabinet utilise ON UPDATE CASCADE comme les autres liens.
 - Dossier unique par patient et SF unique par dossier. Leur existence immédiate, lorsqu'elle est requise, dépend de la transaction de création côté service : une FK seule ne crée pas l'enfant.
 - `consultation.rdv_id` est facultatif et unique ; `facture.consultation_id` est obligatoire et unique. Aucune association directe facture/intervention.
+- Ajout M6 autorisé le 19/11/2026 : `ligne_facture` conserve libellé, quantité et prix appliqués propres à la facture, indépendants du catalogue et des interventions. Position positive unique par facture, quantité positive et prix non négatif ; sous-total calculé quantité × prix, sans duplication stockée. Le service devra créer facture/lignes atomiquement, vérifier le total et interdire la modification des lignes validées. Le DDL seul ne les rend pas immuables ; le Java existant ne remplit pas encore ces lignes.
+- `notification.date_lecture` NULL signifie non lue ; une date signifie lue. Le service devra contrôler le destinataire avant modification. Aucune préférence de widgets ajoutée.
 - États de consultation EN_COURS/TERMINEE/ANNULEE ; TERMINEE représente la validation permettant la facturation, suivant la décision approuvée pour ce schéma. Cela ne crée pas l'opération de clôture dans le service existant.
 - Statuts documentaires facture BROUILLON/VALIDEE/ANNULEE. Le statut de règlement et les montants payé/reste sont exposés par `v_facture_reglement`, sans les stocker une deuxième fois dans facture. Le service ne doit pas accepter de paiement sur une facture inéligible.
 - SF persistée : `total_actes` désigne le total des factures VALIDEE, `total_paye` les paiements associés et `credit` le reste dû. Le CHECK impose la cohérence arithmétique de la ligne, pas sa correspondance avec les autres tables.
@@ -121,8 +127,12 @@ mysql --default-character-set=utf8mb4 -u <utilisateur> -p -e "SOURCE src/test/re
 
 Le script exige une base fraîche avec le seed de comptes, avec ou sans le catalogue fictif : il crée ses propres fixtures dans une transaction, contrôle les erreurs MySQL attendues puis annule ces fixtures. Les catalogues préchargés sont conservés. Il crée et supprime deux procédures de test. Si un contrôle échoue, abandonner l'instance de test plutôt que continuer sur une base partagée.
 
-La validation locale du 15/11/2026 concernait le schéma antérieur au script 12 : MySQL Community Server **8.4.13**, instance temporaire du build, configuration indépendante de celle de l'application, écoute limitée à 127.0.0.1. Installation et seed réussis à cette date : **26 tables, 35 FK, 1 vue, 3 utilisateurs avec rôle obligatoire** ; **36 contrôles** avaient réussi. Ces résultats ne valident pas les nouvelles tables de session et d'audit.
+La validation locale du 15/11/2026 concernait le schéma antérieur aux scripts 12 : MySQL Community Server **8.4.13**, instance temporaire du build, configuration indépendante de celle de l'application, écoute limitée à 127.0.0.1. Installation et seed réussis à cette date : **26 tables, 35 FK, 1 vue, 3 utilisateurs avec rôle obligatoire** ; **36 contrôles** avaient réussi. Ces résultats ne valident pas les nouveaux scripts d'audit, de sauvegarde et de lignes de facture.
 
-L'installation réorganisée en douze scripts et le seed de catalogues avaient ensuite été exécutés dans l'instance jetable : **36 contrôles réussis avec les catalogues préchargés**. Après rollback des fixtures, les trois actes, trois antécédents et trois médicaments sont conservés, sans patient, consultation, facture ou paiement. Prix fictifs et valeurs NULL des codes de médicaments vérifiés ; serveur de test arrêté proprement. Aucun test Maven ni lancement applicatif n'avait été effectué pour ces données SQL.
+L'installation réorganisée en scripts et le seed de catalogues avaient ensuite été exécutés dans l'instance jetable : **36 contrôles réussis avec les catalogues préchargés**. Après rollback des fixtures, les trois actes, trois antécédents et trois médicaments sont conservés, sans patient, consultation, facture ou paiement. Prix fictifs et valeurs NULL des codes de médicaments vérifiés ; serveur de test arrêté proprement. Aucun test Maven ni lancement applicatif n'avait été effectué pour ces données SQL.
 
-Cette preuve concerne le SQL sous MySQL 8.4.13. Elle ne prouve ni exécution sur toutes les versions 8.0, ni fonctionnement Swing/JDBC, ni concurrence, droits ou transactions des services. Pour la fusion actuelle, `mvn -DskipTests test` compile le projet et 53 tests isolés sans base ont réussi. Les tests dépendants de MySQL et le lancement de l'application restent à valider avec une base de test configurée.
+Cette preuve concerne le SQL sous MySQL 8.4.13. Elle ne prouve ni exécution sur toutes les versions 8.0, ni fonctionnement Swing/JDBC, ni concurrence, droits ou transactions des services. Aucun test Maven requis pour ces seuls fichiers SQL/documentaires ; l'application Java n'a pas été exécutée.
+
+Validation historique des ajouts M6 du 19/11/2026 sur deux instances MySQL **8.4.13 jetables**, indépendantes de la configuration applicative : **51 contrôles réussis** après installation neuve (27 tables), puis **51 contrôles réussis** après installation du schéma précédent et migration additive. Le second passage adapte uniquement les comptages finaux aux deux fixtures historiques conservées (un patient/dossier/facture et une notification). Vérifications : détails figés malgré modification des sources, quantité/prix/position, FK et protection du parent, unicité de position, lecture/non-lecture et rollback. La facture historique conserve numéro, total 123.45 et statut BROUILLON ; la notification historique conserve son message et reçoit date_lecture NULL. Aucun backfill de lignes effectué. Serveurs arrêtés ; aucun test Java/Swing ni base partagée modifiée.
+
+Le schéma final à 30 tables résulte de la combinaison des migrations M1, M2 et M6. La validation MySQL ci-dessus est antérieure à cette combinaison ; exécuter `schema_checks.sql` uniquement sur une instance jetable pour la vérifier.

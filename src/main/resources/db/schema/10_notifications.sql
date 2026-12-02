@@ -13,6 +13,7 @@ SET NAMES utf8mb4;
 
 -- ----------------------------------------------------------------------------
 -- Notifications ; un destinataire utilisateur par notification
+-- date_lecture NULL = non lue ; horodatage = lue (F13.4).
 -- ----------------------------------------------------------------------------
 CREATE TABLE notification (
     id                          BIGINT         NOT NULL AUTO_INCREMENT,
@@ -22,6 +23,7 @@ CREATE TABLE notification (
     type                        VARCHAR(30)    NOT NULL,
     priorite                    VARCHAR(30)    NULL,
     date_notification           DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    date_lecture                DATETIME       NULL DEFAULT NULL,
     date_creation               DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
     date_derniere_modification  DATETIME       NULL DEFAULT NULL,
     cree_par                    BIGINT         NULL,

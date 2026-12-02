@@ -45,7 +45,7 @@ BEGIN
 END$$
 DELIMITER ;
 
-CALL test_assert((SELECT COUNT(*) = 28 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'), 'Expected 28 tables');
+CALL test_assert((SELECT COUNT(*) = 30 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'), 'Expected 30 tables');
 CALL test_assert((SELECT COUNT(*) = 3 FROM utilisateurs u JOIN roles r ON r.id_role = u.id_role), 'Expected three seed users with valid roles');
 SET @medecin = (SELECT id_utilisateur FROM utilisateurs WHERE login = 'dr.alami');
 SET @auteur = (SELECT id_utilisateur FROM utilisateurs WHERE login = 'secretaire');
@@ -86,6 +86,18 @@ INSERT INTO document_medical (dossier_id, auteur_id, type, titre, statut)
 VALUES (@dossier, @medecin, 'TEST', 'Fixture', 'TEST');
 INSERT INTO facture (consultation_id, id_sf, numero, total, statut) VALUES (@consultation, @sf, 'TEST-001', 850.00, 'VALIDEE');
 SET @facture = LAST_INSERT_ID();
+INSERT INTO ligne_facture (facture_id, position, libelle_acte_snapshot, quantite, prix_unitaire)
+VALUES (@facture, 1, 'Acte fictif', 2, 400.00), (@facture, 2, 'Complement fictif', 1, 50.00);
+CALL test_assert((SELECT SUM(quantite * prix_unitaire) = 850.00 FROM ligne_facture WHERE facture_id = @facture), 'Incorrect invoice line amounts');
+UPDATE acte SET libelle = 'Catalogue modifie', prix_base = 999.00 WHERE id = @acte;
+UPDATE intervention SET libelle_acte_snapshot = 'Intervention modifiee', prix_unitaire = 999.00 WHERE consultation_id = @consultation;
+CALL test_assert((SELECT libelle_acte_snapshot = 'Acte fictif' AND quantite = 2 AND prix_unitaire = 400.00 FROM ligne_facture WHERE facture_id = @facture AND position = 1), 'Invoice snapshot changed with source');
+CALL test_expect_error('INSERT INTO ligne_facture (facture_id, position, libelle_acte_snapshot, quantite, prix_unitaire) VALUES (@facture, 1, ''Duplicate'', 1, 10)', 1062);
+CALL test_expect_error('INSERT INTO ligne_facture (facture_id, position, libelle_acte_snapshot, quantite, prix_unitaire) VALUES (9999999, 1, ''Missing invoice'', 1, 10)', 1452);
+CALL test_expect_error('INSERT INTO ligne_facture (facture_id, position, libelle_acte_snapshot, quantite, prix_unitaire) VALUES (@facture, 0, ''Invalid position'', 1, 10)', 3819);
+CALL test_expect_error('INSERT INTO ligne_facture (facture_id, position, libelle_acte_snapshot, quantite, prix_unitaire) VALUES (@facture, 3, ''Invalid quantity'', 0, 10)', 3819);
+CALL test_expect_error('INSERT INTO ligne_facture (facture_id, position, libelle_acte_snapshot, quantite, prix_unitaire) VALUES (@facture, 3, ''Invalid price'', 1, -1)', 3819);
+CALL test_expect_error('INSERT INTO ligne_facture (facture_id, position, libelle_acte_snapshot, quantite, prix_unitaire) VALUES (@facture, 3, NULL, 1, 10)', 1048);
 UPDATE situation_financiere SET total_actes = 850.00, credit = 850.00 WHERE id = @sf;
 INSERT INTO paiement (facture_id, auteur_id, reference, montant, mode)
 VALUES (@facture, @auteur, '00000000-0000-0000-0000-000000000001', 300.00, 'ESPECES');
@@ -93,6 +105,12 @@ SET @paiement = LAST_INSERT_ID();
 INSERT INTO revenu (cabinet_id, auteur_id, paiement_id, titre, montant) VALUES (@cabinet, @auteur, @paiement, 'Fixture', 300.00);
 INSERT INTO charge (cabinet_id, auteur_id, titre, montant) VALUES (@cabinet, @medecin, 'Fixture', 200.00);
 INSERT INTO notification (utilisateur_id, message, type) VALUES (@auteur, 'Fixture', 'TEST');
+SET @notification = LAST_INSERT_ID();
+CALL test_assert((SELECT date_lecture IS NULL FROM notification WHERE id = @notification), 'New notification must be unread');
+UPDATE notification SET date_lecture = '2026-11-19 10:00:00' WHERE id = @notification;
+CALL test_assert((SELECT date_lecture = '2026-11-19 10:00:00' FROM notification WHERE id = @notification), 'Notification read date not persisted');
+UPDATE notification SET date_lecture = NULL WHERE id = @notification;
+CALL test_assert((SELECT date_lecture IS NULL FROM notification WHERE id = @notification), 'Notification cannot become unread');
 UPDATE situation_financiere SET total_paye = 300.00, credit = 550.00 WHERE id = @sf;
 CALL test_assert((SELECT total_paye = 300.00 AND reste = 550.00 AND statut_reglement = 'PARTIELLEMENT_PAYEE' FROM v_facture_reglement WHERE id = @facture), 'Incorrect partial payment view');
 
@@ -143,9 +161,18 @@ INSERT INTO paiement (facture_id, auteur_id, reference, montant, mode)
 VALUES (@facture, @auteur, '00000000-0000-0000-0000-000000000002', 550.00, 'VIREMENT');
 UPDATE situation_financiere SET total_paye = 850.00, credit = 0.00 WHERE id = @sf;
 CALL test_assert((SELECT total_paye = 850.00 AND reste = 0.00 AND statut_reglement = 'PAYEE' FROM v_facture_reglement WHERE id = @facture), 'Incorrect full payment view');
+-- Facture sans paiement : la ligne seule protège son parent de la suppression.
+INSERT INTO facture (consultation_id, id_sf, numero, total) VALUES (@consultation2, @sf, 'TEST-LINE-PROTECTION', 0);
+SET @facture2 = LAST_INSERT_ID();
+INSERT INTO ligne_facture (facture_id, position, libelle_acte_snapshot, quantite, prix_unitaire)
+VALUES (@facture2, 1, 'Acte gratuit', 1, 0.00);
+CALL test_assert((SELECT prix_unitaire = 0.00 FROM ligne_facture WHERE facture_id = @facture2), 'Zero unit price must be allowed');
+CALL test_expect_error('DELETE FROM facture WHERE id = @facture2', 1451);
 ROLLBACK;
 
 CALL test_assert((SELECT COUNT(*) = 0 FROM patient), 'Fixtures were not rolled back');
+CALL test_assert((SELECT COUNT(*) = 0 FROM ligne_facture), 'Invoice lines were not rolled back');
+CALL test_assert((SELECT COUNT(*) = 0 FROM notification), 'Notifications were not rolled back');
 SELECT @checks AS controles_reussis;
 DROP PROCEDURE test_expect_error;
 DROP PROCEDURE test_assert;

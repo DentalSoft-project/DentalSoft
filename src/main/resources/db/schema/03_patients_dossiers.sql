@@ -71,3 +71,25 @@ CREATE TABLE dossier_medical (
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
   COLLATE = utf8mb4_unicode_ci;
+
+CREATE TABLE affectation_antecedent (
+    id                          BIGINT         NOT NULL AUTO_INCREMENT,
+    patient_id                  BIGINT         NOT NULL,
+    antecedent_id               BIGINT         NOT NULL,
+    date_creation               DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    date_derniere_modification  DATETIME       NULL DEFAULT NULL,
+    cree_par                    BIGINT         NULL,
+    modifie_par                 BIGINT         NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT uk_affectation_patient_antecedent UNIQUE (patient_id, antecedent_id),
+    CONSTRAINT fk_affectation_patient
+        FOREIGN KEY (patient_id) REFERENCES patient (id)
+            ON UPDATE CASCADE
+            ON DELETE RESTRICT,
+    CONSTRAINT fk_affectation_antecedent
+        FOREIGN KEY (antecedent_id) REFERENCES antecedent (id)
+            ON UPDATE CASCADE
+            ON DELETE RESTRICT
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COLLATE = utf8mb4_unicode_ci;
