@@ -1,9 +1,10 @@
 package ma.dentalsoft.service;
 
 import ma.dentalsoft.domain.Acte;
+import ma.dentalsoft.domain.Permission;
 import ma.dentalsoft.repository.api.ActeCatalogueRepository;
 import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcActeCatalogueRepository;
-import ma.dentalsoft.security.SessionManager;
+import ma.dentalsoft.session.SessionManager;
 
 import java.math.BigDecimal;
 import java.sql.SQLException;
@@ -30,7 +31,7 @@ public class CatalogueActesService {
     }
 
     public Acte ajouter(String libelle, String categorie, String description, BigDecimal prix) throws SQLException {
-        verifierDroitsModification();
+        SessionManager.getInstance().exiger(Permission.REFERENTIELS_CREER);
         valider(libelle, categorie, prix, null);
 
         return repository.inserer(new Acte(null, normaliser(libelle), normaliser(categorie),
@@ -39,7 +40,7 @@ public class CatalogueActesService {
 
     public Acte modifier(long acteId, String libelle, String categorie, String description, BigDecimal prix)
             throws SQLException {
-        verifierDroitsModification();
+        SessionManager.getInstance().exiger(Permission.REFERENTIELS_MODIFIER);
         Acte existant = trouverParId(acteId);
         valider(libelle, categorie, prix, acteId);
 
@@ -49,18 +50,12 @@ public class CatalogueActesService {
     }
 
     public Acte changerDisponibilite(long acteId, boolean actif) throws SQLException {
-        verifierDroitsModification();
+        SessionManager.getInstance().exiger(Permission.REFERENTIELS_ARCHIVER);
         Acte existant = trouverParId(acteId);
         if (existant.isActif() == actif) {
             return existant;
         }
         return repository.changerDisponibilite(acteId, actif);
-    }
-
-    private void verifierDroitsModification() {
-        if (!SessionManager.hasAccess("MEDECIN") && !SessionManager.hasAccess("ADMIN")) {
-            throw new SecurityException("Seul un médecin ou un administrateur peut gérer le catalogue des actes.");
-        }
     }
 
     private void valider(String libelle, String categorie, BigDecimal prix, Long idExclu) throws SQLException {

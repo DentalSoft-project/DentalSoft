@@ -1,6 +1,7 @@
 package ma.dentalsoft.ui.views;
 
 import ma.dentalsoft.domain.Acte;
+import ma.dentalsoft.domain.Permission;
 import ma.dentalsoft.security.SessionManager;
 import ma.dentalsoft.service.CatalogueActesService;
 import ma.dentalsoft.ui.components.buttons.ButtonFactory;
@@ -182,7 +183,15 @@ public class CatalogueActesDialog extends JDialog {
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
             UiTheme.install();
-            SessionManager.login("demo", "MEDECIN");
+            if (!SessionManager.hasPermission(Permission.REFERENTIELS_CONSULTER)) {
+                JOptionPane.showMessageDialog(
+                        null,
+                        "Ouvrez le catalogue depuis une session authentifiée disposant des droits requis.",
+                        "Accès refusé",
+                        JOptionPane.ERROR_MESSAGE
+                );
+                return;
+            }
             try {
                 new CatalogueActesDialog(null, new CatalogueActesService()).setVisible(true);
             } catch (SQLException ex) {

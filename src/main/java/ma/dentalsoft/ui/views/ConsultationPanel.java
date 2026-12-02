@@ -608,9 +608,6 @@ public class ConsultationPanel extends JPanel {
         System.setProperty("java.awt.headless", "false");
         SwingUtilities.invokeLater(() -> {
             UiTheme.install();
-            if (SessionManager.getCurrentUserLogin() == null) {
-                SessionManager.login("demo", "MEDECIN", 1L);
-            }
             if (!SessionManager.hasAccess("MEDECIN")) {
                 JOptionPane.showMessageDialog(
                         null,

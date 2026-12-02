@@ -2,8 +2,9 @@ package ma.dentalsoft.service;
 
 import ma.dentalsoft.config.TransactionManager;
 import ma.dentalsoft.domain.DossierMedical;
+import ma.dentalsoft.domain.Permission;
 import ma.dentalsoft.repository.api.DossierMedicalRepository;
-import ma.dentalsoft.security.SessionManager;
+import ma.dentalsoft.session.SessionManager;
 
 import java.sql.SQLException;
 import java.util.Optional;
@@ -18,9 +19,7 @@ public class DossierMedicalService {
     }
 
     public DossierMedical creer(DossierMedical dossier) throws SQLException {
-        if (!SessionManager.hasAccess("MEDECIN") && !SessionManager.hasAccess("ADMIN")) {
-            throw new SecurityException("Seul un médecin ou un administrateur peut créer un dossier.");
-        }
+        SessionManager.getInstance().exiger(Permission.DOSSIER_CLINIQUE_CREER);
         if (dossier == null || dossier.getPatientId() == null) {
             throw new IllegalArgumentException("Le patient du dossier médical est obligatoire.");
         }
@@ -29,9 +28,7 @@ public class DossierMedicalService {
 
     public DossierMedical enregistrerNotes(long dossierId, long patientId, String notes, Long utilisateurId)
             throws SQLException {
-        if (!SessionManager.hasAccess("MEDECIN")) {
-            throw new SecurityException("Seules les notes confidentielles du médecin peuvent être modifiées.");
-        }
+        SessionManager.getInstance().exiger(Permission.DOSSIER_CLINIQUE_MODIFIER);
         if (dossierId <= 0) {
             throw new IllegalArgumentException("Identifiant du dossier invalide.");
         }
@@ -43,9 +40,7 @@ public class DossierMedicalService {
     }
 
     public Optional<DossierMedical> trouverParPatient(long patientId) throws SQLException {
-        if (!SessionManager.hasAccess("MEDECIN")) {
-            throw new SecurityException("Accès refusé : le dossier médical est réservé au médecin.");
-        }
+        SessionManager.getInstance().exiger(Permission.DOSSIER_CLINIQUE_CONSULTER);
         return transactions.execute(connection -> repository.trouverParPatientId(connection, patientId));
     }
 }

@@ -2,14 +2,24 @@ package ma.dentalsoft.service;
 
 import junit.framework.TestCase;
 import ma.dentalsoft.domain.Acte;
-import ma.dentalsoft.security.SessionManager;
+import ma.dentalsoft.shared.AccesRefuseException;
 
 import java.math.BigDecimal;
 
 public class CatalogueActesServiceTest extends TestCase {
 
+    @Override
+    protected void setUp() {
+        TestSessions.fermer();
+        TestSessions.ouvrirMedecin();
+    }
+
+    @Override
+    protected void tearDown() {
+        TestSessions.fermer();
+    }
+
     public void testAjouterModifierEtArchiverUnActe() throws Exception {
-        SessionManager.login("medecin.test", "MEDECIN");
         CatalogueActesService service = new CatalogueActesService(new InMemoryActeCatalogueRepository());
 
         Acte ajoute = service.ajouter("Orthodontie", "Orthodontie", "Contrôle", new BigDecimal("200.00"));
@@ -31,7 +41,6 @@ public class CatalogueActesServiceTest extends TestCase {
     }
 
     public void testLeCatalogueRefuseLesLibellesDupliquesEtLesPrixNegatifs() throws Exception {
-        SessionManager.login("medecin.test", "MEDECIN");
         CatalogueActesService service = new CatalogueActesService(new InMemoryActeCatalogueRepository());
 
         try {
@@ -50,13 +59,14 @@ public class CatalogueActesServiceTest extends TestCase {
     }
 
     public void testLaModificationDuCatalogueEstReserveeAuMedecinOuAdministrateur() throws Exception {
-        SessionManager.login("secretaire.test", "SECRETAIRE");
+        TestSessions.fermer();
+        TestSessions.ouvrirSecretaire();
         CatalogueActesService service = new CatalogueActesService(new InMemoryActeCatalogueRepository());
 
         try {
             service.ajouter("Nouveau soin", "Soins", "", BigDecimal.ZERO);
             fail("Une secrétaire ne doit pas pouvoir modifier le catalogue");
-        } catch (SecurityException expected) {
+        } catch (AccesRefuseException expected) {
             assertTrue(true);
         }
     }

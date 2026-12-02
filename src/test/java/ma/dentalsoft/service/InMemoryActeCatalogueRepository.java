@@ -8,11 +8,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-final class InMemoryActeCatalogueRepository implements ActeCatalogueRepository {
+public final class InMemoryActeCatalogueRepository implements ActeCatalogueRepository {
     private final List<Acte> actes = new ArrayList<>();
     private long prochainId = 2L;
 
-    InMemoryActeCatalogueRepository() {
+    public InMemoryActeCatalogueRepository() {
         actes.add(new Acte(1L, "Détartrage", "Prévention", "Nettoyage professionnel",
                 new BigDecimal("450.00"), true));
     }

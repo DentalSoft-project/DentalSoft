@@ -1,8 +1,8 @@
-# DentalSoft — consultations et dossiers médicaux
+# DentalSoft — consultations, dossiers et authentification
 
-Ce document décrit les fichiers, le fonctionnement et les prérequis du module de
-gestion des consultations, des interventions et du catalogue des actes, ainsi que
-les fonctions de gestion et de conservation des dossiers médicaux.
+Ce document présente les modules Java disponibles pour les consultations, les
+dossiers médicaux, l'authentification, les rôles et la gestion du personnel, ainsi
+que le schéma MySQL partagé du projet.
 
 ## Fonctions disponibles
 
@@ -18,24 +18,28 @@ les fonctions de gestion et de conservation des dossiers médicaux.
 - Consulter l'historique des consultations d'un dossier.
 - Ajouter, modifier, archiver et réactiver les actes du catalogue.
 - Créer un dossier médical, consulter les notes confidentielles et les modifier.
+- Authentifier les utilisateurs et contrôler les opérations avec des permissions
+  liées aux rôles.
+- Gérer les profils utilisateurs, les rôles, les sessions actives et le journal
+  d'audit.
+- Rechercher et créer des patients avec leur dossier médical.
 
 ## État d'avancement et acteurs
 
-Le projet comprend les règles métier, la persistance JDBC et les interfaces Swing
-du module de consultation et du catalogue des actes. Des services sont également
-présents pour créer et consulter les dossiers médicaux et modifier leurs notes
-confidentielles. Les tests unitaires couvrent les règles de consultation et du
-catalogue ainsi que les contrôles de session. L'utilisation avec
-une base réelle nécessite toutefois la configuration locale de MySQL et l'exécution
-manuelle des migrations; l'authentification réelle et le raccordement complet aux
-modules patients, rendez-vous et facturation restent à intégrer.
+Les branches intégrées apportent deux ensembles : le module consultation/dossier
+médical et le module d'authentification, rôles, sessions, profils et audit. Les
+services, dépôts JDBC, écrans Swing et règles d'accès correspondants sont présents.
+Le schéma SQL inclut aussi les tables prévues pour les rendez-vous, documents,
+factures et paiements, mais leurs parcours métier complets restent à développer.
+L'exécution nécessite une configuration locale de MySQL et l'installation manuelle
+du schéma.
 
 | Acteur | Fonctionnalités et limites |
 |---|---|
-| **Médecin** | Acteur principal des consultations : démarrer et suivre une consultation, ajouter des actes, saisir une observation et gérer le statut. Peut aussi consulter et modifier les notes confidentielles d'un dossier médical. |
-| **Administrateur** | Peut gérer le catalogue des actes et créer un dossier médical. Les opérations cliniques de consultation restent réservées au médecin. |
-| **Secrétaire** | Le rôle est reconnu par le contrôle d'accès, mais les services documentés ici ne lui accordent pas l'accès aux notes confidentielles et ne définissent pas d'autre fonction métier dédiée. |
-| **Patient** | Les dossiers et consultations sont associés à un identifiant patient/dossier; le patient n'a pas d'interface ni d'opération utilisateur dans ces modules. |
+| **Administrateur** | Gérer les utilisateurs, rôles et permissions, consulter l'audit et administrer les référentiels selon ses droits. |
+| **Médecin** | Démarrer et suivre une consultation, ajouter des actes, saisir une observation et gérer le statut; consulter et modifier les notes cliniques avec les permissions requises. |
+| **Secrétaire** | Utiliser les fonctions de gestion des patients et du profil qui lui sont accordées; les notes cliniques restent protégées par permission. |
+| **Patient** | Ses données et son dossier sont gérés par les utilisateurs du cabinet; aucun accès patient autonome n'est inclus dans ces écrans. |
 
 Les tarifs insérés par la migration sont des **exemples**. Ils doivent être remplacés
 ou vérifiés selon les tarifs du cabinet avant utilisation réelle.
@@ -61,8 +65,13 @@ ou vérifiés selon les tarifs du cabinet avant utilisation réelle.
 | `src/test/java/ma/dentalsoft/service/CatalogueActesServiceTest.java` | Tests du catalogue : ajout/modification, archivage, doublons, tarifs négatifs et contrôle des droits. |
 | `src/test/java/ma/dentalsoft/service/InMemoryConsultationModuleRepository.java` | Faux dépôt en mémoire utilisé uniquement par les tests de consultation. |
 | `src/test/java/ma/dentalsoft/service/InMemoryActeCatalogueRepository.java` | Faux dépôt en mémoire utilisé uniquement par les tests du catalogue et du service. |
-| `pom.xml` | Version Java 17 et dépendances Maven, dont le pilote MySQL, FlatLaf et JUnit. |
-| `src/main/resources/application.properties.example` | Exemple des propriétés JDBC attendues; ce n'est pas le fichier de configuration réellement chargé. |
+| `src/main/java/ma/dentalsoft/config/ApplicationContext.java` | Crée et relie les dépôts JDBC et services configurés, puis les fournit aux contrôleurs. |
+| `src/main/java/ma/dentalsoft/session/SessionManager.java` | Gère la session active, son expiration par inactivité et les permissions accordées. |
+| `src/main/java/ma/dentalsoft/ui/views/LoginPanel.java` | Écran Swing de connexion. |
+| `src/main/java/ma/dentalsoft/service/impl/AuthServiceImpl.java` | Vérifie les identifiants et ouvre une session authentifiée. |
+| `src/main/resources/db/install.sql` | Installe le schéma MySQL partagé; voir `src/main/resources/db/README.md`. |
+| `pom.xml` | Java 17 et dépendances Maven, dont MySQL, FlatLaf, jBCrypt et les moteurs JUnit 4/5. |
+| `src/main/resources/application.properties.example` | Exemple de configuration JDBC et de classes de dépôts/services; à copier en configuration locale. |
 
 ### Fichiers partagés ou historiques
 
@@ -91,10 +100,13 @@ la table `consultation`. Le flux documenté ici utilise volontairement
 
 ### Configuration de la base
 
-`JdbcConnectionFactory` charge le fichier `src/main/resources/application.properties`.
-Configurez-y les propriétés `dataSource.driver`, `dataSource.url`, `dataSource.user`
-et `dataSource.pass`, en vous inspirant de
-`src/main/resources/application.properties.example`.
+Installez d'abord le schéma avec les instructions de
+`src/main/resources/db/README.md`. `JdbcConnectionFactory` charge ensuite
+`src/main/resources/application.properties`. Créez ce fichier localement à partir
+de `src/main/resources/application.properties.example`, puis configurez
+`dataSource.driver`, `dataSource.url`, `dataSource.user` et `dataSource.pass`.
+L'exemple fournit aussi les classes d'implémentation attendues pour les dépôts et
+le service d'authentification.
 
 Gardez les vrais identifiants de base de données locaux : ne les inscrivez pas dans
 ce README et ne les publiez pas dans le dépôt.
@@ -125,32 +137,19 @@ Depuis la racine `DentalSoft` :
 mvn test
 ```
 
-Les tests de services utilisent les faux dépôts en mémoire et ne nécessitent donc
-pas de connexion MySQL. Ils vérifient les règles métier, mais ne remplacent pas un
-test d'intégration après l'application de la migration sur votre base.
+Les tests unitaires utilisent des faux dépôts ou des objets en mémoire. Les tests
+d'intégration de persistance et de services nécessitent une base MySQL de test et
+un `application.properties` local valide; ne les exécutez pas sur une base partagée.
 
 ## Intégration avec l'application
 
-Pour afficher les interfaces pendant le développement, lancez `org.example.App`
-ou `ma.dentalsoft.ui.views.CatalogueActesDialog`. Le lanceur de démonstration
-ouvre directement le catalogue et la consultation et simule temporairement un
-médecin avec l'identifiant `1`. Le lancement direct de
-`ma.dentalsoft.ui.views.ConsultationPanel` active cette session de démonstration
-uniquement si aucune session n'est déjà active. **Ces modes ne doivent pas être utilisés en production** :
-remplacez cette simulation par l'ouverture de session réelle lors de
-l'intégration finale.
+Après installation du schéma et configuration JDBC, lancez l'application avec
+`mvn compile exec:java`. Le démarrage ouvre l'écran de connexion; les écrans et
+opérations sont soumis aux permissions de l'utilisateur authentifié. Aucun rôle
+ni identifiant médecin fictif n'est créé automatiquement.
 
-Pour ouvrir une consultation en mode démonstration, le lanceur utilise le dossier
-d'identifiant `1` et l'identifiant du médecin connecté. Le rendez-vous est
-facultatif et n'est pas demandé par ce lanceur; la création enregistre une
-consultation sans rendez-vous dans la base configurée. En production, ouvrez le
-module depuis le dossier du patient concerné afin de transmettre son vrai
-identifiant, plutôt que d'utiliser ce dossier de démonstration.
-
-Dans l'application finale, lancez le module depuis une session médecin
-authentifiée qui transmet aussi son identifiant médecin à
-`SessionManager.login(login, "MEDECIN", medecinId)`. L'identifiant du dossier
-doit être fourni par le module appelant ou choisi par l'utilisateur :
+Le module de consultation doit recevoir les identifiants réels du dossier, du
+médecin et, facultativement, du rendez-vous depuis le module appelant :
 
 ```java
 new ConsultationPanel(dossierId, medecinId, rdvId); // démarrer une consultation
@@ -158,10 +157,9 @@ new ConsultationPanel(consultationId);              // ouvrir une consultation e
 ```
 
 `rdvId` peut être `null` si la consultation n'est pas liée à un rendez-vous. La
-vue attend une session médecin dans `SessionManager`. Dans l'application
-complète, utilisez les identifiants renvoyés par les modules qui gèrent les
-dossiers, les médecins et les rendez-vous; ne demandez pas à l'utilisateur de
-les deviner.
+vue attend une session médecin authentifiée et vérifie que l'identifiant fourni
+correspond à l'utilisateur connecté. Les valeurs d'exemple éventuelles dans les
+écrans de test ne constituent pas des données chargées depuis la base.
 
 ## Règles et détails de fonctionnement
 

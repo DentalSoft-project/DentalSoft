@@ -3,12 +3,13 @@ package ma.dentalsoft.service.impl;
 import ma.dentalsoft.domain.Consultation;
 import ma.dentalsoft.domain.Acte;
 import ma.dentalsoft.domain.Intervention;
+import ma.dentalsoft.domain.Permission;
 import ma.dentalsoft.repository.api.ActeCatalogueRepository;
 import ma.dentalsoft.repository.api.ConsultationModuleRepository;
 import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcActeCatalogueRepository;
 import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcConsultationModuleRepository;
-import ma.dentalsoft.security.SessionManager;
 import ma.dentalsoft.service.api.ConsultationService;
+import ma.dentalsoft.session.SessionManager;
 
 import java.math.BigDecimal;
 import java.sql.SQLException;
@@ -40,9 +41,12 @@ public class ConsultationServiceImpl implements ConsultationService {
     // =========================================================================
     @Override
     public Consultation demarrerConsultation(Long dossierId, Long medecinId, Long rdvId) throws SQLException {
-        verifierMedecin();
+        verifierPermission(Permission.CONSULTATIONS_CREER);
         verifierIdentifiant(dossierId, "dossier");
         verifierIdentifiant(medecinId, "médecin");
+        if (!medecinId.equals(ma.dentalsoft.security.SessionManager.getCurrentMedecinId())) {
+            throw new SecurityException("Le médecin de la consultation doit correspondre à la session active.");
+        }
         if (rdvId != null) {
             verifierIdentifiant(rdvId, "rendez-vous");
             if (consultations.trouverParRdv(rdvId).isPresent()) {
@@ -55,21 +59,21 @@ public class ConsultationServiceImpl implements ConsultationService {
 
     @Override
     public Consultation trouverConsultation(Long consultationId) throws SQLException {
-        verifierMedecin();
+        verifierPermission(Permission.CONSULTATIONS_CONSULTER);
         verifierIdentifiant(consultationId, "consultation");
         return trouverConsultationObligatoire(consultationId);
     }
 
     @Override
     public List<Consultation> listerConsultationsDossier(Long dossierId) throws SQLException {
-        verifierMedecin();
+        verifierPermission(Permission.CONSULTATIONS_CONSULTER);
         verifierIdentifiant(dossierId, "dossier");
         return consultations.listerParDossier(dossierId);
     }
 
     @Override
     public List<Intervention> listerInterventions(Long consultationId) throws SQLException {
-        verifierMedecin();
+        verifierPermission(Permission.CONSULTATIONS_CONSULTER);
         Consultation consultation = trouverConsultation(consultationId);
         return consultations.listerInterventions(consultation.getId());
     }
@@ -80,7 +84,7 @@ public class ConsultationServiceImpl implements ConsultationService {
     @Override
     public Intervention ajouterIntervention(Long consultationId, Long acteId, String dent, int quantite)
             throws SQLException {
-        verifierMedecin();
+        verifierPermission(Permission.CONSULTATIONS_MODIFIER);
         verifierIdentifiant(consultationId, "consultation");
         verifierIdentifiant(acteId, "acte");
         if (quantite <= 0) {
@@ -107,7 +111,7 @@ public class ConsultationServiceImpl implements ConsultationService {
     // =========================================================================
     @Override
     public BigDecimal calculerTotalConsultation(Long consultationId) throws SQLException {
-        verifierMedecin();
+        verifierPermission(Permission.CONSULTATIONS_CONSULTER);
         verifierIdentifiant(consultationId, "consultation");
         trouverConsultationObligatoire(consultationId);
         return consultations.calculerTotal(consultationId);
@@ -115,7 +119,7 @@ public class ConsultationServiceImpl implements ConsultationService {
 
     @Override
     public Consultation enregistrerObservation(Long consultationId, String observation) throws SQLException {
-        verifierMedecin();
+        verifierPermission(Permission.CONSULTATIONS_MODIFIER);
         verifierIdentifiant(consultationId, "consultation");
         Consultation consultation = trouverConsultationObligatoire(consultationId);
         if (!"EN_COURS".equals(consultation.getStatut()) && !"SUSPENDUE".equals(consultation.getStatut())) {
@@ -128,7 +132,7 @@ public class ConsultationServiceImpl implements ConsultationService {
 
     @Override
     public Consultation suspendreConsultation(Long consultationId) throws SQLException {
-        verifierMedecin();
+        verifierPermission(Permission.CONSULTATIONS_MODIFIER);
         Consultation consultation = trouverConsultation(consultationId);
         if (!"EN_COURS".equals(consultation.getStatut())) {
             throw new IllegalStateException("Seule une consultation en cours peut être suspendue.");
@@ -138,7 +142,7 @@ public class ConsultationServiceImpl implements ConsultationService {
 
     @Override
     public Consultation reprendreConsultation(Long consultationId, Long prochainRdvId) throws SQLException {
-        verifierMedecin();
+        verifierPermission(Permission.CONSULTATIONS_MODIFIER);
         verifierIdentifiant(consultationId, "consultation");
         verifierIdentifiant(prochainRdvId, "prochain rendez-vous");
         Consultation consultation = trouverConsultationObligatoire(consultationId);
@@ -154,7 +158,7 @@ public class ConsultationServiceImpl implements ConsultationService {
 
     @Override
     public Consultation terminerConsultation(Long consultationId) throws SQLException {
-        verifierMedecin();
+        verifierPermission(Permission.CONSULTATIONS_MODIFIER);
         Consultation consultation = trouverConsultation(consultationId);
         if (!"EN_COURS".equals(consultation.getStatut())) {
             throw new IllegalStateException("Seule une consultation en cours peut être terminée.");
@@ -164,7 +168,7 @@ public class ConsultationServiceImpl implements ConsultationService {
 
     @Override
     public Consultation annulerConsultation(Long consultationId) throws SQLException {
-        verifierMedecin();
+        verifierPermission(Permission.CONSULTATIONS_MODIFIER);
         Consultation consultation = trouverConsultation(consultationId);
         if (!"EN_COURS".equals(consultation.getStatut()) && !"SUSPENDUE".equals(consultation.getStatut())) {
             throw new IllegalStateException("Seule une consultation en cours ou suspendue peut être annulée.");
@@ -178,10 +182,8 @@ public class ConsultationServiceImpl implements ConsultationService {
                         "Consultation introuvable avec l'identifiant " + consultationId));
     }
 
-    private void verifierMedecin() {
-        if (!SessionManager.hasAccess("MEDECIN")) {
-            throw new SecurityException("Accès refusé : cette opération est réservée au médecin.");
-        }
+    private void verifierPermission(Permission permission) {
+        SessionManager.getInstance().exiger(permission);
     }
 
     private void verifierIdentifiant(Long identifiant, String type) {

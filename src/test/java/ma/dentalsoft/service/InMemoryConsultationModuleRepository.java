@@ -9,11 +9,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-final class InMemoryConsultationModuleRepository implements ConsultationModuleRepository {
+public final class InMemoryConsultationModuleRepository implements ConsultationModuleRepository {
     private final List<Consultation> consultations = new ArrayList<>();
     private final List<Intervention> interventions = new ArrayList<>();
     private long prochainId = 1L;
     private long prochaineInterventionId = 1L;
+
+    public InMemoryConsultationModuleRepository() {
+    }
 
     @Override
     public Consultation inserer(Consultation consultation) {

@@ -1,7 +1,8 @@
 package ma.dentalsoft.ui.views;
 
 import ma.dentalsoft.dto.DossierMedicalDTO;
-import ma.dentalsoft.security.SessionManager;
+import ma.dentalsoft.domain.Permission;
+import ma.dentalsoft.session.SessionManager;
 import ma.dentalsoft.ui.components.CardPanel;
 import ma.dentalsoft.ui.components.buttons.ButtonFactory;
 import ma.dentalsoft.ui.components.buttons.ButtonStyles;
@@ -52,14 +53,14 @@ public class TestSecurityFrame extends JFrame {
         DossierMedicalDTO dossier =
                 new DossierMedicalDTO(1L, 10L, "Allergie à la pénicilline");
 
-        JLabel lblRole = new JLabel("Aucun rôle actif");
+        JLabel lblRole = new JLabel("Aucune session active");
         lblRole.setFont(UiTypography.bold(UiTypography.BODY_SIZE));
         lblRole.setForeground(UiColors.SECONDARY);
 
         JTextField txtNotes = new JTextField();
         txtNotes.setEditable(false);
         txtNotes.setColumns(24);
-        txtNotes.setText("Sélectionnez un rôle pour afficher les notes.");
+        txtNotes.setText("Connectez-vous pour vérifier les droits d'accès.");
 
         JPanel informations = new JPanel(new GridLayout(2, 1, 0, 12));
         informations.setOpaque(false);
@@ -74,37 +75,29 @@ public class TestSecurityFrame extends JFrame {
         notesPanel.add(txtNotes, BorderLayout.CENTER);
         informations.add(notesPanel);
 
-        JButton btnSecretaire = ButtonFactory.create(
-                "Simuler secrétaire",
-                ButtonStyles.OUTLINED
-        );
-        JButton btnMedecin = ButtonFactory.create(
-                "Simuler médecin",
-                ButtonStyles.PRIMARY
-        );
-
-        btnSecretaire.addActionListener(event -> {
-            SessionManager.login("secretaire", "SECRETAIRE");
-            lblRole.setText("Rôle actif : secrétaire");
-            lblRole.setForeground(UiColors.WARNING);
-            txtNotes.setText(
-                    dossier.getObservationsCliniques() == null
-                            ? "Accès refusé : données confidentielles"
-                            : dossier.getObservationsCliniques()
-            );
-        });
-
-        btnMedecin.addActionListener(event -> {
-            SessionManager.login("docteur", "MEDECIN");
-            lblRole.setText("Rôle actif : médecin");
-            lblRole.setForeground(UiColors.SUCCESS);
-            txtNotes.setText(dossier.getObservationsCliniques());
+        JButton btnVerifier = ButtonFactory.create("Vérifier l'accès", ButtonStyles.PRIMARY);
+        btnVerifier.addActionListener(event -> {
+            var session = SessionManager.getInstance();
+            var utilisateur = session.getUtilisateur();
+            if (utilisateur == null) {
+                lblRole.setText("Aucune session active");
+                lblRole.setForeground(UiColors.SECONDARY);
+                txtNotes.setText("Connectez-vous pour vérifier les droits d'accès.");
+                return;
+            }
+            lblRole.setText("Rôle actif : " + utilisateur.getRole().getCode());
+            if (session.peut(Permission.DOSSIER_CLINIQUE_CONSULTER)) {
+                lblRole.setForeground(UiColors.SUCCESS);
+                txtNotes.setText(dossier.getObservationsCliniques());
+            } else {
+                lblRole.setForeground(UiColors.WARNING);
+                txtNotes.setText("Accès refusé : données confidentielles");
+            }
         });
 
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         actions.setOpaque(false);
-        actions.add(btnSecretaire);
-        actions.add(btnMedecin);
+        actions.add(btnVerifier);
 
         CardPanel card = new CardPanel(new BorderLayout(0, 18));
         card.add(informations, BorderLayout.CENTER);

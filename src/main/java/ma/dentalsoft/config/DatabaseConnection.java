@@ -8,13 +8,12 @@ public class DatabaseConnection {
         return JdbcConnectionFactory.getConnection();
     }
 
-    // Méthode utilitaire pour fermer la connexion proprement
     public static void closeConnection(Connection conn) {
         if (conn != null) {
             try {
                 conn.close();
             } catch (SQLException e) {
-                e.printStackTrace();
+                throw new IllegalStateException("Fermeture de la connexion impossible.", e);
             }
         }
     }

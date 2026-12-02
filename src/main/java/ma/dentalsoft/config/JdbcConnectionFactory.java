@@ -7,43 +7,47 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.Properties;
 
+/** Crée la connexion JDBC à partir de application.properties. Échoue clairement si impossible. */
 public final class JdbcConnectionFactory {
 
-    private JdbcConnectionFactory() {
-    }
+    private JdbcConnectionFactory() {}
 
     public static Connection getConnection() throws SQLException {
-        Properties props = charger();
+        return createConnection(charger());
+    }
+
+    public static Connection createConnection(Properties props) throws SQLException {
+        var driver = requis(props, "dataSource.driver");
+        var url = requis(props, "dataSource.url");
+        var user = requis(props, "dataSource.user");
+        var pass = requis(props, "dataSource.pass");
         try {
-            Class.forName(requis(props, "dataSource.driver"));
-            return DriverManager.getConnection(
-                    requis(props, "dataSource.url"),
-                    requis(props, "dataSource.user"),
-                    requis(props, "dataSource.pass")
-            );
+            Class.forName(driver);
         } catch (ClassNotFoundException e) {
-            throw new SQLException("Pilote JDBC introuvable", e);
+            throw new SQLException("Pilote JDBC introuvable : " + driver, e);
         }
+        return DriverManager.getConnection(url, user, pass);
+    }
+
+    private static String requis(Properties props, String cle) {
+        var valeur = props.getProperty(cle);
+        if (valeur == null || valeur.isBlank()) {
+            throw new IllegalStateException("Configuration de la base de données indisponible.");
+        }
+        return valeur.trim();
     }
 
     private static Properties charger() {
         Properties props = new Properties();
         try (InputStream in = JdbcConnectionFactory.class.getResourceAsStream("/application.properties")) {
             if (in == null) {
-                throw new IllegalStateException("application.properties introuvable");
+                throw new IllegalStateException(
+                        "Fichier /application.properties introuvable dans src/main/resources");
             }
             props.load(in);
             return props;
         } catch (IOException e) {
-            throw new IllegalStateException("Lecture de application.properties impossible", e);
+            throw new IllegalStateException("Lecture de /application.properties impossible", e);
         }
-    }
-
-    private static String requis(Properties props, String cle) {
-        String valeur = props.getProperty(cle);
-        if (valeur == null || valeur.isBlank()) {
-            throw new IllegalStateException("Propriété obligatoire absente : " + cle);
-        }
-        return valeur.trim();
     }
 }

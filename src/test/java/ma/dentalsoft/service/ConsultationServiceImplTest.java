@@ -3,21 +3,30 @@ package ma.dentalsoft.service;
 import junit.framework.TestCase;
 import ma.dentalsoft.domain.Acte;
 import ma.dentalsoft.domain.Consultation;
-import ma.dentalsoft.security.SessionManager;
 import ma.dentalsoft.service.impl.ConsultationServiceImpl;
 
 import java.math.BigDecimal;
 
 public class ConsultationServiceImplTest extends TestCase {
 
+    @Override
+    protected void setUp() {
+        TestSessions.fermer();
+        TestSessions.ouvrirMedecin();
+    }
+
+    @Override
+    protected void tearDown() {
+        TestSessions.fermer();
+    }
+
     public void testSuspensionPuisRepriseConserveLaConsultation() throws Exception {
-        SessionManager.login("medecin.test", "MEDECIN");
         InMemoryConsultationModuleRepository consultations = new InMemoryConsultationModuleRepository();
         ConsultationServiceImpl service = new ConsultationServiceImpl(
                 consultations, new InMemoryActeCatalogueRepository()
         );
 
-        Consultation consultation = service.demarrerConsultation(10L, 99L, 1L);
+        Consultation consultation = service.demarrerConsultation(10L, 42L, 1L);
         Long idInitial = consultation.getId();
 
         Consultation suspendue = service.suspendreConsultation(idInitial);
@@ -30,11 +39,10 @@ public class ConsultationServiceImplTest extends TestCase {
     }
 
     public void testConsultationSuspendueNePeutPasEtreSuspendueDeuxFois() throws Exception {
-        SessionManager.login("medecin.test", "MEDECIN");
         ConsultationServiceImpl service = new ConsultationServiceImpl(
                 new InMemoryConsultationModuleRepository(), new InMemoryActeCatalogueRepository()
         );
-        Consultation consultation = service.demarrerConsultation(11L, 99L, 3L);
+        Consultation consultation = service.demarrerConsultation(11L, 42L, 3L);
 
         service.suspendreConsultation(consultation.getId());
         try {
@@ -46,11 +54,10 @@ public class ConsultationServiceImplTest extends TestCase {
     }
 
     public void testTerminerConsultationEtBloquerLesModifications() throws Exception {
-        SessionManager.login("medecin.test", "MEDECIN");
         ConsultationServiceImpl service = new ConsultationServiceImpl(
                 new InMemoryConsultationModuleRepository(), new InMemoryActeCatalogueRepository()
         );
-        Consultation consultation = service.demarrerConsultation(12L, 99L, 4L);
+        Consultation consultation = service.demarrerConsultation(12L, 42L, 4L);
 
         Consultation terminee = service.terminerConsultation(consultation.getId());
         assertEquals("TERMINEE", terminee.getStatut());
@@ -65,11 +72,10 @@ public class ConsultationServiceImplTest extends TestCase {
     }
 
     public void testInterventionEstInstantaneeDansLaBaseDuCatalogueEtCalculeeParQuantite() throws Exception {
-        SessionManager.login("medecin.test", "MEDECIN");
         InMemoryConsultationModuleRepository consultations = new InMemoryConsultationModuleRepository();
         InMemoryActeCatalogueRepository actes = new InMemoryActeCatalogueRepository();
         ConsultationServiceImpl service = new ConsultationServiceImpl(consultations, actes);
-        Consultation consultation = service.demarrerConsultation(13L, 99L, null);
+        Consultation consultation = service.demarrerConsultation(13L, 42L, null);
         Acte acte = actes.listerActifs().get(0);
 
         service.ajouterIntervention(consultation.getId(), acte.getId(), "11", 2);
@@ -79,11 +85,10 @@ public class ConsultationServiceImplTest extends TestCase {
     }
 
     public void testAnnulationVerrouilleLesModifications() throws Exception {
-        SessionManager.login("medecin.test", "MEDECIN");
         ConsultationServiceImpl service = new ConsultationServiceImpl(
                 new InMemoryConsultationModuleRepository(), new InMemoryActeCatalogueRepository()
         );
-        Consultation consultation = service.demarrerConsultation(14L, 99L, null);
+        Consultation consultation = service.demarrerConsultation(14L, 42L, null);
 
         assertEquals("ANNULEE", service.annulerConsultation(consultation.getId()).getStatut());
         try {
@@ -95,11 +100,10 @@ public class ConsultationServiceImplTest extends TestCase {
     }
 
     public void testObservationEtHistoriqueSontRechargesDepuisLeService() throws Exception {
-        SessionManager.login("medecin.test", "MEDECIN");
         ConsultationServiceImpl service = new ConsultationServiceImpl(
                 new InMemoryConsultationModuleRepository(), new InMemoryActeCatalogueRepository()
         );
-        Consultation consultation = service.demarrerConsultation(15L, 99L, null);
+        Consultation consultation = service.demarrerConsultation(15L, 42L, null);
 
         Consultation modifiee = service.enregistrerObservation(consultation.getId(), "Contrôle dentaire");
 
@@ -109,14 +113,13 @@ public class ConsultationServiceImplTest extends TestCase {
     }
 
     public void testUnRendezVousNePeutPasDemarrerDeuxConsultations() throws Exception {
-        SessionManager.login("medecin.test", "MEDECIN");
         ConsultationServiceImpl service = new ConsultationServiceImpl(
                 new InMemoryConsultationModuleRepository(), new InMemoryActeCatalogueRepository()
         );
-        service.demarrerConsultation(16L, 99L, 5L);
+        service.demarrerConsultation(16L, 42L, 5L);
 
         try {
-            service.demarrerConsultation(17L, 99L, 5L);
+            service.demarrerConsultation(17L, 42L, 5L);
             fail("Un rendez-vous ne peut avoir qu'une consultation");
         } catch (IllegalStateException expected) {
             assertTrue(true);
