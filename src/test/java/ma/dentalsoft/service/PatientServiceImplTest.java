@@ -3,14 +3,19 @@ package ma.dentalsoft.service;
 import ma.dentalsoft.config.JdbcConnectionFactory;
 import ma.dentalsoft.domain.DossierMedical;
 import ma.dentalsoft.domain.Patient;
+import ma.dentalsoft.domain.Permission;
+import ma.dentalsoft.domain.Role;
+import ma.dentalsoft.domain.Secretaire;
 import ma.dentalsoft.domain.Sexe;
 import ma.dentalsoft.exceptions.DatabaseException;
+import ma.dentalsoft.exceptions.DentalSoftException;
 import ma.dentalsoft.exceptions.ValidationException;
 import ma.dentalsoft.repository.api.DossierMedicalRepository;
 import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcDossierMedicalRepository;
 import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcPatientRepository;
 import ma.dentalsoft.service.api.PatientService;
 import ma.dentalsoft.service.impl.PatientServiceImpl;
+import ma.dentalsoft.session.SessionManager;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -22,6 +27,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -43,12 +49,29 @@ class PatientServiceImplTest {
         service = new PatientServiceImpl(
                 new JdbcPatientRepository(),
                 new JdbcDossierMedicalRepository());
+        ouvrirSession(Set.of(Permission.GERER_PATIENTS));
         nettoyerDonneesDeTest();
     }
 
     @AfterEach
     void tearDown() {
+        SessionManager.getInstance().fermer();
         nettoyerDonneesDeTest();
+    }
+
+    @Test
+    @DisplayName("Droits : sans la permission GERER_PATIENTS, aucune écriture n'a lieu")
+    void refuseSansPermission() throws Exception {
+        ouvrirSession(Set.of());
+
+        assertThrows(DentalSoftException.class, () ->
+                service.creerPatient(patient("ZZ900005", "Interdit", "Test",
+                        LocalDate.of(1992, 4, 4), Sexe.M, "+212699000005"), 1L));
+
+        try (Connection cn = JdbcConnectionFactory.getConnection()) {
+            assertEquals(0, compter(cn,
+                    "SELECT COUNT(*) FROM patient WHERE cin = ?", "ZZ900005"));
+        }
     }
 
     @Test
@@ -120,6 +143,12 @@ class PatientServiceImplTest {
         assertFalse(service.rechercher("Cherchable").isEmpty());
         assertFalse(service.rechercher("699000004").isEmpty());
         assertTrue(service.rechercher("IntrouvableXYZ").isEmpty());
+    }
+
+    private static void ouvrirSession(Set<Permission> permissions) {
+        Role role = new Role(1L, Role.SECRETAIRE, "Secrétaire", permissions);
+        SessionManager.getInstance().ouvrir(
+                new Secretaire(1L, "Test", "Secretaire", "test", "x", true, role, null, null));
     }
 
     private static Patient patient(String cin, String nom, String prenom,

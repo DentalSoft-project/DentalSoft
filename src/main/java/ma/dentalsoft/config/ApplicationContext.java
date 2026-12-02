@@ -18,8 +18,10 @@ import java.util.Properties;
 public final class ApplicationContext {
 
     /** Ordre de création : un composant ne peut dépendre que de ceux qui le précèdent. */
-    private static final List<String> COMPOSANTS =
-            List.of("dao.roleRepo", "dao.utilisateurRepo", "service.authService");
+    private static final List<String> COMPOSANTS = List.of(
+            "dao.roleRepo", "dao.utilisateurRepo", "service.authService",
+            "dao.patientRepo", "dao.dossierMedicalRepo", "service.patientService",
+            "dao.assuranceRepo", "service.assuranceService");
 
     private static ApplicationContext instance;
 

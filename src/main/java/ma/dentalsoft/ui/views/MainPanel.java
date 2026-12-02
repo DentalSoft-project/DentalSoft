@@ -16,6 +16,7 @@ import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 import ma.dentalsoft.domain.Permission;
 import ma.dentalsoft.session.SessionManager;
+import ma.dentalsoft.ui.controllers.PatientController;
 
 /**
  * Fenêtre principale après connexion. Le menu est construit selon les permissions du rôle :
@@ -40,8 +41,10 @@ public class MainPanel extends JPanel {
 
     private final CardLayout cartes = new CardLayout();
     private final JPanel contenu = new JPanel(cartes);
+    private final PatientController patientController;
 
-    public MainPanel(SessionManager session, Runnable apresDeconnexion) {
+    public MainPanel(SessionManager session, PatientController patientController, Runnable apresDeconnexion) {
+        this.patientController = patientController;
         setLayout(new BorderLayout());
         add(creerEntete(session, apresDeconnexion), BorderLayout.NORTH);
 
@@ -95,6 +98,7 @@ public class MainPanel extends JPanel {
         return switch (entree.cle()) {
             case "ACCUEIL" -> texteCentre("Bienvenue, " + session.getUtilisateur().getPrenom() + " !");
             case "PROFIL" -> new ProfilPanel(session);
+            case "PATIENTS" -> new PatientPanel(patientController);
             default -> texteCentre("Module « " + entree.libelle() + " » : à venir.");
         };
     }
