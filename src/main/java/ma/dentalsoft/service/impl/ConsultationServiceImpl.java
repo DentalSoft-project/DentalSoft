@@ -2,6 +2,7 @@ package ma.dentalsoft.service.impl;
 
 import ma.dentalsoft.domain.Consultation;
 import ma.dentalsoft.domain.Intervention;
+import ma.dentalsoft.domain.Permission;
 import ma.dentalsoft.security.SessionManager;
 import ma.dentalsoft.service.api.ConsultationService;
 
@@ -87,6 +88,9 @@ public class ConsultationServiceImpl implements ConsultationService {
     // =========================================================================
     @Override
     public BigDecimal calculerTotalConsultation(Long consultationId) {
+        ma.dentalsoft.session.SessionManager.getInstance()
+                .exiger(Permission.CONSULTATIONS_CONSULTER);
+
         // Règle RG-08 : On utilise BigDecimal pour les montants
         BigDecimal total = BigDecimal.ZERO;
 

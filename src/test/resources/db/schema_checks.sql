@@ -45,7 +45,7 @@ BEGIN
 END$$
 DELIMITER ;
 
-CALL test_assert((SELECT COUNT(*) = 26 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'), 'Expected 26 tables');
+CALL test_assert((SELECT COUNT(*) = 28 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'), 'Expected 28 tables');
 CALL test_assert((SELECT COUNT(*) = 3 FROM utilisateurs u JOIN roles r ON r.id_role = u.id_role), 'Expected three seed users with valid roles');
 SET @medecin = (SELECT id_utilisateur FROM utilisateurs WHERE login = 'dr.alami');
 SET @auteur = (SELECT id_utilisateur FROM utilisateurs WHERE login = 'secretaire');
@@ -133,7 +133,9 @@ CALL test_expect_error('INSERT INTO certificat (dossier_id, consultation_id, dat
 CALL test_expect_error('INSERT INTO utilisateurs (nom, prenom, login, mot_de_passe, id_role) VALUES (''Fixture'', ''Fixture'', ''missing-role'', ''fixture'', NULL)', 1048);
 
 -- Rôle unique, absence de type redondant, consultations sans RDV et règlement total.
-CALL test_assert((SELECT COUNT(*) = 0 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN ('utilisateur_role', 'journal_audit')), 'Unsupported tables remain');
+CALL test_assert((SELECT COUNT(*) = 0 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN ('utilisateur_role')), 'Unsupported tables remain');
+CALL test_assert((SELECT COUNT(*) = 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'journal_audit'), 'Audit journal missing');
+CALL test_assert((SELECT COUNT(*) = 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'session_utilisateur'), 'User session table missing');
 CALL test_assert((SELECT COUNT(*) = 0 FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'utilisateurs' AND column_name = 'type_utilisateur'), 'Redundant user type remains');
 INSERT INTO consultation (dossier_id, medecin_id) VALUES (@dossier, @medecin);
 CALL test_assert((SELECT COUNT(*) = 2 FROM consultation WHERE dossier_id = @dossier AND rdv_id IS NULL), 'Nullable unique appointment failed');

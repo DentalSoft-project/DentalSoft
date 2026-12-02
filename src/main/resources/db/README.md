@@ -1,6 +1,6 @@
 # Schéma MySQL DentalSoft
 
-Schéma d'installation neuve : **26 tables et une vue**, avec un rôle obligatoire par utilisateur. MySQL **8.0.16+**, InnoDB, utf8mb4_unicode_ci. Le schéma doit être relu par les responsables des modules avant intégration ; les écarts restant à arbitrer sont listés ci-dessous.
+Schéma d'installation neuve : **28 tables et une vue**, avec un rôle obligatoire par utilisateur. MySQL **8.0.16+**, InnoDB, utf8mb4_unicode_ci. Le schéma doit être relu par les responsables des modules avant intégration ; les écarts restant à arbitrer sont listés ci-dessous.
 
 ## Installation
 
@@ -20,7 +20,7 @@ Les données fictives de développement sont optionnelles, une seule fois après
 mysql --default-character-set=utf8mb4 -u <utilisateur> -p -e "SOURCE src/main/resources/db/seed/dev_seed.sql;"
 ```
 
-Les trois comptes fictifs et hashes PBKDF2 préexistants sont conservés ; leur rôle est référencé par `utilisateurs.id_role`, comme dans le code Java existant. Le seed crée le cabinet fictif YOU SMILE. Aucune configuration de connexion personnelle n'est nécessaire dans le dépôt.
+Les trois comptes fictifs et leurs hashes BCrypt sont conservés ; leur rôle est référencé par `utilisateurs.id_role`, comme dans le code Java existant. Le seed crée le cabinet fictif YOU SMILE. Aucune configuration de connexion personnelle n'est nécessaire dans le dépôt.
 
 Le catalogue fictif est indépendant et optionnel, une seule fois après l'installation :
 
@@ -48,8 +48,9 @@ Ordre de développement : `install.sql`, puis `seed/dev_seed.sql`, puis éventue
 | `09_caisse.sql` | charge, revenu |
 | `10_notifications.sql` | notification |
 | `11_vues_financieres.sql` | v_facture_reglement : total payé, reste et statut de règlement calculés |
+| `12_audit_sessions.sql` | session_utilisateur, journal_audit append-only |
 
-Les définitions sont uniquement dans les douze fichiers `schema/*.sql` ; `install.sql` ne les duplique pas. Le script 00 crée la base et le cabinet avant les catalogues et utilisateurs ; l'ordre garantit aussi la création des consultations avant les factures.
+Les définitions sont uniquement dans les treize fichiers `schema/*.sql` ; `install.sql` ne les duplique pas. Le script 00 crée la base et le cabinet avant les catalogues et utilisateurs ; l'ordre garantit aussi la création des consultations avant les factures.
 
 ## Provenance du modèle
 
@@ -108,7 +109,7 @@ La couverture des classes est vérifiée, mais la conformité littérale de tous
 - corrections de cardinalité : au plus une facture par consultation et RDV facultatif unique ;
 - valeurs des codes métier non définis par les diagrammes et convention de comptage des jours d'un certificat.
 
-La durée du certificat sera calculée par M5 après fixation de cette convention. Les statistiques sont calculées à la lecture ; aucune table de KPI matérialisés. Le schéma n'ajoute pas de journal d'audit métier, sessions, sauvegardes, préférences ou liste d'attente distincte. Les champs d'audit hérités restent présents.
+La durée du certificat sera calculée par M5 après fixation de cette convention. Les statistiques sont calculées à la lecture ; aucune table de KPI matérialisés. Le script 12 ajoute les sessions persistées et le journal append-only pour les événements M1. Les sauvegardes, préférences et liste d'attente distincte ne sont pas ajoutées. Les champs d'audit hérités restent présents.
 
 ## Vérification reproductible
 
@@ -120,8 +121,8 @@ mysql --default-character-set=utf8mb4 -u <utilisateur> -p -e "SOURCE src/test/re
 
 Le script exige une base fraîche avec le seed de comptes, avec ou sans le catalogue fictif : il crée ses propres fixtures dans une transaction, contrôle les erreurs MySQL attendues puis annule ces fixtures. Les catalogues préchargés sont conservés. Il crée et supprime deux procédures de test. Si un contrôle échoue, abandonner l'instance de test plutôt que continuer sur une base partagée.
 
-Validation locale du 15/11/2026 : MySQL Community Server **8.4.13**, instance temporaire du build, configuration indépendante de celle de l'application, écoute limitée à 127.0.0.1. Installation du schéma et seed réussis : **26 tables, 35 FK, 1 vue, 3 utilisateurs avec rôle obligatoire**. Le script a réussi **36 contrôles** : rôle invalide/nul refusé, absence des structures exclues, parcours clinique/finance fictif, règlement partiel puis total, contraintes FK/UNIQUE/NOT NULL/CHECK et rollback des fixtures.
+La validation locale du 15/11/2026 concernait le schéma antérieur au script 12 : MySQL Community Server **8.4.13**, instance temporaire du build, configuration indépendante de celle de l'application, écoute limitée à 127.0.0.1. Installation et seed réussis à cette date : **26 tables, 35 FK, 1 vue, 3 utilisateurs avec rôle obligatoire** ; **36 contrôles** avaient réussi. Ces résultats ne valident pas les nouvelles tables de session et d'audit.
 
-L'installation réorganisée en douze scripts et le seed de catalogues ont ensuite été exécutés dans l'instance jetable : **36 contrôles réussis avec les catalogues préchargés**. Après rollback des fixtures, les trois actes, trois antécédents et trois médicaments sont conservés, sans patient, consultation, facture ou paiement. Prix fictifs et valeurs NULL des codes de médicaments vérifiés ; serveur de test arrêté proprement. Aucun test Maven ni lancement applicatif effectué pour ces données SQL.
+L'installation réorganisée en douze scripts et le seed de catalogues avaient ensuite été exécutés dans l'instance jetable : **36 contrôles réussis avec les catalogues préchargés**. Après rollback des fixtures, les trois actes, trois antécédents et trois médicaments sont conservés, sans patient, consultation, facture ou paiement. Prix fictifs et valeurs NULL des codes de médicaments vérifiés ; serveur de test arrêté proprement. Aucun test Maven ni lancement applicatif n'avait été effectué pour ces données SQL.
 
 Cette preuve concerne le SQL sous MySQL 8.4.13. Elle ne prouve ni exécution sur toutes les versions 8.0, ni fonctionnement Swing/JDBC, ni concurrence, droits ou transactions des services. Aucun test Maven requis pour ces seuls fichiers SQL/documentaires ; l'application Java n'a pas été exécutée.

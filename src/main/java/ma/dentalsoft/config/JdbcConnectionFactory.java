@@ -6,9 +6,12 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.Properties;
+import java.util.logging.Logger;
 
 /** Crée la connexion JDBC à partir de application.properties. Échoue clairement si impossible. */
 public final class JdbcConnectionFactory {
+
+    private static final Logger LOGGER = Logger.getLogger(JdbcConnectionFactory.class.getName());
 
     private JdbcConnectionFactory() {}
 
@@ -23,23 +26,20 @@ public final class JdbcConnectionFactory {
         var pass = requis(props, "dataSource.pass");
         try {
             Class.forName(driver);
-            var connection = DriverManager.getConnection(url, user, pass);
-            System.out.println("Connecté à la base : " + url);
-            return connection;
+            return DriverManager.getConnection(url, user, pass);
         } catch (ClassNotFoundException e) {
-            throw new IllegalStateException("Pilote JDBC introuvable : " + driver, e);
+            LOGGER.warning("Pilote JDBC indisponible.");
+            throw new IllegalStateException("Connexion à la base de données impossible.");
         } catch (SQLException e) {
-            throw new IllegalStateException(
-                    "Connexion à MySQL impossible (" + url + ") : " + e.getMessage()
-                            + "\nVérifie que MySQL est démarré, que le script install.sql a été exécuté "
-                            + "et que user/pass sont corrects dans application.properties.", e);
+            LOGGER.warning("Connexion à la base de données impossible.");
+            throw new IllegalStateException("Connexion à la base de données impossible.");
         }
     }
 
     private static String requis(Properties props, String cle) {
         var valeur = props.getProperty(cle);
         if (valeur == null || valeur.isBlank()) {
-            throw new IllegalStateException("Propriété obligatoire absente : " + cle);
+            throw new IllegalStateException("Configuration de la base de données indisponible.");
         }
         return valeur.trim();
     }

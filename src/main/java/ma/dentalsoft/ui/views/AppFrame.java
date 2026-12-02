@@ -1,37 +1,120 @@
 package ma.dentalsoft.ui.views;
 
+import java.awt.AWTEvent;
+import java.awt.Toolkit;
+import java.awt.Window;
+import java.awt.event.AWTEventListener;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
+import java.awt.event.MouseWheelEvent;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
+import javax.swing.Timer;
+import ma.dentalsoft.session.SessionManager;
+import ma.dentalsoft.config.ApplicationContext;
 import ma.dentalsoft.ui.controllers.LoginController;
+import ma.dentalsoft.ui.controllers.UtilisateurController;
+import ma.dentalsoft.service.api.UtilisateurService;
+import ma.dentalsoft.ui.controllers.RoleManagementController;
+import ma.dentalsoft.service.api.RoleManagementService;
+import ma.dentalsoft.ui.controllers.SessionAuditController;
+import ma.dentalsoft.service.api.SessionAuditService;
 
 /** Fenêtre unique de l'application : alterne entre l'écran de connexion et l'écran principal. */
 public class AppFrame extends JFrame {
 
+    private static final long serialVersionUID = 1L;
+    private static final int INTERVALLE_VERIFICATION_MS = 1000;
+
     private final LoginController controller;
+    private final SessionManager session;
+    private final Timer minuterieExpiration;
+    private final AWTEventListener ecouteurActivite = this::activiteDetectee;
+    private boolean sessionSurveillee;
 
     public AppFrame(LoginController controller) {
         super("DentalSoft");
         this.controller = controller;
+        this.session = controller.getSession();
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         setSize(1000, 650);
         setLocationRelativeTo(null);
+        Toolkit.getDefaultToolkit().addAWTEventListener(ecouteurActivite,
+                AWTEvent.MOUSE_EVENT_MASK | AWTEvent.MOUSE_MOTION_EVENT_MASK
+                        | AWTEvent.MOUSE_WHEEL_EVENT_MASK | AWTEvent.KEY_EVENT_MASK);
+        minuterieExpiration = new Timer(INTERVALLE_VERIFICATION_MS, e -> verifierExpiration());
+        minuterieExpiration.start();
         afficherConnexion();
     }
 
     private void afficherConnexion() {
-        afficher(new ma.dentalsoft.ui.views.LoginPanel(controller, this::afficherPrincipal));
+        afficherConnexion(null);
+    }
+
+    private void afficherConnexion(String message) {
+        afficher(new LoginPanel(controller, this::afficherPrincipal, message));
     }
 
     private void afficherPrincipal() {
-        afficher(new MainPanel(controller.getSession(), () -> {
-            controller.deconnecter();
-            afficherConnexion();
-        }));
+        sessionSurveillee = true;
+        var utilisateurController = new UtilisateurController(
+                () -> ApplicationContext.getInstance().getBean(UtilisateurService.class));
+        var roleManagementController = new RoleManagementController(
+                () -> ApplicationContext.getInstance().getBean(RoleManagementService.class));
+        var sessionAuditController = new SessionAuditController(
+                () -> ApplicationContext.getInstance().getBean(SessionAuditService.class));
+        afficher(new MainPanel(controller.getSession(),
+                () -> terminerSession(false), utilisateurController,
+                roleManagementController, sessionAuditController));
+    }
+
+    private void activiteDetectee(AWTEvent evenement) {
+        if (sessionSurveillee && estEvenementActivite(evenement)) {
+            if (session.estValide()) {
+                session.toucher();
+                controller.enregistrerActivite();
+            } else {
+                terminerSession(true);
+            }
+        }
+    }
+
+    private boolean estEvenementActivite(AWTEvent evenement) {
+        return evenement instanceof MouseEvent || evenement instanceof MouseWheelEvent
+                || evenement instanceof KeyEvent;
+    }
+
+    private void verifierExpiration() {
+        if (sessionSurveillee && !session.estValide()) {
+            terminerSession(true);
+        }
+    }
+
+    private void terminerSession(boolean expiree) {
+        sessionSurveillee = false;
+        fermerFenêtresProtegees();
+        controller.deconnecter(expiree,
+                () -> afficherConnexion(expiree ? "Session expirée" : null));
+    }
+
+    private void fermerFenêtresProtegees() {
+        for (var fenetre : Window.getWindows()) {
+            if (fenetre != this) {
+                fenetre.dispose();
+            }
+        }
     }
 
     private void afficher(JComponent panneau) {
         setContentPane(panneau);
         revalidate();
         repaint();
+    }
+
+    @Override
+    public void dispose() {
+        minuterieExpiration.stop();
+        Toolkit.getDefaultToolkit().removeAWTEventListener(ecouteurActivite);
+        super.dispose();
     }
 }

@@ -8,6 +8,18 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.logging.Logger;
+import ma.dentalsoft.repository.api.SessionAuditRepository;
+import ma.dentalsoft.repository.api.RoleRepo;
+import ma.dentalsoft.repository.api.UtilisateurRepo;
+import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcSessionAuditRepository;
+import ma.dentalsoft.service.api.RoleManagementService;
+import ma.dentalsoft.service.api.SessionAuditService;
+import ma.dentalsoft.service.api.UtilisateurService;
+import ma.dentalsoft.service.impl.RoleManagementServiceImpl;
+import ma.dentalsoft.service.impl.SessionAuditServiceImpl;
+import ma.dentalsoft.service.impl.UtilisateurServiceImpl;
+import ma.dentalsoft.session.SessionManager;
 
 /**
  * Factory + Singleton : crée les composants (repositories, services) à partir des noms de classes
@@ -17,11 +29,14 @@ import java.util.Properties;
  */
 public final class ApplicationContext {
 
+    private static final Logger LOGGER = Logger.getLogger(ApplicationContext.class.getName());
+
     /** Ordre de création : un composant ne peut dépendre que de ceux qui le précèdent. */
     private static final List<String> COMPOSANTS =
             List.of("dao.roleRepo", "dao.utilisateurRepo", "service.authService");
 
     private static ApplicationContext instance;
+    private static boolean shutdownHookInstalled;
 
     private final Map<Class<?>, Object> beans = new HashMap<>();
     private Connection connection;
@@ -31,6 +46,13 @@ public final class ApplicationContext {
             var props = chargerProprietes();
             connection = JdbcConnectionFactory.createConnection(props);
             beans.put(Connection.class, connection);
+            var sessionAuditRepository = new JdbcSessionAuditRepository(connection);
+            beans.put(SessionAuditRepository.class, sessionAuditRepository);
+            beans.put(JdbcSessionAuditRepository.class, sessionAuditRepository);
+            var sessionAuditService = new SessionAuditServiceImpl(
+                    sessionAuditRepository, SessionManager.getInstance());
+            beans.put(SessionAuditService.class, sessionAuditService);
+            beans.put(SessionAuditServiceImpl.class, sessionAuditService);
 
             for (var cle : COMPOSANTS) {
                 var nomClasse = props.getProperty(cle);
@@ -39,21 +61,57 @@ public final class ApplicationContext {
                 }
                 creer(nomClasse.trim());
             }
-            Runtime.getRuntime().addShutdownHook(new Thread(this::fermerConnexion));
+            var roleManagementService = new RoleManagementServiceImpl(
+                    (RoleRepo) beans.get(RoleRepo.class),
+                    (UtilisateurRepo) beans.get(UtilisateurRepo.class),
+                    SessionManager.getInstance());
+            beans.put(RoleManagementService.class, roleManagementService);
+            beans.put(RoleManagementServiceImpl.class, roleManagementService);
+            var utilisateurService = new UtilisateurServiceImpl(
+                    (UtilisateurRepo) beans.get(UtilisateurRepo.class),
+                    (RoleRepo) beans.get(RoleRepo.class),
+                    SessionManager.getInstance());
+            beans.put(UtilisateurService.class, utilisateurService);
+            beans.put(UtilisateurServiceImpl.class, utilisateurService);
         } catch (IllegalStateException e) {
             fermerConnexion();
             throw e;
         } catch (ReflectiveOperationException | IOException e) {
             fermerConnexion();
-            throw new IllegalStateException("Erreur de configuration de l'application : " + e, e);
+            throw new IllegalStateException("Erreur de configuration de l'application.");
         }
     }
 
     public static synchronized ApplicationContext getInstance() {
         if (instance == null) {
             instance = new ApplicationContext();
+            installerShutdownHook();
         }
         return instance;
+    }
+
+    public static synchronized ApplicationContext reconnecter() {
+        var nouveau = new ApplicationContext();
+        var precedent = instance;
+        instance = nouveau;
+        installerShutdownHook();
+        if (precedent != null) {
+            precedent.fermerConnexion();
+        }
+        return nouveau;
+    }
+
+    private static void installerShutdownHook() {
+        if (!shutdownHookInstalled) {
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                synchronized (ApplicationContext.class) {
+                    if (instance != null) {
+                        instance.fermerConnexion();
+                    }
+                }
+            }));
+            shutdownHookInstalled = true;
+        }
     }
 
     public <T> T getBean(Class<T> type) {
@@ -109,7 +167,7 @@ public final class ApplicationContext {
                 connection.close();
             }
         } catch (SQLException e) {
-            System.err.println("Erreur à la fermeture de la connexion : " + e.getMessage());
+            LOGGER.warning("Fermeture de la connexion à la base impossible.");
         }
     }
 }

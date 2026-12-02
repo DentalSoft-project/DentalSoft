@@ -26,7 +26,8 @@ CREATE TABLE roles (
   COLLATE = utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
--- Permissions : codes de ma.dentalsoft.domain.Permission
+-- Permissions : codes RESSOURCE_ACTION de ma.dentalsoft.domain.Permission.
+-- Les droits autorisés par rôle sont définis dans dev_seed.sql et validés par le service M1.
 -- ----------------------------------------------------------------------------
 CREATE TABLE role_permissions (
     id_role                     BIGINT         NOT NULL,
@@ -55,7 +56,7 @@ CREATE TABLE utilisateurs (
     cabinet_id                  BIGINT         NULL,
     email                       VARCHAR(120)   NULL,
     adresse                     VARCHAR(255)   NULL,
-    cin                         VARCHAR(30)    NULL,
+    cin                         VARCHAR(30)    NOT NULL,
     telephone                   VARCHAR(20)    NULL,
     sexe                        ENUM('M','F')  NULL,
     date_naissance              DATE           NULL,

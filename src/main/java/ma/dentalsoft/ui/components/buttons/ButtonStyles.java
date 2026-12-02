@@ -28,32 +28,28 @@ public final class ButtonStyles {
             applyStyle(
                     button,
                     UiColors.PRIMARY,
-                    WHITE,
-                    UiColors.PRIMARY
+                    WHITE
             );
 
     public static final ButtonStyle SECONDARY = button ->
             applyStyle(
                     button,
                     UiColors.ACCENT,
-                    UiColors.PRIMARY.darker(),
-                    UiColors.ACCENT
+                    UiColors.PRIMARY.darker()
             );
 
     public static final ButtonStyle INVERTED = button ->
             applyStyle(
                     button,
                     INVERTED_BACKGROUND,
-                    WHITE,
-                    INVERTED_BACKGROUND
+                    WHITE
             );
 
     public static final ButtonStyle OUTLINED = button ->
             applyStyle(
                     button,
                     WHITE,
-                    UiColors.PRIMARY,
-                    UiColors.SECONDARY
+                    UiColors.PRIMARY
             );
 
     private ButtonStyles() {
@@ -63,27 +59,19 @@ public final class ButtonStyles {
     private static void applyStyle(
             JButton button,
             Color background,
-            Color foreground,
-            Color borderColor) {
+            Color foreground) {
 
-        Map<String, Object> style = new HashMap<>();
+            button.setBackground(background);
+            button.setForeground(foreground);
+            button.setOpaque(true);
 
-        style.put("background", background);
-        style.put("foreground", foreground);
+            Map<String, Object> style = new HashMap<>();
 
-        style.put("background", background);
-        style.put("foreground", foreground);
-        style.put("borderColor", borderColor);
-
-// Preserve the button's intended colors when focused
-        style.put("focusedBackground", background);
+            style.put("focusedBackground", background);
         style.put("focusedForeground", foreground);
 
-// Preserve text visibility during mouse interactions
         style.put("hoverForeground", foreground);
         style.put("pressedForeground", foreground);
-
-        style.put("borderColor", borderColor);
 
         style.put(
                 "hoverBackground",
@@ -94,10 +82,6 @@ public final class ButtonStyles {
                 "pressedBackground",
                 blend(background, UiColors.PRIMARY, 0.18f)
         );
-
-        style.put("arc", 10);
-        style.put("borderWidth", 1);
-        style.put("focusWidth", 2);
 
         button.putClientProperty(
                 FlatClientProperties.STYLE,

@@ -1,31 +1,44 @@
 package ma.dentalsoft.security;
 
-public class SessionManager {
-    private static String currentUserLogin;
-    private static String currentUserRole; // "ADMIN", "MEDECIN", "SECRETAIRE"
+import ma.dentalsoft.domain.Role;
+import ma.dentalsoft.shared.AccesRefuseException;
 
-    // Appelé lors de la connexion réussie (T02 de Kawtar)
+/**
+ * Compatibilité historique : toute opération est déléguée à la session applicative unique.
+ * L'ancienne méthode login ne peut pas créer une session à partir d'un rôle non authentifié.
+ */
+@Deprecated
+public class SessionManager {
+
     public static void login(String login, String role) {
-        currentUserLogin = login;
-        currentUserRole = role;
+        var session = ma.dentalsoft.session.SessionManager.getInstance();
+        var utilisateur = session.getUtilisateur();
+        if (utilisateur == null
+                || !utilisateur.getLogin().equals(login)
+                || !utilisateur.getRole().getCode().equals(role)) {
+            throw new AccesRefuseException("Une session authentifiée correspondante est requise.");
+        }
+        session.toucher();
     }
 
     public static void logout() {
-        currentUserLogin = null;
-        currentUserRole = null;
+        ma.dentalsoft.session.SessionManager.getInstance().fermer();
     }
 
-    // Méthode utilisée par les services pour vérifier les droits (RG-12)
     public static boolean hasAccess(String requiredRole) {
-        if (currentUserRole == null) return false;
-        // Le médecin hérite des droits de la secrétaire (RG-02)
-        if (requiredRole.equals("SECRETAIRE") && currentUserRole.equals("MEDECIN")) {
-            return true;
+        var session = ma.dentalsoft.session.SessionManager.getInstance();
+        if (requiredRole == null || !session.estValide()) {
+            return false;
         }
-        return currentUserRole.equals(requiredRole);
+        return switch (requiredRole) {
+            case Role.ADMIN, Role.MEDECIN, Role.SECRETAIRE -> session.aLeRole(requiredRole)
+                    || (Role.SECRETAIRE.equals(requiredRole) && session.aLeRole(Role.MEDECIN));
+            default -> false;
+        };
     }
 
     public static String getCurrentUserLogin() {
-        return currentUserLogin;
+        var utilisateur = ma.dentalsoft.session.SessionManager.getInstance().getUtilisateur();
+        return utilisateur == null ? null : utilisateur.getLogin();
     }
 }
