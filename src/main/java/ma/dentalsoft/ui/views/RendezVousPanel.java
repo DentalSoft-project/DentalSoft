@@ -1,7 +1,7 @@
 package ma.dentalsoft.ui.views;
 
 import ma.dentalsoft.dto.RendezVousRow;
-import ma.dentalsoft.ui.controllers.RendezVousController;
+import ma.dentalsoft.service.api.RendezVousService;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -22,6 +22,7 @@ public class RendezVousPanel extends JPanel {
     // Composants
     private JTable tableRdv;
     private DefaultTableModel tableModel;
+    private JButton btnNouveau; // <-- AJOUTÉ
     private JButton btnRafraichir;
     private JButton btnConfirmer;
     private JButton btnAnnuler;
@@ -45,12 +46,15 @@ public class RendezVousPanel extends JPanel {
 
         // --- Barre d'outils ---
         JPanel panelHaut = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 5));
+
+        btnNouveau = new JButton("Nouveau RDV"); // <-- AJOUTÉ
         btnRafraichir = new JButton("Rafraîchir");
         btnConfirmer = new JButton("Confirmer");
         btnAnnuler = new JButton("Annuler");
         btnMarquerArrivee = new JButton("Marquer arrivée");
         lblInfo = new JLabel("Chargement...");
 
+        panelHaut.add(btnNouveau); // <-- AJOUTÉ
         panelHaut.add(btnRafraichir);
         panelHaut.add(btnConfirmer);
         panelHaut.add(btnAnnuler);
@@ -75,6 +79,26 @@ public class RendezVousPanel extends JPanel {
         add(scrollPane, BorderLayout.CENTER);
 
         // --- Écouteurs ---
+
+        // Écouteur pour le bouton Nouveau RDV
+        btnNouveau.addActionListener(e -> {
+            // Récupérer le service depuis le contrôleur
+            RendezVousService service = controller.getService();
+
+            // Ouvrir le dialogue
+            // TODO: Remplacer 1L par le vrai ID du dossier patient sélectionné
+            RendezVousDialog dialog = new RendezVousDialog(
+                    (JFrame) SwingUtilities.getWindowAncestor(this),
+                    service,
+                    medecinId,
+                    1L
+            );
+            dialog.setVisible(true);
+
+            // Rafraîchir après la fermeture du dialogue
+            chargerDonnees();
+        });
+
         btnRafraichir.addActionListener(e -> chargerDonnees());
 
         btnConfirmer.addActionListener(e -> {

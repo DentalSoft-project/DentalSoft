@@ -20,6 +20,13 @@ public class RendezVousController {
     }
 
     /**
+     * Permet de récupérer le service (utile pour ouvrir le dialogue de création).
+     */
+    public RendezVousService getService() {
+        return rendezVousService;
+    }
+
+    /**
      * Charge les RDV d'un médecin pour une période donnée.
      */
     public List<RendezVousRow> chargerRendezVous(Long medecinId, LocalDate dateDebut, LocalDate dateFin) {
