@@ -25,11 +25,11 @@ public final class RowMappers {
 
     public static Consultation toConsultation(ResultSet resultSet) throws SQLException {
         var consultation = new Consultation(
-                resultSet.getLong("id_dossier"),
-                resultSet.getLong("id_medecin"),
-                getNullableLong(resultSet, "id_rdv")
+                resultSet.getLong("dossier_id"),
+                resultSet.getLong("medecin_id"),
+                getNullableLong(resultSet, "rdv_id")
         );
-        consultation.setId(resultSet.getLong("id_consultation"));
+        consultation.setId(resultSet.getLong("id"));
         var dateConsultation = resultSet.getTimestamp("date_consultation");
         consultation.setDateConsultation(
                 dateConsultation == null ? null : dateConsultation.toLocalDateTime()

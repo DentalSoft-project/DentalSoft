@@ -1,10 +1,12 @@
 package ma.dentalsoft.ui.views;
 
 import ma.dentalsoft.domain.Acte;
+import ma.dentalsoft.security.SessionManager;
 import ma.dentalsoft.service.CatalogueActesService;
 import ma.dentalsoft.ui.components.buttons.ButtonFactory;
 import ma.dentalsoft.ui.components.buttons.ButtonStyles;
 import ma.dentalsoft.ui.theme.UiColors;
+import ma.dentalsoft.ui.theme.UiTheme;
 import ma.dentalsoft.ui.theme.UiTypography;
 
 import javax.swing.BorderFactory;
@@ -14,8 +16,9 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
-import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.JTable;
+import javax.swing.SwingUtilities;
 import javax.swing.ListSelectionModel;
 import javax.swing.table.AbstractTableModel;
 import java.awt.BorderLayout;
@@ -174,6 +177,23 @@ public class CatalogueActesDialog extends JDialog {
 
     private void afficherErreur(String titre, String message) {
         JOptionPane.showMessageDialog(this, message, titre, JOptionPane.ERROR_MESSAGE);
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> {
+            UiTheme.install();
+            SessionManager.login("demo", "MEDECIN");
+            try {
+                new CatalogueActesDialog(null, new CatalogueActesService()).setVisible(true);
+            } catch (SQLException ex) {
+                JOptionPane.showMessageDialog(
+                        null,
+                        ex.getMessage(),
+                        "Catalogue indisponible",
+                        JOptionPane.ERROR_MESSAGE
+                );
+            }
+        });
     }
 
     private static final class TableauActesModel extends AbstractTableModel {

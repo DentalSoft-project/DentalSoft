@@ -3,16 +3,23 @@ package ma.dentalsoft.security;
 public class SessionManager {
     private static String currentUserLogin;
     private static String currentUserRole; // "ADMIN", "MEDECIN", "SECRETAIRE"
+    private static Long currentMedecinId;
 
     // Appelé lors de la connexion réussie (T02 de Kawtar)
     public static void login(String login, String role) {
+        login(login, role, null);
+    }
+
+    public static void login(String login, String role, Long medecinId) {
         currentUserLogin = login;
         currentUserRole = role;
+        currentMedecinId = "MEDECIN".equals(role) ? medecinId : null;
     }
 
     public static void logout() {
         currentUserLogin = null;
         currentUserRole = null;
+        currentMedecinId = null;
     }
 
     // Méthode utilisée par les services pour vérifier les droits (RG-12)
@@ -27,5 +34,9 @@ public class SessionManager {
 
     public static String getCurrentUserLogin() {
         return currentUserLogin;
+    }
+
+    public static Long getCurrentMedecinId() {
+        return currentMedecinId;
     }
 }

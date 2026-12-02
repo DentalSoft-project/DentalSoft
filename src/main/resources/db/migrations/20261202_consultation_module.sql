@@ -46,8 +46,23 @@ CREATE TABLE IF NOT EXISTS consultation_module_intervention (
 );
 
 INSERT IGNORE INTO consultation_module_acte (libelle, categorie, description, prix, actif) VALUES
-    ('Consultation générale', 'Consultation', 'Examen clinique', 150.00, TRUE),
-    ('Détartrage', 'Prévention', 'Nettoyage professionnel', 450.00, TRUE),
-    ('Soin carie (composite)', 'Soins conservateurs', 'Restauration dentaire', 500.00, TRUE),
-    ('Extraction simple', 'Chirurgie dentaire', 'Extraction sans complication', 350.00, TRUE),
-    ('Radiographie rétro-alvéolaire', 'Radiologie', 'Cliché d’une dent', 150.00, TRUE);
+    ('Consultation générale', 'Consultation', 'Tarif de démonstration à valider par le cabinet.', 150.00, TRUE),
+    ('Consultation de contrôle', 'Consultation', 'Tarif de démonstration à valider par le cabinet.', 100.00, TRUE),
+    ('Consultation en urgence', 'Consultation', 'Tarif de démonstration à valider par le cabinet.', 250.00, TRUE),
+    ('Détartrage', 'Prévention', 'Tarif de démonstration à valider par le cabinet.', 450.00, TRUE),
+    ('Détartrage avec polissage', 'Prévention', 'Tarif de démonstration à valider par le cabinet.', 600.00, TRUE),
+    ('Application de fluor', 'Prévention', 'Tarif de démonstration à valider par le cabinet.', 150.00, TRUE),
+    ('Scellement des sillons', 'Prévention', 'Tarif de démonstration à valider par le cabinet.', 250.00, TRUE),
+    ('Soin carie (composite)', 'Soins conservateurs', 'Tarif de démonstration à valider par le cabinet.', 500.00, TRUE),
+    ('Composite étendu', 'Soins conservateurs', 'Tarif de démonstration à valider par le cabinet.', 700.00, TRUE),
+    ('Traitement endodontique (dent antérieure)', 'Endodontie', 'Tarif de démonstration à valider par le cabinet.', 1200.00, TRUE),
+    ('Traitement endodontique (molaire)', 'Endodontie', 'Tarif de démonstration à valider par le cabinet.', 1800.00, TRUE),
+    ('Extraction simple', 'Chirurgie dentaire', 'Tarif de démonstration à valider par le cabinet.', 350.00, TRUE),
+    ('Extraction dent de sagesse simple', 'Chirurgie dentaire', 'Tarif de démonstration à valider par le cabinet.', 700.00, TRUE),
+    ('Extraction chirurgicale dent de sagesse', 'Chirurgie dentaire', 'Tarif de démonstration à valider par le cabinet.', 1500.00, TRUE),
+    ('Radiographie rétro-alvéolaire', 'Radiologie', 'Tarif de démonstration à valider par le cabinet.', 150.00, TRUE),
+    ('Radiographie panoramique', 'Radiologie', 'Tarif de démonstration à valider par le cabinet.', 300.00, TRUE),
+    ('Couronne céramo-métallique', 'Prothèse dentaire', 'Tarif de démonstration à valider par le cabinet.', 2500.00, TRUE),
+    ('Couronne en zircone', 'Prothèse dentaire', 'Tarif de démonstration à valider par le cabinet.', 3500.00, TRUE),
+    ('Prothèse amovible partielle', 'Prothèse dentaire', 'Tarif de démonstration à valider par le cabinet.', 2500.00, TRUE),
+    ('Gouttière occlusale', 'Prothèse dentaire', 'Tarif de démonstration à valider par le cabinet.', 1200.00, TRUE);

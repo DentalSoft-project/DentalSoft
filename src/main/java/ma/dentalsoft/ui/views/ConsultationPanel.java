@@ -608,6 +608,9 @@ public class ConsultationPanel extends JPanel {
         System.setProperty("java.awt.headless", "false");
         SwingUtilities.invokeLater(() -> {
             UiTheme.install();
+            if (SessionManager.getCurrentUserLogin() == null) {
+                SessionManager.login("demo", "MEDECIN", 1L);
+            }
             if (!SessionManager.hasAccess("MEDECIN")) {
                 JOptionPane.showMessageDialog(
                         null,
@@ -617,25 +620,19 @@ public class ConsultationPanel extends JPanel {
                 );
                 return;
             }
-
-            String dossierSaisi = JOptionPane.showInputDialog("Identifiant du dossier médical :");
-            if (dossierSaisi == null) {
-                return;
-            }
-            String medecinSaisi = JOptionPane.showInputDialog("Identifiant du médecin connecté :");
-            if (medecinSaisi == null) {
-                return;
-            }
-            String rdvSaisi = JOptionPane.showInputDialog("Identifiant du rendez-vous (laisser vide si aucun) :");
-            if (rdvSaisi == null) {
+            Long medecinId = SessionManager.getCurrentMedecinId();
+            if (medecinId == null) {
+                JOptionPane.showMessageDialog(
+                        null,
+                        "Le compte médecin connecté n'est associé à aucun identifiant médecin.",
+                        "Session médecin incomplète",
+                        JOptionPane.ERROR_MESSAGE
+                );
                 return;
             }
 
             try {
-                Long dossierId = Long.parseLong(dossierSaisi.trim());
-                Long medecinId = Long.parseLong(medecinSaisi.trim());
-                Long rdvId = rdvSaisi.isBlank() ? null : Long.parseLong(rdvSaisi.trim());
-                ConsultationPanel panel = new ConsultationPanel(dossierId, medecinId, rdvId);
+                ConsultationPanel panel = new ConsultationPanel(1L, medecinId, null);
 
                 javax.swing.JFrame frame = new javax.swing.JFrame("DentalSoft - Consultation");
                 frame.setDefaultCloseOperation(javax.swing.JFrame.EXIT_ON_CLOSE);
@@ -645,11 +642,6 @@ public class ConsultationPanel extends JPanel {
                 frame.setVisible(true);
                 frame.toFront();
                 frame.requestFocus();
-            } catch (NumberFormatException ex) {
-                JOptionPane.showMessageDialog(
-                        null, "Les identifiants doivent être des nombres valides.",
-                        "Identifiant invalide", JOptionPane.ERROR_MESSAGE
-                );
             } catch (SQLException ex) {
                 JOptionPane.showMessageDialog(
                         null, ex.getMessage(), "Erreur de stockage", JOptionPane.ERROR_MESSAGE
