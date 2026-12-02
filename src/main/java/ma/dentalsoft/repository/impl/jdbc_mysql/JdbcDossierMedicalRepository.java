@@ -10,7 +10,6 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Timestamp;
 import java.sql.Types;
-import java.time.LocalDateTime;
 import java.util.Optional;
 
 public class JdbcDossierMedicalRepository implements DossierMedicalRepository {
@@ -32,20 +31,6 @@ public class JdbcDossierMedicalRepository implements DossierMedicalRepository {
             SET observations_cliniques = ?, date_derniere_modification = CURRENT_TIMESTAMP,
                 modifie_par = ?
             WHERE id = ?
-            """;
-
-    private static final String SQL_PURGE = """
-            DELETE d
-            FROM dossier_medical d
-            JOIN patient p ON p.id = d.patient_id
-            WHERE p.archive = TRUE
-              AND d.date_creation <= ?
-              AND NOT EXISTS (
-                  SELECT 1
-                  FROM consultation c
-                  WHERE c.id_dossier = d.id
-                    AND c.date_consultation > ?
-              )
             """;
 
     @Override
@@ -112,12 +97,4 @@ public class JdbcDossierMedicalRepository implements DossierMedicalRepository {
         return dossier;
     }
 
-    @Override
-    public int purgerInactifs(Connection connection, LocalDateTime dateLimite, long annees) throws SQLException {
-        try (PreparedStatement ps = connection.prepareStatement(SQL_PURGE)) {
-            ps.setTimestamp(1, Timestamp.valueOf(dateLimite));
-            ps.setTimestamp(2, Timestamp.valueOf(dateLimite));
-            return ps.executeUpdate();
-        }
-    }
 }

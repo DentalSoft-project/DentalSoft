@@ -2,4 +2,3 @@ dataSource.driver=com.mysql.cj.jdbc.Driver
 dataSource.url=jdbc:mysql://localhost:3306/dentalsoftbd?useSSL=false&serverTimezone=Africa/Casablanca&allowPublicKeyRetrieval=true&characterEncoding=UTF-8
 dataSource.user=root
 dataSource.pass=
-dossier.retention.annees=5

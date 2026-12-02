@@ -4,7 +4,6 @@ import ma.dentalsoft.domain.DossierMedical;
 
 import java.sql.Connection;
 import java.sql.SQLException;
-import java.time.LocalDateTime;
 import java.util.Optional;
 
 public interface DossierMedicalRepository {
@@ -14,6 +13,4 @@ public interface DossierMedicalRepository {
             throws SQLException;
 
     DossierMedical mettreAJour(Connection connection, DossierMedical dossier) throws SQLException;
-
-    int purgerInactifs(Connection connection, LocalDateTime dateLimite, long annees) throws SQLException;
 }

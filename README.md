@@ -18,17 +18,14 @@ les fonctions de gestion et de conservation des dossiers médicaux.
 - Consulter l'historique des consultations d'un dossier.
 - Ajouter, modifier, archiver et réactiver les actes du catalogue.
 - Créer un dossier médical, consulter les notes confidentielles et les modifier.
-- Calculer une date limite de conservation et purger, après confirmation, les
-  dossiers de patients archivés qui satisfont aux critères de conservation.
 
 ## État d'avancement et acteurs
 
 Le projet comprend les règles métier, la persistance JDBC et les interfaces Swing
 du module de consultation et du catalogue des actes. Des services sont également
-présents pour créer et consulter les dossiers médicaux, modifier leurs notes
-confidentielles et appliquer une politique de conservation avec purge explicite.
-Les tests unitaires couvrent les règles de consultation et du catalogue, les
-contrôles de session et le calcul de la durée de conservation. L'utilisation avec
+présents pour créer et consulter les dossiers médicaux et modifier leurs notes
+confidentielles. Les tests unitaires couvrent les règles de consultation et du
+catalogue ainsi que les contrôles de session. L'utilisation avec
 une base réelle nécessite toutefois la configuration locale de MySQL et l'exécution
 manuelle des migrations; l'authentification réelle et le raccordement complet aux
 modules patients, rendez-vous et facturation restent à intégrer.
@@ -36,7 +33,7 @@ modules patients, rendez-vous et facturation restent à intégrer.
 | Acteur | Fonctionnalités et limites |
 |---|---|
 | **Médecin** | Acteur principal des consultations : démarrer et suivre une consultation, ajouter des actes, saisir une observation et gérer le statut. Peut aussi consulter et modifier les notes confidentielles d'un dossier médical. |
-| **Administrateur** | Peut gérer le catalogue des actes, créer un dossier médical et lancer la purge des dossiers éligibles après confirmation. Les opérations cliniques de consultation restent réservées au médecin. |
+| **Administrateur** | Peut gérer le catalogue des actes et créer un dossier médical. Les opérations cliniques de consultation restent réservées au médecin. |
 | **Secrétaire** | Le rôle est reconnu par le contrôle d'accès, mais les services documentés ici ne lui accordent pas l'accès aux notes confidentielles et ne définissent pas d'autre fonction métier dédiée. |
 | **Patient** | Les dossiers et consultations sont associés à un identifiant patient/dossier; le patient n'a pas d'interface ni d'opération utilisateur dans ces modules. |
 
@@ -96,8 +93,7 @@ la table `consultation`. Le flux documenté ici utilise volontairement
 
 `JdbcConnectionFactory` charge le fichier `src/main/resources/application.properties`.
 Configurez-y les propriétés `dataSource.driver`, `dataSource.url`, `dataSource.user`
-et `dataSource.pass`, ainsi que `dossier.retention.annees` pour la durée de
-conservation en années (5 par défaut), en vous inspirant de
+et `dataSource.pass`, en vous inspirant de
 `src/main/resources/application.properties.example`.
 
 Gardez les vrais identifiants de base de données locaux : ne les inscrivez pas dans
