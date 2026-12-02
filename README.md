@@ -2,7 +2,8 @@
 
 Ce document décrit les fichiers, le fonctionnement et les prérequis du module de
 gestion des consultations, des interventions et du catalogue des actes, ainsi que
-les fonctions de gestion et de conservation des dossiers médicaux.
+les dossiers médicaux, le catalogue des médicaments, les ordonnances et les
+certificats médicaux.
 
 ## Fonctions disponibles
 
@@ -17,22 +18,28 @@ les fonctions de gestion et de conservation des dossiers médicaux.
   autorisées.
 - Consulter l'historique des consultations d'un dossier.
 - Ajouter, modifier, archiver et réactiver les actes du catalogue.
+- Ajouter, modifier, archiver et réactiver les médicaments du catalogue.
+- Créer, consulter, modifier et annuler des ordonnances avec une ou plusieurs
+  prescriptions; le nom, la forme et le dosage du médicament sont conservés comme
+  instantané sur chaque ligne.
+- Créer, consulter, modifier et annuler des certificats médicaux; leur durée est
+  calculée en comptant les dates de début et de fin inclusivement.
 - Créer un dossier médical, consulter les notes confidentielles et les modifier.
 
 ## État d'avancement et acteurs
 
 Le projet comprend les règles métier, la persistance JDBC et les interfaces Swing
-du module de consultation et du catalogue des actes. Des services sont également
-présents pour créer et consulter les dossiers médicaux et modifier leurs notes
-confidentielles. Les tests unitaires couvrent les règles de consultation et du
-catalogue ainsi que les contrôles de session. L'utilisation avec
-une base réelle nécessite toutefois la configuration locale de MySQL et l'exécution
-manuelle des migrations; l'authentification réelle et le raccordement complet aux
-modules patients, rendez-vous et facturation restent à intégrer.
+du module de consultation, du catalogue des actes et des médicaments, des
+ordonnances et des certificats médicaux. Les fenêtres des documents sont ouvertes
+depuis la consultation. Des services permettent aussi de créer et consulter les
+dossiers médicaux et de modifier leurs notes confidentielles. L'utilisation avec
+une base réelle nécessite la configuration locale de MySQL et l'exécution manuelle
+des migrations; l'authentification réelle et le raccordement complet aux modules
+patients, rendez-vous et facturation restent à intégrer.
 
 | Acteur | Fonctionnalités et limites |
 |---|---|
-| **Médecin** | Acteur principal des consultations : démarrer et suivre une consultation, ajouter des actes, saisir une observation et gérer le statut. Peut aussi consulter et modifier les notes confidentielles d'un dossier médical. |
+| **Médecin** | Acteur principal des consultations : démarrer et suivre une consultation, ajouter des actes, saisir une observation et gérer le statut. Peut consulter et modifier les notes confidentielles, gérer le catalogue des médicaments et produire/gérer les ordonnances et certificats de ses consultations. |
 | **Administrateur** | Peut gérer le catalogue des actes et créer un dossier médical. Les opérations cliniques de consultation restent réservées au médecin. |
 | **Secrétaire** | Le rôle est reconnu par le contrôle d'accès, mais les services documentés ici ne lui accordent pas l'accès aux notes confidentielles et ne définissent pas d'autre fonction métier dédiée. |
 | **Patient** | Les dossiers et consultations sont associés à un identifiant patient/dossier; le patient n'a pas d'interface ni d'opération utilisateur dans ces modules. |
@@ -56,7 +63,16 @@ ou vérifiés selon les tarifs du cabinet avant utilisation réelle.
 | `src/main/java/ma/dentalsoft/repository/impl/jdbc_mysql/JdbcActeCatalogueRepository.java` | Requêtes JDBC pour lister, ajouter, modifier, archiver et réactiver les actes. |
 | `src/main/java/ma/dentalsoft/ui/views/ConsultationPanel.java` | Écran Swing de consultation : sélection d'acte, quantité, dent, observation, récapitulatif, historique et actions de statut. |
 | `src/main/java/ma/dentalsoft/ui/views/CatalogueActesDialog.java` | Fenêtre Swing de gestion du catalogue, avec tableau, formulaire d'ajout/modification et actions d'archivage. |
+| `src/main/java/ma/dentalsoft/ui/views/OrdonnanceDialog.java`, `CertificatMedicalDialog.java` | Fenêtres ouvertes depuis la consultation pour créer, consulter, modifier et annuler des documents médicaux. |
+| `src/main/java/ma/dentalsoft/ui/views/CatalogueMedicamentsDialog.java` | Fenêtre Swing de gestion du catalogue des médicaments, accessible depuis la rédaction d'une ordonnance. |
 | `src/main/resources/db/migrations/20261202_consultation_module.sql` | Migration additive : crée les tables propres au module et insère des actes d'exemple sans réinitialiser les actes déjà présents. |
+| `src/main/java/ma/dentalsoft/domain/Medicament.java`, `Ordonnance.java`, `Prescription.java`, `CertificatMedical.java` | Modèles métier du catalogue et des documents médicaux. |
+| `src/main/java/ma/dentalsoft/dto/` | DTOs d'entrée/sortie pour le catalogue, les ordonnances, leurs lignes et les certificats. |
+| `src/main/java/ma/dentalsoft/repository/api/MedicamentRepository.java`, `OrdonnanceRepository.java`, `CertificatMedicalRepository.java` | Contrats JDBC des trois agrégats persistés. |
+| `src/main/java/ma/dentalsoft/repository/impl/jdbc_mysql/JdbcMedicamentRepository.java`, `JdbcOrdonnanceRepository.java`, `JdbcCertificatMedicalRepository.java` | Persistance JDBC transactionnelle et requêtes de lecture/modification/annulation. |
+| `src/main/java/ma/dentalsoft/service/MedicamentService.java`, `OrdonnanceService.java`, `CertificatMedicalService.java` | Validation, contrôle des rôles et règles métier. |
+| `src/main/resources/db/migrations/20261202_documents_medicaux.sql` | Migration additive des tables de médicaments, ordonnances, prescriptions et certificats. |
+| `src/test/java/ma/dentalsoft/service/DocumentMedicalServiceTest.java` | Tests des validations, des règles de dates inclusives et du motif obligatoire. |
 | `src/test/java/ma/dentalsoft/service/ConsultationServiceImplTest.java` | Tests des règles de consultation : transitions, rendez-vous unique, actes, quantité, total, observation et historique. |
 | `src/test/java/ma/dentalsoft/service/CatalogueActesServiceTest.java` | Tests du catalogue : ajout/modification, archivage, doublons, tarifs négatifs et contrôle des droits. |
 | `src/test/java/ma/dentalsoft/service/InMemoryConsultationModuleRepository.java` | Faux dépôt en mémoire utilisé uniquement par les tests de consultation. |
@@ -112,6 +128,14 @@ Elle crée uniquement :
 - `consultation_module` : consultations;
 - `consultation_module_intervention` : actes effectués.
 
+Après cette migration, appliquez également
+`src/main/resources/db/migrations/20261202_documents_medicaux.sql`. Cette seconde
+migration crée `medicament_module`, `ordonnance_module`, `prescription_module` et
+`certificat_medical_module`; elle ne supprime ni ne remplace aucune donnée. Les
+ordonnances et certificats référencent `consultation_module`; l'identifiant du
+dossier reste une référence externe, vérifiée par le service contre la consultation.
+Exécutez les migrations dans cet ordre sur la base `dentalsoftbd`.
+
 La table des interventions a des clés étrangères uniquement vers les deux tables
 du module. Les identifiants `dossier_id`, `medecin_id` et `rdv_id` sont conservés
 comme références externes; la migration ne crée ni ne modifie les tables patient,
@@ -125,16 +149,27 @@ Depuis la racine `DentalSoft` :
 mvn test
 ```
 
-Les tests de services utilisent les faux dépôts en mémoire et ne nécessitent donc
-pas de connexion MySQL. Ils vérifient les règles métier, mais ne remplacent pas un
-test d'intégration après l'application de la migration sur votre base.
+Les tests unitaires des règles métier et validations ne nécessitent pas de connexion
+MySQL. Ils ne remplacent pas un test d'intégration après l'application des migrations
+sur votre base.
+
+Les services des ordonnances et certificats imposent un rôle médecin. Une
+consultation annulée ne peut pas recevoir de nouveaux documents. Les documents
+actifs peuvent être modifiés ou annulés; l'annulation conserve le document et son
+motif au lieu de le supprimer. Les médicaments archivés restent consultables dans
+les anciennes prescriptions, mais ne peuvent pas être prescrits de nouveau. La
+modification met à jour le document actif; les versions antérieures des lignes
+modifiées ne sont pas conservées.
 
 ## Intégration avec l'application
 
 Pour afficher les interfaces pendant le développement, lancez `org.example.App`
 ou `ma.dentalsoft.ui.views.CatalogueActesDialog`. Le lanceur de démonstration
-ouvre directement le catalogue et la consultation et simule temporairement un
-médecin avec l'identifiant `1`. Le lancement direct de
+ouvre directement le catalogue et la consultation; depuis l'en-tête de la
+consultation, les boutons **Ordonnance** et **Certificat** ouvrent les fenêtres
+correspondantes. La rédaction d'une ordonnance permet aussi de gérer le catalogue
+des médicaments. Le lanceur simule temporairement un médecin avec l'identifiant
+`1`. Le lancement direct de
 `ma.dentalsoft.ui.views.ConsultationPanel` active cette session de démonstration
 uniquement si aucune session n'est déjà active. **Ces modes ne doivent pas être utilisés en production** :
 remplacez cette simulation par l'ouverture de session réelle lors de
@@ -182,6 +217,11 @@ les deviner.
   des identifiants valides.
 - Le total de consultation est un récapitulatif de soins; la création d'une
   facture reste du ressort du module de facturation.
+- Les ordonnances et certificats sont réservés au médecin associé à la consultation.
+- La durée du certificat inclut les dates de début et de fin; une période sur une
+  seule journée vaut donc un jour.
+- Une ordonnance doit contenir au moins une prescription, liée à un médicament actif.
+- Le catalogue n'efface pas un médicament : il peut être archivé puis réactivé.
 
 ## API Java standard utilisée
 
@@ -232,6 +272,11 @@ consultation, dossier, médecin, acte et rendez-vous sont des `Long` :
 `modifier` et `changerDisponibilite`. Les opérations d'écriture sont réservées
 aux rôles `MEDECIN` et `ADMIN`; l'ajout d'intervention et les opérations
 cliniques sont réservés au rôle `MEDECIN`.
+
+`MedicamentService` expose `listerTous`, `listerActifs`, `trouverParId`,
+`ajouter`, `modifier` et `changerDisponibilite`. `OrdonnanceService` et
+`CertificatMedicalService` exposent la création, la consultation par identifiant,
+la liste par dossier ou consultation, la modification et l'annulation motivée.
 
 ## Limites à connaître
 

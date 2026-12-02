@@ -121,6 +121,12 @@ public class ConsultationPanel extends JPanel {
         JButton btnHistorique = ButtonFactory.create("Historique", ButtonStyles.OUTLINED);
         btnHistorique.addActionListener(event -> ouvrirHistorique());
         metadonnees.add(btnHistorique);
+        JButton btnOrdonnance = ButtonFactory.create("Ordonnance", ButtonStyles.OUTLINED);
+        btnOrdonnance.addActionListener(event -> ouvrirOrdonnances());
+        metadonnees.add(btnOrdonnance);
+        JButton btnCertificat = ButtonFactory.create("Certificat", ButtonStyles.OUTLINED);
+        btnCertificat.addActionListener(event -> ouvrirCertificats());
+        metadonnees.add(btnCertificat);
 
         header.add(titres, BorderLayout.WEST);
         header.add(metadonnees, BorderLayout.EAST);
@@ -375,6 +381,26 @@ public class ConsultationPanel extends JPanel {
             }
         } catch (Exception ex) {
             afficherErreur("Historique indisponible", ex.getMessage());
+        }
+    }
+
+    private void ouvrirOrdonnances() {
+        try {
+            new OrdonnanceDialog(SwingUtilities.getWindowAncestor(this),
+                    consultationCourante.getId(), consultationCourante.getDossierId(),
+                    consultationCourante.getStatut()).setVisible(true);
+        } catch (SQLException ex) {
+            afficherErreur("Ordonnances indisponibles", ex.getMessage());
+        }
+    }
+
+    private void ouvrirCertificats() {
+        try {
+            new CertificatMedicalDialog(SwingUtilities.getWindowAncestor(this),
+                    consultationCourante.getId(), consultationCourante.getDossierId(),
+                    consultationCourante.getStatut()).setVisible(true);
+        } catch (SQLException ex) {
+            afficherErreur("Certificats indisponibles", ex.getMessage());
         }
     }
 
