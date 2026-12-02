@@ -2,6 +2,7 @@ package ma.dentalsoft.ui.views;
 
 import ma.dentalsoft.dto.RendezVousRow;
 import ma.dentalsoft.service.api.RendezVousService;
+import ma.dentalsoft.ui.controllers.RendezVousController;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
