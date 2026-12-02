@@ -23,3 +23,4 @@ SOURCE src/main/resources/db/schema/09_caisse.sql;
 SOURCE src/main/resources/db/schema/10_notifications.sql;
 SOURCE src/main/resources/db/schema/11_vues_financieres.sql;
 SOURCE src/main/resources/db/schema/12_audit_sessions.sql;
+SOURCE src/main/resources/db/schema/12_audit_sauvegarde.sql;

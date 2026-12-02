@@ -10,10 +10,11 @@ import java.awt.Graphics2D;
 import java.awt.Insets;
 import java.awt.RenderingHints;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.HashMap;
+import java.util.function.Supplier;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -51,13 +52,16 @@ public final class MainPanel extends JPanel {
             new Entree("REFERENTIELS", "Référentiels", Permission.REFERENTIELS_CONSULTER),
             new Entree("SAUVEGARDES", "Sauvegardes", Permission.SAUVEGARDES_CONSULTER),
             new Entree("LOGS", "Logs et audit", Permission.LOGS_CONSULTER),
-            new Entree("SESSIONS", "Sessions actives", Permission.LOGS_CONSULTER));
+            new Entree("JOURNAL", "Journal d'audit", Permission.LOGS_CONSULTER),
+            new Entree("SESSIONS", "Sessions actives", Permission.LOGS_CONSULTER),
+            new Entree("PROFIL", "Mon profil", null));
     private static final List<Entree> SECRETAIRE_ENTREES = List.of(
             new Entree("ACCUEIL", "Dashboard", Permission.DASHBOARD_CONSULTER),
             new Entree("PATIENTS", "Patients", Permission.PATIENTS_CONSULTER),
             new Entree("RDV", "Rendez-vous", Permission.RDV_CONSULTER),
             new Entree("AGENDA", "Agenda", Permission.AGENDA_CONSULTER),
-            new Entree("CAISSE", "Caisse / Facturation", Permission.CAISSE_CONSULTER));
+            new Entree("CAISSE", "Caisse / Facturation", Permission.CAISSE_CONSULTER),
+            new Entree("PROFIL", "Mon profil", null));
     private static final List<Entree> MEDECIN_ENTREES = List.of(
             new Entree("ACCUEIL", "Dashboard", Permission.DASHBOARD_CONSULTER),
             new Entree("PATIENTS", "Patients", Permission.PATIENTS_CONSULTER),
@@ -68,7 +72,8 @@ public final class MainPanel extends JPanel {
                     Permission.DOSSIER_CLINIQUE_CONSULTER),
             new Entree("CONSULTATIONS", "Consultations", Permission.CONSULTATIONS_CONSULTER),
             new Entree("ORDONNANCES", "Ordonnances", Permission.ORDONNANCES_CONSULTER),
-            new Entree("CERTIFICATS", "Certificats", Permission.CERTIFICATS_CONSULTER));
+            new Entree("CERTIFICATS", "Certificats", Permission.CERTIFICATS_CONSULTER),
+            new Entree("PROFIL", "Mon profil", null));
     private static final Color NAV_BACKGROUND = UiColors.PRIMARY;
     private static final Color NAV_ACTIVE = new Color(0x37658A);
     private static final Color NAV_HOVER = new Color(0x2D5D82);
@@ -380,6 +385,10 @@ public final class MainPanel extends JPanel {
         return switch (entree.cle()) {
             case "ACCUEIL" -> texteCentre("Bienvenue, "
                     + session.getUtilisateur().getPrenom() + " !");
+            case "PROFIL" -> new ProfilPanel(session, utilisateurController);
+            case "REFERENTIELS" -> securise(ReferentielsPanel::new);
+            case "SAUVEGARDES" -> securise(SauvegardePanel::new);
+            case "JOURNAL" -> securise(LogsPanel::new);
             case "UTILISATEURS" -> new UtilisateursPanel(
                     utilisateurController, sessionAuditController);
             case "ROLES" -> new RoleManagementPanel(roleManagementController);
@@ -390,6 +399,15 @@ public final class MainPanel extends JPanel {
                     : new PatientPanel(patientController);
             default -> texteCentre("Module « " + entree.libelle() + " » : à venir.");
         };
+    }
+
+    /** Si un écran échoue à s'initialiser (base, configuration), on affiche l'erreur à sa place. */
+    private JComponent securise(Supplier<JComponent> fabrique) {
+        try {
+            return fabrique.get();
+        } catch (RuntimeException ex) {
+            return texteCentre("Écran indisponible : " + ex.getMessage());
+        }
     }
 
     private JComponent texteCentre(String texte) {

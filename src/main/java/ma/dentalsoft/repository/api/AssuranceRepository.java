@@ -1,13 +1,23 @@
 package ma.dentalsoft.repository.api;
 
+import ma.dentalsoft.domain.Assurance;
 import ma.dentalsoft.dto.AssuranceDTO;
 
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Optional;
 
-/** Lecture du référentiel des assurances (lecture seule). */
 public interface AssuranceRepository {
+    List<AssuranceDTO> listerToutes(Connection connection) throws SQLException;
 
-    List<AssuranceDTO> listerToutes(Connection cn) throws SQLException;
+    Optional<Assurance> findById(Long id);
+
+    List<Assurance> findAll();
+
+    void save(Assurance assurance);
+
+    void update(Assurance assurance);
+
+    void delete(Long id);
 }

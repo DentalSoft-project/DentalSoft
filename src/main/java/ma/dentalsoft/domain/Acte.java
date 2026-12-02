@@ -2,33 +2,42 @@ package ma.dentalsoft.domain;
 
 import java.math.BigDecimal;
 
-public class Acte {
-    private final Long id;
-    private final String libelle;
-    private final String categorie;
-    private final String description;
-    private final BigDecimal prix;
-    private final boolean actif;
+public class Acte extends BaseEntity {
+    private String libelle;
+    private String categorie;
+    private String description;
+    private BigDecimal prixBase;
+    private boolean actif = true;
 
-    public Acte(Long id, String libelle, String categorie, String description, BigDecimal prix, boolean actif) {
-        this.id = id;
+    public Acte() {
+        super();
+    }
+
+    public Acte(Long id, String libelle, String categorie, String description,
+                BigDecimal prix, boolean actif) {
+        this();
+        setId(id);
         this.libelle = libelle;
         this.categorie = categorie;
         this.description = description;
-        this.prix = prix;
+        this.prixBase = prix;
         this.actif = actif;
-    }
-
-    public Long getId() {
-        return id;
     }
 
     public String getLibelle() {
         return libelle;
     }
 
+    public void setLibelle(String libelle) {
+        this.libelle = libelle;
+    }
+
     public String getCategorie() {
         return categorie;
+    }
+
+    public void setCategorie(String categorie) {
+        this.categorie = categorie;
     }
 
     public String getDescription() {
@@ -36,7 +45,15 @@ public class Acte {
     }
 
     public BigDecimal getPrix() {
-        return prix;
+        return prixBase;
+    }
+
+    public BigDecimal getPrixBase() {
+        return prixBase;
+    }
+
+    public void setPrixBase(BigDecimal prixBase) {
+        this.prixBase = prixBase;
     }
 
     public boolean isActif() {

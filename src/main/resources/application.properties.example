@@ -11,3 +11,7 @@ dao.dossierMedicalRepo=ma.dentalsoft.repository.impl.jdbc_mysql.JdbcDossierMedic
 service.patientService=ma.dentalsoft.service.impl.PatientServiceImpl
 dao.assuranceRepo=ma.dentalsoft.repository.impl.jdbc_mysql.JdbcAssuranceRepository
 service.assuranceService=ma.dentalsoft.service.impl.AssuranceServiceImpl
+# Optionnel : chemin complet de mysqldump s'il n'est pas dans le PATH
+# backup.mysqldump=C:/Program Files/MySQL/MySQL Server 8.0/bin/mysqldump.exe
+# Optionnel : dossier des sauvegardes (défaut : backups)
+# backup.dir=backups
