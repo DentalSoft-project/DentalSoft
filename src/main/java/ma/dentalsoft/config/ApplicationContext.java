@@ -23,6 +23,19 @@ import ma.dentalsoft.service.impl.RoleManagementServiceImpl;
 import ma.dentalsoft.service.impl.SessionAuditServiceImpl;
 import ma.dentalsoft.service.impl.UtilisateurServiceImpl;
 import ma.dentalsoft.session.SessionManager;
+import ma.dentalsoft.repository.api.CertificatMedicalRepository;
+import ma.dentalsoft.repository.api.ConsultationModuleRepository;
+import ma.dentalsoft.repository.api.MedicamentRepository;
+import ma.dentalsoft.repository.api.OrdonnanceMedicamentRepository;
+import ma.dentalsoft.repository.api.OrdonnanceRepository;
+import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcCertificatMedicalRepository;
+import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcConsultationModuleRepository;
+import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcMedicamentRepository;
+import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcOrdonnanceMedicamentRepository;
+import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcOrdonnanceRepository;
+import ma.dentalsoft.service.CertificatMedicalService;
+import ma.dentalsoft.service.MedicamentService;
+import ma.dentalsoft.service.OrdonnanceService;
 
 /**
  * Factory + Singleton : crée les composants (repositories, services) à partir des noms de classes
@@ -58,6 +71,30 @@ public final class ApplicationContext {
             beans.put(JdbcDossierMedicalRepository.class, dossierRepository);
             beans.put(TransactionManager.class, transactionManager);
             beans.put(DossierMedicalService.class, dossierService);
+
+            var medicamentRepository = new JdbcMedicamentRepository();
+            var ordonnanceMedicamentRepository = new JdbcOrdonnanceMedicamentRepository();
+            var ordonnanceRepository = new JdbcOrdonnanceRepository();
+            var certificatMedicalRepository = new JdbcCertificatMedicalRepository();
+            var consultationRepository = new JdbcConsultationModuleRepository();
+            var medicamentService = new MedicamentService(ordonnanceMedicamentRepository, transactionManager);
+            var ordonnanceService = new OrdonnanceService(ordonnanceRepository, ordonnanceMedicamentRepository,
+                    consultationRepository, transactionManager);
+            var certificatMedicalService = new CertificatMedicalService(certificatMedicalRepository,
+                    consultationRepository, transactionManager);
+            beans.put(MedicamentRepository.class, medicamentRepository);
+            beans.put(JdbcMedicamentRepository.class, medicamentRepository);
+            beans.put(OrdonnanceMedicamentRepository.class, ordonnanceMedicamentRepository);
+            beans.put(JdbcOrdonnanceMedicamentRepository.class, ordonnanceMedicamentRepository);
+            beans.put(OrdonnanceRepository.class, ordonnanceRepository);
+            beans.put(JdbcOrdonnanceRepository.class, ordonnanceRepository);
+            beans.put(CertificatMedicalRepository.class, certificatMedicalRepository);
+            beans.put(JdbcCertificatMedicalRepository.class, certificatMedicalRepository);
+            beans.put(ConsultationModuleRepository.class, consultationRepository);
+            beans.put(JdbcConsultationModuleRepository.class, consultationRepository);
+            beans.put(MedicamentService.class, medicamentService);
+            beans.put(OrdonnanceService.class, ordonnanceService);
+            beans.put(CertificatMedicalService.class, certificatMedicalService);
 
             var sessionAuditRepository = new JdbcSessionAuditRepository(connection);
             beans.put(SessionAuditRepository.class, sessionAuditRepository);
@@ -144,6 +181,30 @@ public final class ApplicationContext {
 
     public DossierMedicalService getDossierMedicalService() {
         return getBean(DossierMedicalService.class);
+    }
+
+    public OrdonnanceMedicamentRepository getOrdonnanceMedicamentRepository() {
+        return getBean(OrdonnanceMedicamentRepository.class);
+    }
+
+    public OrdonnanceRepository getOrdonnanceRepository() {
+        return getBean(OrdonnanceRepository.class);
+    }
+
+    public CertificatMedicalRepository getCertificatMedicalRepository() {
+        return getBean(CertificatMedicalRepository.class);
+    }
+
+    public MedicamentService getMedicamentService() {
+        return getBean(MedicamentService.class);
+    }
+
+    public OrdonnanceService getOrdonnanceService() {
+        return getBean(OrdonnanceService.class);
+    }
+
+    public CertificatMedicalService getCertificatMedicalService() {
+        return getBean(CertificatMedicalService.class);
     }
 
     public TransactionManager getTransactionManager() {
