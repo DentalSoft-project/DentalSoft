@@ -1,6 +1,7 @@
 package ma.dentalsoft.service.api;
 
 import ma.dentalsoft.dto.ApercuFactureDTO;
+import ma.dentalsoft.dto.ConsultationMontantsDTO;
 import ma.dentalsoft.dto.FactureDTO;
 import ma.dentalsoft.dto.LigneFactureDTO;
 import ma.dentalsoft.exceptions.DentalSoftException;
@@ -22,6 +23,13 @@ public interface FactureService {
      * Le total est recalculé en transaction, jamais repris depuis l'aperçu mémoire.
      */
     FactureDTO genererBrouillon(Long consultationId, String numero) throws DentalSoftException;
+
+    /**
+     * Crée un brouillon de facture et ses lignes figées directement depuis le DTO consultation M5
+     * (prêt pour le contrat ConsultationFacturableDTO).
+     */
+    FactureDTO genererBrouillonDepuisConsultation(ConsultationMontantsDTO consultation, String numero)
+            throws DentalSoftException;
 
     /** Valide une facture BROUILLON et met à jour la situation financière associée. */
     FactureDTO validerFacture(Long factureId) throws DentalSoftException;

@@ -6,6 +6,7 @@ import ma.dentalsoft.domain.LigneFacture;
 import ma.dentalsoft.domain.Permission;
 import ma.dentalsoft.domain.Utilisateur;
 import ma.dentalsoft.dto.ApercuFactureDTO;
+import ma.dentalsoft.dto.ConsultationMontantsDTO;
 import ma.dentalsoft.dto.FactureDTO;
 import ma.dentalsoft.dto.LigneFactureDTO;
 import ma.dentalsoft.exceptions.DatabaseException;
@@ -65,6 +66,28 @@ public class FactureServiceImpl implements FactureService {
         if (consultationId == null || consultationId <= 0) {
             throw new ValidationException("L'identifiant de consultation doit être positif.");
         }
+        return genererBrouillonInterne(auteur, consultationId, null, numero);
+    }
+
+    @Override
+    public FactureDTO genererBrouillonDepuisConsultation(ConsultationMontantsDTO consultation, String numero)
+            throws DentalSoftException {
+        Utilisateur auteur = verifierAcces();
+        if (consultation == null) {
+            throw new ValidationException("La consultation à facturer est obligatoire.");
+        }
+        if (consultation.consultationId() <= 0) {
+            throw new ValidationException("L'identifiant de consultation doit être positif.");
+        }
+        if (consultation.dossierId() <= 0) {
+            throw new ValidationException("L'identifiant du dossier médical doit être positif.");
+        }
+        return genererBrouillonInterne(auteur, consultation.consultationId(), consultation, numero);
+    }
+
+    private FactureDTO genererBrouillonInterne(Utilisateur auteur, long consultationId,
+                                               ConsultationMontantsDTO consultationFournie,
+                                               String numero) throws DentalSoftException {
         if (numero == null || numero.isBlank() || numero.trim().length() > 50) {
             throw new ValidationException("Le numéro de facture est obligatoire (50 caractères maximum).");
         }
@@ -72,8 +95,10 @@ public class FactureServiceImpl implements FactureService {
         try (Connection cn = ouvrirConnexion()) {
             cn.setAutoCommit(false);
             try {
-                var consultation = factureRepository.verrouillerConsultation(cn, consultationId)
-                        .orElseThrow(() -> new ValidationException("Consultation persistée introuvable."));
+                ConsultationMontantsDTO consultation = consultationFournie != null
+                        ? consultationFournie
+                        : factureRepository.verrouillerConsultation(cn, consultationId)
+                                .orElseThrow(() -> new ValidationException("Consultation persistée introuvable."));
                 if (!"TERMINEE".equals(consultation.statut())) {
                     throw new ValidationException("La consultation doit être validée avant facturation.");
                 }

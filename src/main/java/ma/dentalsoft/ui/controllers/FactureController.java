@@ -1,6 +1,7 @@
 package ma.dentalsoft.ui.controllers;
 
 import ma.dentalsoft.dto.ApercuFactureDTO;
+import ma.dentalsoft.dto.ConsultationMontantsDTO;
 import ma.dentalsoft.dto.FactureDTO;
 import ma.dentalsoft.dto.LigneFactureDTO;
 import ma.dentalsoft.exceptions.DentalSoftException;
@@ -24,6 +25,11 @@ public class FactureController {
 
     public FactureDTO genererBrouillon(Long consultationId, String numero) throws DentalSoftException {
         return factureService.genererBrouillon(consultationId, numero);
+    }
+
+    public FactureDTO genererBrouillonDepuisConsultation(ConsultationMontantsDTO consultation, String numero)
+            throws DentalSoftException {
+        return factureService.genererBrouillonDepuisConsultation(consultation, numero);
     }
 
     public FactureDTO validerFacture(Long factureId) throws DentalSoftException {
