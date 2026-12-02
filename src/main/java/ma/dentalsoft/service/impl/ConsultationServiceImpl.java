@@ -1,117 +1,199 @@
 package ma.dentalsoft.service.impl;
 
 import ma.dentalsoft.domain.Consultation;
+import ma.dentalsoft.domain.Acte;
 import ma.dentalsoft.domain.Intervention;
+import ma.dentalsoft.repository.api.ActeCatalogueRepository;
+import ma.dentalsoft.repository.api.ConsultationModuleRepository;
+import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcActeCatalogueRepository;
+import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcConsultationModuleRepository;
 import ma.dentalsoft.security.SessionManager;
 import ma.dentalsoft.service.api.ConsultationService;
 
 import java.math.BigDecimal;
-import java.util.ArrayList;
+import java.sql.SQLException;
 import java.util.List;
+import java.util.Optional;
 
 /**
- * Implémentation du service de gestion des consultations (Module M5 - Sprint 2).
- * Gère les règles métier RG-06 (une consultation par RDV) et RG-07 (quantité > 0).
+ * Service du module consultation. Les dossiers, médecins et rendez-vous restent des références externes.
  */
 public class ConsultationServiceImpl implements ConsultationService {
 
-    // --- SIMULATION DE LA BASE DE DONNÉES (En attendant le DAO JDBC du Sprint 3) ---
-    // Ces listes remplacent temporairement les appels SQL pour que l'on puisse tester l'interface.
-    private final List<Consultation> listeConsultations = new ArrayList<>();
-    private final List<Intervention> listeInterventions = new ArrayList<>();
-    private Long compteurConsultationId = 1L;
-    private Long compteurInterventionId = 1L;
+    private final ConsultationModuleRepository consultations;
+    private final ActeCatalogueRepository actes;
+
+    public ConsultationServiceImpl() {
+        this(new JdbcConsultationModuleRepository(), new JdbcActeCatalogueRepository());
+    }
+
+    public ConsultationServiceImpl(
+            ConsultationModuleRepository consultations,
+            ActeCatalogueRepository actes
+    ) {
+        this.consultations = consultations;
+        this.actes = actes;
+    }
 
     // =========================================================================
     // US-M5-01 : Démarrer une consultation
     // =========================================================================
     @Override
-    public Consultation demarrerConsultation(Long dossierId, Long rdvId) {
-        // 1. Vérification des droits (RG-12) : Seul un médecin peut démarrer
-        if (!SessionManager.hasAccess("MEDECIN")) {
-            throw new SecurityException("Accès refusé : Seul un médecin peut démarrer une consultation.");
-        }
-
-        // 2. Vérification RG-06 : Un RDV ne peut produire qu'une seule consultation
+    public Consultation demarrerConsultation(Long dossierId, Long medecinId, Long rdvId) throws SQLException {
+        verifierMedecin();
+        verifierIdentifiant(dossierId, "dossier");
+        verifierIdentifiant(medecinId, "médecin");
         if (rdvId != null) {
-            for (Consultation c : listeConsultations) {
-                if (c.getRdvId() != null && c.getRdvId().equals(rdvId)) {
-                    throw new IllegalStateException("Erreur RG-06 : Ce rendez-vous a déjà une consultation associée.");
-                }
+            verifierIdentifiant(rdvId, "rendez-vous");
+            if (consultations.trouverParRdv(rdvId).isPresent()) {
+                throw new IllegalStateException("Erreur RG-06 : Ce rendez-vous a déjà une consultation associée.");
             }
         }
 
-        // 3. Création et sauvegarde
-        Consultation nouvelleConsultation = new Consultation(dossierId, 99L, rdvId); // 99L = faux ID médecin pour le test
-        nouvelleConsultation.setId(compteurConsultationId++);
-        listeConsultations.add(nouvelleConsultation);
+        return consultations.inserer(new Consultation(dossierId, medecinId, rdvId));
+    }
 
-        System.out.println("[LOG] Consultation démarrée avec succès (ID: " + nouvelleConsultation.getId() + ") pour le dossier : " + dossierId);
-        return nouvelleConsultation;
+    @Override
+    public Consultation trouverConsultation(Long consultationId) throws SQLException {
+        verifierMedecin();
+        verifierIdentifiant(consultationId, "consultation");
+        return trouverConsultationObligatoire(consultationId);
+    }
+
+    @Override
+    public List<Consultation> listerConsultationsDossier(Long dossierId) throws SQLException {
+        verifierMedecin();
+        verifierIdentifiant(dossierId, "dossier");
+        return consultations.listerParDossier(dossierId);
+    }
+
+    @Override
+    public List<Intervention> listerInterventions(Long consultationId) throws SQLException {
+        verifierMedecin();
+        Consultation consultation = trouverConsultation(consultationId);
+        return consultations.listerInterventions(consultation.getId());
     }
 
     // =========================================================================
     // US-M5-03 : Ajouter une intervention (Acte effectué)
     // =========================================================================
     @Override
-    public Intervention ajouterIntervention(Long consultationId, Long acteId, String libelle, String dent, int quantite, BigDecimal prix) {
-        // 1. Vérification des droits (RG-12)
-        if (!SessionManager.hasAccess("MEDECIN")) {
-            throw new SecurityException("Accès refusé : Seul un médecin peut ajouter des interventions.");
-        }
-
-        // 2. Vérification RG-07 : La quantité doit être positive
+    public Intervention ajouterIntervention(Long consultationId, Long acteId, String dent, int quantite)
+            throws SQLException {
+        verifierMedecin();
+        verifierIdentifiant(consultationId, "consultation");
+        verifierIdentifiant(acteId, "acte");
         if (quantite <= 0) {
             throw new IllegalArgumentException("Erreur RG-07 : La quantité doit être strictement supérieure à 0.");
         }
-
-        // 3. Vérification que la consultation existe et est toujours ouverte
-        Consultation cons = trouverConsultationParId(consultationId);
-        if (cons == null) {
-            throw new IllegalArgumentException("Erreur : Consultation introuvable avec l'ID " + consultationId);
+        Consultation consultation = trouverConsultationObligatoire(consultationId);
+        if (!"EN_COURS".equals(consultation.getStatut())) {
+            throw new IllegalStateException(
+                    "Impossible d'ajouter un acte : la consultation est " + consultation.getStatut() + ".");
         }
-        if (!cons.getStatut().equals("EN_COURS")) {
-            throw new IllegalStateException("Erreur : Impossible d'ajouter un acte, la consultation est déjà " + cons.getStatut());
+        Acte acte = actes.trouverParId(acteId)
+                .orElseThrow(() -> new IllegalArgumentException("Acte introuvable dans le catalogue : " + acteId));
+        if (!acte.isActif()) {
+            throw new IllegalStateException("Cet acte est archivé et ne peut pas être ajouté.");
         }
-
-        // 4. Création de l'intervention
-        Intervention intervention = new Intervention(consultationId, acteId, libelle, dent, quantite, prix);
-        intervention.setId(compteurInterventionId++);
-        listeInterventions.add(intervention);
-
-        return intervention;
+        Intervention intervention = new Intervention(
+                consultationId, acteId, acte.getLibelle(), normaliserDent(dent), quantite, acte.getPrix()
+        );
+        return consultations.insererIntervention(intervention);
     }
 
     // =========================================================================
     // US-M5-04 : Récapitulatif (Calcul du total)
     // =========================================================================
     @Override
-    public BigDecimal calculerTotalConsultation(Long consultationId) {
-        // Règle RG-08 : On utilise BigDecimal pour les montants
-        BigDecimal total = BigDecimal.ZERO;
-
-        for (Intervention i : listeInterventions) {
-            if (i.getConsultationId().equals(consultationId)) {
-                total = total.add(i.getSousTotal());
-            }
-        }
-
-        return total;
+    public BigDecimal calculerTotalConsultation(Long consultationId) throws SQLException {
+        verifierMedecin();
+        verifierIdentifiant(consultationId, "consultation");
+        trouverConsultationObligatoire(consultationId);
+        return consultations.calculerTotal(consultationId);
     }
 
-    // =========================================================================
-    // MÉTHODES UTILITAIRES (Privées)
-    // =========================================================================
-
-    /**
-     * Recherche une consultation par son ID dans notre liste temporaire.
-     */
-    private Consultation trouverConsultationParId(Long id) {
-        for (Consultation c : listeConsultations) {
-            if (c.getId().equals(id)) {
-                return c;
-            }
+    @Override
+    public Consultation enregistrerObservation(Long consultationId, String observation) throws SQLException {
+        verifierMedecin();
+        verifierIdentifiant(consultationId, "consultation");
+        Consultation consultation = trouverConsultationObligatoire(consultationId);
+        if (!"EN_COURS".equals(consultation.getStatut()) && !"SUSPENDUE".equals(consultation.getStatut())) {
+            throw new IllegalStateException("L'observation d'une consultation terminée ou annulée est verrouillée.");
         }
-        return null;
+        return consultations.enregistrerObservation(
+                consultationId, observation == null ? "" : observation.trim()
+        );
+    }
+
+    @Override
+    public Consultation suspendreConsultation(Long consultationId) throws SQLException {
+        verifierMedecin();
+        Consultation consultation = trouverConsultation(consultationId);
+        if (!"EN_COURS".equals(consultation.getStatut())) {
+            throw new IllegalStateException("Seule une consultation en cours peut être suspendue.");
+        }
+        return consultations.changerStatut(consultationId, "SUSPENDUE", "EN_COURS");
+    }
+
+    @Override
+    public Consultation reprendreConsultation(Long consultationId, Long prochainRdvId) throws SQLException {
+        verifierMedecin();
+        verifierIdentifiant(consultationId, "consultation");
+        verifierIdentifiant(prochainRdvId, "prochain rendez-vous");
+        Consultation consultation = trouverConsultationObligatoire(consultationId);
+        if (!"SUSPENDUE".equals(consultation.getStatut())) {
+            throw new IllegalStateException("La consultation n'est pas suspendue.");
+        }
+        Optional<Consultation> autre = consultations.trouverParRdv(prochainRdvId);
+        if (autre.isPresent() && !autre.get().getId().equals(consultationId)) {
+            throw new IllegalStateException("Ce rendez-vous est déjà associé à une autre consultation.");
+        }
+        return consultations.reprendre(consultationId, prochainRdvId);
+    }
+
+    @Override
+    public Consultation terminerConsultation(Long consultationId) throws SQLException {
+        verifierMedecin();
+        Consultation consultation = trouverConsultation(consultationId);
+        if (!"EN_COURS".equals(consultation.getStatut())) {
+            throw new IllegalStateException("Seule une consultation en cours peut être terminée.");
+        }
+        return consultations.changerStatut(consultationId, "TERMINEE", "EN_COURS");
+    }
+
+    @Override
+    public Consultation annulerConsultation(Long consultationId) throws SQLException {
+        verifierMedecin();
+        Consultation consultation = trouverConsultation(consultationId);
+        if (!"EN_COURS".equals(consultation.getStatut()) && !"SUSPENDUE".equals(consultation.getStatut())) {
+            throw new IllegalStateException("Seule une consultation en cours ou suspendue peut être annulée.");
+        }
+        return consultations.changerStatut(consultationId, "ANNULEE", "EN_COURS", "SUSPENDUE");
+    }
+
+    private Consultation trouverConsultationObligatoire(Long consultationId) throws SQLException {
+        return consultations.trouverParId(consultationId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Consultation introuvable avec l'identifiant " + consultationId));
+    }
+
+    private void verifierMedecin() {
+        if (!SessionManager.hasAccess("MEDECIN")) {
+            throw new SecurityException("Accès refusé : cette opération est réservée au médecin.");
+        }
+    }
+
+    private void verifierIdentifiant(Long identifiant, String type) {
+        if (identifiant == null || identifiant <= 0) {
+            throw new IllegalArgumentException("Identifiant " + type + " invalide.");
+        }
+    }
+
+    private String normaliserDent(String dent) {
+        if (dent == null || dent.isBlank()) {
+            return null;
+        }
+        return dent.trim();
     }
 }

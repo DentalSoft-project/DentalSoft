@@ -1,0 +1,90 @@
+package ma.dentalsoft.service;
+
+import ma.dentalsoft.domain.Consultation;
+import ma.dentalsoft.domain.Intervention;
+import ma.dentalsoft.repository.api.ConsultationModuleRepository;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+final class InMemoryConsultationModuleRepository implements ConsultationModuleRepository {
+    private final List<Consultation> consultations = new ArrayList<>();
+    private final List<Intervention> interventions = new ArrayList<>();
+    private long prochainId = 1L;
+    private long prochaineInterventionId = 1L;
+
+    @Override
+    public Consultation inserer(Consultation consultation) {
+        consultation.setId(prochainId++);
+        consultations.add(consultation);
+        return consultation;
+    }
+
+    @Override
+    public Optional<Consultation> trouverParId(long consultationId) {
+        return consultations.stream().filter(item -> item.getId() == consultationId).findFirst();
+    }
+
+    @Override
+    public Optional<Consultation> trouverParRdv(long rdvId) {
+        return consultations.stream()
+                .filter(item -> item.getRdvId() != null && item.getRdvId() == rdvId)
+                .findFirst();
+    }
+
+    @Override
+    public List<Consultation> listerParDossier(long dossierId) {
+        return consultations.stream().filter(item -> item.getDossierId() == dossierId).toList();
+    }
+
+    @Override
+    public Consultation changerStatut(long consultationId, String statut, String... statutsAutorises) {
+        Consultation consultation = trouverParId(consultationId)
+                .orElseThrow(() -> new IllegalArgumentException("Consultation introuvable"));
+        if (java.util.Arrays.stream(statutsAutorises).noneMatch(consultation.getStatut()::equals)) {
+            throw new IllegalStateException("Transition de statut invalide.");
+        }
+        consultation.setStatut(statut);
+        return consultation;
+    }
+
+    @Override
+    public Consultation reprendre(long consultationId, long prochainRdvId) {
+        Consultation consultation = trouverParId(consultationId)
+                .orElseThrow(() -> new IllegalArgumentException("Consultation introuvable"));
+        consultation.setRdvId(prochainRdvId);
+        consultation.setStatut("EN_COURS");
+        return consultation;
+    }
+
+    @Override
+    public Consultation enregistrerObservation(long consultationId, String observation) {
+        Consultation consultation = trouverParId(consultationId)
+                .orElseThrow(() -> new IllegalArgumentException("Consultation introuvable"));
+        consultation.setObservation(observation);
+        return consultation;
+    }
+
+    @Override
+    public Intervention insererIntervention(Intervention intervention) {
+        intervention.setId(prochaineInterventionId++);
+        interventions.add(intervention);
+        return intervention;
+    }
+
+    @Override
+    public List<Intervention> listerInterventions(long consultationId) {
+        return interventions.stream()
+                .filter(item -> item.getConsultationId() == consultationId)
+                .toList();
+    }
+
+    @Override
+    public BigDecimal calculerTotal(long consultationId) {
+        return listerInterventions(consultationId).stream()
+                .map(Intervention::getSousTotal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+}

@@ -5,7 +5,7 @@ import java.math.BigDecimal;
 public class Intervention {
     private Long id;
     private Long consultationId;
-    private Long acteId; // Vient du catalogue de Khalil
+    private Long acteId; // Identifiant de l'acte du catalogue
     private String libelleActeSnapshot; // On garde le nom de l'acte au moment du soin
     private String dent; // Optionnel (ex: "11", "48")
     private int quantite;
@@ -25,6 +25,7 @@ public class Intervention {
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public Long getConsultationId() { return consultationId; }
+    public Long getActeId() { return acteId; }
     public String getLibelleActeSnapshot() { return libelleActeSnapshot; }
     public String getDent() { return dent; }
     public int getQuantite() { return quantite; }

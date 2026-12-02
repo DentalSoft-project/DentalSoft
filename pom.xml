@@ -16,9 +16,15 @@
     <lombok.version>1.18.34</lombok.version>
     <mysql.version>8.4.0</mysql.version>
     <oracle.version>23.5.0.24.07</oracle.version>
+    <flatlaf.version>3.5.4</flatlaf.version>
   </properties>
 
   <dependencies>
+    <dependency>
+      <groupId>com.formdev</groupId>
+      <artifactId>flatlaf</artifactId>
+      <version>${flatlaf.version}</version>
+    </dependency>
     <dependency>
       <groupId>org.projectlombok</groupId>
       <artifactId>lombok</artifactId>
