@@ -8,12 +8,21 @@ USE dentalsoftbd;
 
 SET NAMES utf8mb4;
 
-INSERT INTO cabinet_medical (nom) VALUES ('YOU SMILE');
-
+-- ----------------------------------------------------------------------------
+-- Rôles
+-- ----------------------------------------------------------------------------
 INSERT INTO roles (code, libelle) VALUES
-    ('ADMIN', 'Administrateur'),
-    ('MEDECIN', 'Médecin'),
-    ('SECRETAIRE', 'Secrétaire');
+                                      ('ADMIN',      'Administrateur'),
+                                      ('MEDECIN',    'Médecin'),
+                                      ('SECRETAIRE', 'Secrétaire');
+
+-- ----------------------------------------------------------------------------
+-- Permissions par rôle (à ajuster selon la conception du groupe)
+-- ----------------------------------------------------------------------------
+INSERT INTO role_permissions (id_role, permission)
+SELECT id_role, 'GERER_UTILISATEURS'  FROM roles WHERE code = 'ADMIN';
+INSERT INTO role_permissions (id_role, permission)
+SELECT id_role, 'GERER_ROLES'         FROM roles WHERE code = 'ADMIN';
 
 INSERT INTO role_permissions (id_role, permission)
 SELECT r.id_role, CONCAT(ressources.code, '_', actions.code)
@@ -43,8 +52,23 @@ WHERE
         ('PATIENTS', 'RDV', 'AGENDA', 'FACTURES', 'PAIEMENTS', 'CAISSE', 'DASHBOARD',
          'DOSSIER_CLINIQUE', 'CONSULTATIONS', 'ORDONNANCES', 'CERTIFICATS', 'CHARGES',
          'REFERENTIELS'));
+INSERT INTO role_permissions (id_role, permission)
+SELECT id_role, 'GERER_PATIENTS'      FROM roles WHERE code = 'MEDECIN';
+INSERT INTO role_permissions (id_role, permission)
+SELECT id_role, 'GERER_CONSULTATIONS' FROM roles WHERE code = 'MEDECIN';
+INSERT INTO role_permissions (id_role, permission)
+SELECT id_role, 'GERER_AGENDA'        FROM roles WHERE code = 'MEDECIN';
 
--- Comptes fictifs existants ; un rôle obligatoire par utilisateur.
+INSERT INTO role_permissions (id_role, permission)
+SELECT id_role, 'GERER_PATIENTS'      FROM roles WHERE code = 'SECRETAIRE';
+INSERT INTO role_permissions (id_role, permission)
+SELECT id_role, 'GERER_AGENDA'        FROM roles WHERE code = 'SECRETAIRE';
+INSERT INTO role_permissions (id_role, permission)
+SELECT id_role, 'GERER_CAISSE'        FROM roles WHERE code = 'SECRETAIRE';
+
+-- ----------------------------------------------------------------------------
+-- Comptes fictifs (mots de passe de test : admin123 / medecin123 / secretaire123)
+-- ----------------------------------------------------------------------------
 INSERT INTO utilisateurs
     (nom, prenom, login, mot_de_passe, actif, id_role, cabinet_id, cin, specialite, num_cnss, commission)
 SELECT 'Admin', 'DentalSoft', 'admin', '$2a$12$LZfTfpprkbidkhaYjUHfAu4TR4zEz0B1ItpLtzgnvybLz1csRgQCa', TRUE, r.id_role, c.id, 'AD123456', NULL, NULL, NULL

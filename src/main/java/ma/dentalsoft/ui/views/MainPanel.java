@@ -33,6 +33,7 @@ import ma.dentalsoft.ui.components.badges.BadgeStyles;
 import ma.dentalsoft.ui.components.badges.StatusBadge;
 import ma.dentalsoft.ui.components.buttons.ButtonFactory;
 import ma.dentalsoft.ui.components.buttons.ButtonStyles;
+import ma.dentalsoft.ui.controllers.PatientController;
 import ma.dentalsoft.ui.controllers.RoleManagementController;
 import ma.dentalsoft.ui.controllers.SessionAuditController;
 import ma.dentalsoft.ui.controllers.UtilisateurController;
@@ -87,6 +88,17 @@ public final class MainPanel extends JPanel {
             UtilisateurController utilisateurController,
             RoleManagementController roleManagementController,
             SessionAuditController sessionAuditController) {
+        this(session, apresDeconnexion, utilisateurController,
+                roleManagementController, sessionAuditController, null);
+    }
+
+    public MainPanel(
+            SessionManager session,
+            Runnable apresDeconnexion,
+            UtilisateurController utilisateurController,
+            RoleManagementController roleManagementController,
+            SessionAuditController sessionAuditController,
+            PatientController patientController) {
         this.session = session;
         setLayout(new BorderLayout());
         setBackground(UiColors.BACKGROUND);
@@ -102,7 +114,8 @@ public final class MainPanel extends JPanel {
             entreesVisibles.add(entree);
             contenu.add(creerPage(
                     entree, session, utilisateurController,
-                    roleManagementController, sessionAuditController), entree.cle());
+                    roleManagementController, sessionAuditController, patientController),
+                    entree.cle());
             ajouterBoutonNavigation(entree);
         }
 
@@ -362,7 +375,8 @@ public final class MainPanel extends JPanel {
     private JComponent creerPage(
             Entree entree, SessionManager session, UtilisateurController utilisateurController,
             RoleManagementController roleManagementController,
-            SessionAuditController sessionAuditController) {
+            SessionAuditController sessionAuditController,
+            PatientController patientController) {
         return switch (entree.cle()) {
             case "ACCUEIL" -> texteCentre("Bienvenue, "
                     + session.getUtilisateur().getPrenom() + " !");
@@ -371,6 +385,9 @@ public final class MainPanel extends JPanel {
             case "ROLES" -> new RoleManagementPanel(roleManagementController);
             case "SESSIONS" -> new SessionsActivesPanel(sessionAuditController);
             case "LOGS" -> new JournalAuditPanel(sessionAuditController);
+            case "PATIENTS" -> patientController == null
+                    ? texteCentre("Module « Patients » indisponible.")
+                    : new PatientPanel(patientController);
             default -> texteCentre("Module « " + entree.libelle() + " » : à venir.");
         };
     }

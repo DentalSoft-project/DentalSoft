@@ -35,8 +35,10 @@ public final class ApplicationContext {
     private static final Logger LOGGER = Logger.getLogger(ApplicationContext.class.getName());
 
     /** Ordre de création : un composant ne peut dépendre que de ceux qui le précèdent. */
-    private static final List<String> COMPOSANTS =
-            List.of("dao.roleRepo", "dao.utilisateurRepo", "service.authService");
+    private static final List<String> COMPOSANTS = List.of(
+            "dao.roleRepo", "dao.utilisateurRepo", "service.authService",
+            "dao.patientRepo", "dao.dossierMedicalRepo", "service.patientService",
+            "dao.assuranceRepo", "service.assuranceService");
 
     private static ApplicationContext instance;
     private static boolean shutdownHookInstalled;

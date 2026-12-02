@@ -69,6 +69,10 @@ ou vérifiés selon les tarifs du cabinet avant utilisation réelle.
 | `src/main/java/ma/dentalsoft/session/SessionManager.java` | Gère la session active, son expiration par inactivité et les permissions accordées. |
 | `src/main/java/ma/dentalsoft/ui/views/LoginPanel.java` | Écran Swing de connexion. |
 | `src/main/java/ma/dentalsoft/service/impl/AuthServiceImpl.java` | Vérifie les identifiants et ouvre une session authentifiée. |
+| `src/main/java/ma/dentalsoft/service/impl/PatientServiceImpl.java` | Recherche et crée les patients et dossiers dans une transaction; les permissions sont contrôlées dans le service. |
+| `src/main/java/ma/dentalsoft/ui/views/PatientPanel.java` | Écran Swing de recherche, pagination et création de patients. |
+| `src/main/java/ma/dentalsoft/repository/impl/jdbc_mysql/JdbcPatientRepository.java` | Requêtes JDBC pour insérer, rechercher et paginer les patients. |
+| `src/main/resources/db/seed/assurances_seed.sql` | Données d'assurances fictives requises par la liste du formulaire patient. |
 | `src/main/resources/db/install.sql` | Installe le schéma MySQL partagé; voir `src/main/resources/db/README.md`. |
 | `pom.xml` | Java 17 et dépendances Maven, dont MySQL, FlatLaf, jBCrypt et les moteurs JUnit 4/5. |
 | `src/main/resources/application.properties.example` | Exemple de configuration JDBC et de classes de dépôts/services; à copier en configuration locale. |
@@ -78,7 +82,7 @@ ou vérifiés selon les tarifs du cabinet avant utilisation réelle.
 | Fichier | Rôle et relation avec ce module |
 |---|---|
 | `src/main/java/ma/dentalsoft/config/JdbcConnectionFactory.java` | Ouvre les connexions JDBC en lisant `/application.properties`. |
-| `src/main/java/ma/dentalsoft/security/SessionManager.java` | Fournit `hasAccess(...)` et conserve l'identifiant du médecin connecté, utilisé lors de la création d'une consultation. |
+| `src/main/java/ma/dentalsoft/security/SessionManager.java` | Façade de compatibilité historique; la session applicative et ses permissions sont gérées par `ma.dentalsoft.session.SessionManager`. |
 | `src/main/java/ma/dentalsoft/domain/StatutConsultation.java` | Enumération existante des quatre statuts. Le dépôt JDBC du module persiste actuellement leurs noms sous forme de chaînes. |
 | `src/main/java/ma/dentalsoft/repository/api/ConsultationRepository.java` | Ancien contrat de dépôt pour la table `consultation`; il n'est pas utilisé par le flux isolé décrit ici. |
 | `src/main/java/ma/dentalsoft/repository/impl/jdbc_mysql/JdbcConsultationRepository.java` | Ancienne implémentation JDBC associée à `ConsultationRepository`; elle reste distincte des nouvelles tables `consultation_module*`. |
@@ -96,7 +100,7 @@ la table `consultation`. Le flux documenté ici utilise volontairement
 - Maven.
 - MySQL compatible avec le connecteur déclaré dans `pom.xml`.
 - Une base nommée `dentalsoftbd` et un compte disposant des droits nécessaires
-  pour créer les tables du module.
+  pour créer les tables de l'application.
 
 ### Configuration de la base
 
@@ -113,10 +117,13 @@ ce README et ne les publiez pas dans le dépôt.
 
 ### Migration
 
-La migration n'est pas exécutée automatiquement par l'application. Avant d'ouvrir
-le module, exécutez
-`src/main/resources/db/migrations/20261202_consultation_module.sql` sur
-`dentalsoftbd` avec MySQL Workbench ou un outil MySQL équivalent.
+`install.sql` installe le schéma général, mais ne crée pas les tables isolées du
+module de consultation. Après cette installation, exécutez séparément la migration
+additive suivante sur `dentalsoftbd` avec MySQL Workbench ou un outil MySQL équivalent :
+
+`src/main/resources/db/migrations/20261202_consultation_module.sql`
+
+Cette migration crée uniquement :
 
 Elle crée uniquement :
 
@@ -127,7 +134,9 @@ Elle crée uniquement :
 La table des interventions a des clés étrangères uniquement vers les deux tables
 du module. Les identifiants `dossier_id`, `medecin_id` et `rdv_id` sont conservés
 comme références externes; la migration ne crée ni ne modifie les tables patient,
-rendez-vous, facturation, droits/permissions ou antécédents.
+rendez-vous, facturation, droits/permissions ou antécédents. L'application n'exécute
+pas automatiquement les scripts SQL. Pour alimenter le sélecteur d'assurances du
+formulaire patient, exécutez aussi `src/main/resources/db/seed/assurances_seed.sql`.
 
 ### Tests
 
@@ -200,8 +209,8 @@ et Swing, et non des fonctions métier créées par ce module :
 - Swing (`JComboBox`, `JTable`, `AbstractTableModel`, `JOptionPane`,
   `SwingUtilities.invokeLater`) : composants d'interface, formulaires, tableaux,
   confirmations et exécution sur le thread d'interface.
-- JUnit 3 (`TestCase`, `assertEquals`, `assertTrue`, `assertFalse`, `fail`) :
-  assertions des tests.
+- JUnit 4/Vintage et JUnit 5 : prise en charge des anciens tests `TestCase` et des
+  tests actuels avec annotations Jupiter.
 
 Les méthodes telles que `demarrerConsultation`, `ajouterIntervention`,
 `terminerConsultation`, `annulerConsultation`, `listerActifs` et

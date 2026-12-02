@@ -92,8 +92,8 @@ Le diagramme blanc fournit la structure de référence. Le diagramme sombre four
 | Session et autorisations | Conserver les contrôles côté service et l'héritage des permissions Médecin/Secrétaire. |
 | `RowMappers.toConsultation` | Utiliser id, dossier_id, medecin_id et rdv_id, ou définir les alias correspondants dans la requête DAO. |
 | `RowMappers.toIntervention` | Utiliser id, consultation_id et acte_id, ou des alias explicites. |
-| `RowMappers.toDossierMedical` | Utiliser id/patient_id et définir la lecture clinique autorisée : pas de colonne observations_cliniques sur dossier_medical. Des alias seuls ne résolvent pas la provenance des observations. |
-| `ConsultationServiceImpl` | Remplacer le stockage en mémoire par les DAO prévus et implémenter la validation approuvée. Une nouvelle instance ne partage pas les données de l'instance du panneau. |
+| `DossierMedicalService`, `JdbcDossierMedicalRepository` | Les notes du dossier sont stockées dans `dossier_medical.observations_cliniques` et les services contrôlent les permissions de lecture/modification. Cette colonne est une extension de l'implémentation Java à valider avec le modèle UML. |
+| `ConsultationServiceImpl` | Utilise les tables isolées `consultation_module*` et leurs DAO JDBC. Le raccordement au schéma partagé `consultation`/`intervention`, aux patients et aux rendez-vous reste à harmoniser. |
 | Services M4/M5/M6 | Contrôler droits, rôles, dossier/médecin communs entre RDV/consultation/documents/SF, périodes d'agenda et invariants entre tables. |
 
 Les CHECK n'empêchent pas les chevauchements de RDV, le surpaiement concurrent ou une modification métier interdite. La transaction du service doit verrouiller les données utiles, mettre à jour paiement/revenu/SF de façon cohérente et gérer rollback/retry. Une référence de paiement ou un paiement lié à un revenu ne doit pas produire deux encaissements.
@@ -109,7 +109,7 @@ La couverture des classes est vérifiée, mais la conformité littérale de tous
 - corrections de cardinalité : au plus une facture par consultation et RDV facultatif unique ;
 - valeurs des codes métier non définis par les diagrammes et convention de comptage des jours d'un certificat.
 
-La durée du certificat sera calculée par M5 après fixation de cette convention. Les statistiques sont calculées à la lecture ; aucune table de KPI matérialisés. Le script 12 ajoute les sessions persistées et le journal append-only pour les événements M1. Les sauvegardes, préférences et liste d'attente distincte ne sont pas ajoutées. Les champs d'audit hérités restent présents.
+La durée du certificat sera calculée par M5 après fixation de cette convention. Les statistiques sont calculées à la lecture ; aucune table de KPI matérialisés. Le script 12 ajoute les sessions persistées et le journal append-only pour les événements M1. Les sauvegardes, préférences et liste d'attente distincte ne sont pas ajoutées. Les champs d'audit hérités restent présents. Le service de dossier utilise la colonne additionnelle `observations_cliniques`, qui ne figure pas dans le diagramme initial et doit être validée avec les responsables métier.
 
 ## Vérification reproductible
 
@@ -125,4 +125,4 @@ La validation locale du 15/11/2026 concernait le schéma antérieur au script 12
 
 L'installation réorganisée en douze scripts et le seed de catalogues avaient ensuite été exécutés dans l'instance jetable : **36 contrôles réussis avec les catalogues préchargés**. Après rollback des fixtures, les trois actes, trois antécédents et trois médicaments sont conservés, sans patient, consultation, facture ou paiement. Prix fictifs et valeurs NULL des codes de médicaments vérifiés ; serveur de test arrêté proprement. Aucun test Maven ni lancement applicatif n'avait été effectué pour ces données SQL.
 
-Cette preuve concerne le SQL sous MySQL 8.4.13. Elle ne prouve ni exécution sur toutes les versions 8.0, ni fonctionnement Swing/JDBC, ni concurrence, droits ou transactions des services. Aucun test Maven requis pour ces seuls fichiers SQL/documentaires ; l'application Java n'a pas été exécutée.
+Cette preuve concerne le SQL sous MySQL 8.4.13. Elle ne prouve ni exécution sur toutes les versions 8.0, ni fonctionnement Swing/JDBC, ni concurrence, droits ou transactions des services. Pour la fusion actuelle, `mvn -DskipTests test` compile le projet et 53 tests isolés sans base ont réussi. Les tests dépendants de MySQL et le lancement de l'application restent à valider avec une base de test configurée.

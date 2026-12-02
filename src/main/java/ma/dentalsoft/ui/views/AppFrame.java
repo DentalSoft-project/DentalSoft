@@ -7,12 +7,14 @@ import java.awt.event.AWTEventListener;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseWheelEvent;
+import java.util.function.Supplier;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.Timer;
-import ma.dentalsoft.session.SessionManager;
 import ma.dentalsoft.config.ApplicationContext;
+import ma.dentalsoft.session.SessionManager;
 import ma.dentalsoft.ui.controllers.LoginController;
+import ma.dentalsoft.ui.controllers.PatientController;
 import ma.dentalsoft.ui.controllers.UtilisateurController;
 import ma.dentalsoft.service.api.UtilisateurService;
 import ma.dentalsoft.ui.controllers.RoleManagementController;
@@ -28,16 +30,19 @@ public class AppFrame extends JFrame {
 
     private final LoginController controller;
     private final SessionManager session;
+    private final Supplier<PatientController> patientControllerProvider;
     private final Timer minuterieExpiration;
     private final AWTEventListener ecouteurActivite = this::activiteDetectee;
     private boolean sessionSurveillee;
 
-    public AppFrame(LoginController controller) {
+    public AppFrame(
+            LoginController controller, Supplier<PatientController> patientControllerProvider) {
         super("DentalSoft");
         this.controller = controller;
         this.session = controller.getSession();
+        this.patientControllerProvider = patientControllerProvider;
         setDefaultCloseOperation(EXIT_ON_CLOSE);
-        setSize(1000, 650);
+        setSize(1200, 780);
         setLocationRelativeTo(null);
         Toolkit.getDefaultToolkit().addAWTEventListener(ecouteurActivite,
                 AWTEvent.MOUSE_EVENT_MASK | AWTEvent.MOUSE_MOTION_EVENT_MASK
@@ -63,9 +68,10 @@ public class AppFrame extends JFrame {
                 () -> ApplicationContext.getInstance().getBean(RoleManagementService.class));
         var sessionAuditController = new SessionAuditController(
                 () -> ApplicationContext.getInstance().getBean(SessionAuditService.class));
+        var patientController = patientControllerProvider.get();
         afficher(new MainPanel(controller.getSession(),
                 () -> terminerSession(false), utilisateurController,
-                roleManagementController, sessionAuditController));
+                roleManagementController, sessionAuditController, patientController));
     }
 
     private void activiteDetectee(AWTEvent evenement) {

@@ -23,10 +23,15 @@ public final class JdbcConnectionFactory {
         var pass = requis(props, "dataSource.pass");
         try {
             Class.forName(driver);
+            return DriverManager.getConnection(url, user, pass);
         } catch (ClassNotFoundException e) {
             throw new SQLException("Pilote JDBC introuvable : " + driver, e);
+        } catch (SQLException e) {
+            throw new SQLException(
+                    "Connexion à MySQL impossible (" + url + ") : " + e.getMessage()
+                            + "\nVérifie que MySQL est démarré, que db/install.sql a été exécuté "
+                            + "et que user/pass sont corrects dans application.properties.", e);
         }
-        return DriverManager.getConnection(url, user, pass);
     }
 
     private static String requis(Properties props, String cle) {

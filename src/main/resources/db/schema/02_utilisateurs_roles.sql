@@ -1,26 +1,18 @@
 -- ============================================================================
 -- 02_utilisateurs_roles.sql
--- M1 : utilisateurs, rôle unique et permissions
--- Cible : MySQL 8.0.16+ ; installation neuve uniquement.
--- Dépend de : 00_base_cabinet.sql (cabinet_medical)
--- Audit cree_par / modifie_par : références logiques vers utilisateurs.
--- Aucun nettoyage : les tables existantes ne sont pas supprimées.
--- Un seul rôle obligatoire par utilisateur, comme dans le Java existant.
+-- M1 : rôles, permissions, utilisateurs
 -- ============================================================================
 
 USE dentalsoftbd;
 
 SET NAMES utf8mb4;
 
--- ----------------------------------------------------------------------------
--- Rôles applicatifs (identifiants existants conservés)
--- ----------------------------------------------------------------------------
 CREATE TABLE roles (
-    id_role                     BIGINT         NOT NULL AUTO_INCREMENT,
-    code                        VARCHAR(30)    NOT NULL,
-    libelle                     VARCHAR(100)   NOT NULL,
-    PRIMARY KEY (id_role),
-    CONSTRAINT uq_roles_code UNIQUE (code)
+                       id_role BIGINT       NOT NULL AUTO_INCREMENT,
+                       code    VARCHAR(30)  NOT NULL,
+                       libelle VARCHAR(100) NOT NULL,
+                       PRIMARY KEY (id_role),
+                       CONSTRAINT uq_roles_code UNIQUE (code)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
   COLLATE = utf8mb4_unicode_ci;
@@ -30,21 +22,19 @@ CREATE TABLE roles (
 -- Les droits autorisés par rôle sont définis dans dev_seed.sql et validés par le service M1.
 -- ----------------------------------------------------------------------------
 CREATE TABLE role_permissions (
-    id_role                     BIGINT         NOT NULL,
-    permission                  VARCHAR(50)    NOT NULL,
-    PRIMARY KEY (id_role, permission),
-    CONSTRAINT fk_rp_role
-        FOREIGN KEY (id_role) REFERENCES roles (id_role)
-            ON DELETE CASCADE
+                                  id_role    BIGINT      NOT NULL,
+                                  permission VARCHAR(50) NOT NULL,
+                                  PRIMARY KEY (id_role, permission),
+                                  CONSTRAINT fk_rp_role
+                                      FOREIGN KEY (id_role) REFERENCES roles (id_role)
+                                          ON DELETE CASCADE
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
   COLLATE = utf8mb4_unicode_ci;
 
--- ----------------------------------------------------------------------------
--- Héritage dans une table ; le rôle détermine le profil Java.
--- Mot de passe haché uniquement ; attributs Staff conservés comme profil.
--- Le service contrôle les champs spécifiques et les autorisations.
--- ----------------------------------------------------------------------------
+-- Une seule table pour les trois types d'utilisateurs :
+--   specialite            -> médecin
+--   num_cnss, commission  -> secrétaire
 CREATE TABLE utilisateurs (
     id_utilisateur              BIGINT         NOT NULL AUTO_INCREMENT,
     nom                         VARCHAR(100)   NOT NULL,
