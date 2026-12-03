@@ -27,7 +27,11 @@ class MainPanelTest {
                 Permission.PATIENTS_CONSULTER,
                 Permission.RDV_CONSULTER,
                 Permission.AGENDA_CONSULTER,
-                Permission.CAISSE_CONSULTER));
+                Permission.CAISSE_CONSULTER,
+                Permission.DOSSIER_CLINIQUE_CONSULTER,
+                Permission.CONSULTATIONS_CONSULTER,
+                Permission.ORDONNANCES_CONSULTER,
+                Permission.CERTIFICATS_CONSULTER));
         session.ouvrir(new Medecin(
                 2L, "Test", "Médecin", "medecin-test", "hash", true, role, "Orthodontie"));
 
@@ -38,6 +42,18 @@ class MainPanelTest {
             panel.naviguerVers("PATIENTS");
 
             assertEquals("PATIENTS", panel.getPageCourante());
+
+            panel.naviguerVers("CONSULTATIONS");
+
+            assertEquals("CONSULTATIONS", panel.getPageCourante());
+
+            panel.naviguerVers("ORDONNANCES");
+
+            assertEquals("ORDONNANCES", panel.getPageCourante());
+
+            panel.naviguerVers("CERTIFICATS");
+
+            assertEquals("CERTIFICATS", panel.getPageCourante());
         });
     }
 }

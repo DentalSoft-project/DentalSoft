@@ -397,6 +397,18 @@ public final class MainPanel extends JPanel {
             case "PATIENTS" -> patientController == null
                     ? texteCentre("Module « Patients » indisponible.")
                     : new PatientPanel(patientController);
+            case "CONSULTATIONS" -> patientController == null
+                    ? texteCentre("Module « Consultations » indisponible.")
+                    : new EspaceCliniquePanel(
+                            session, patientController, EspaceCliniquePanel.Parcours.CONSULTATIONS);
+            case "ORDONNANCES" -> patientController == null
+                    ? texteCentre("Module « Ordonnances » indisponible.")
+                    : new EspaceCliniquePanel(
+                            session, patientController, EspaceCliniquePanel.Parcours.ORDONNANCES);
+            case "CERTIFICATS" -> patientController == null
+                    ? texteCentre("Module « Certificats » indisponible.")
+                    : new EspaceCliniquePanel(
+                            session, patientController, EspaceCliniquePanel.Parcours.CERTIFICATS);
             default -> texteCentre("Module « " + entree.libelle() + " » : à venir.");
         };
     }

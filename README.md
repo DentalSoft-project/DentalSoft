@@ -93,7 +93,7 @@ ou vérifiés selon les tarifs du cabinet avant utilisation réelle.
 | `src/main/java/ma/dentalsoft/repository/impl/jdbc_mysql/JdbcPatientRepository.java` | Requêtes JDBC pour insérer, rechercher et paginer les patients. |
 | `src/main/resources/db/seed/assurances_seed.sql` | Données d'assurances fictives requises par la liste du formulaire patient. |
 | `src/main/resources/db/install.sql` | Installe le schéma MySQL partagé; voir `src/main/resources/db/README.md`. |
-| `pom.xml` | Java 17 et dépendances Maven, dont MySQL, FlatLaf, jBCrypt et les moteurs JUnit 4/5. |
+| `pom.xml` | Java 25 et dépendances Maven, dont MySQL, FlatLaf, jBCrypt et les moteurs JUnit 4/5. |
 | `src/main/resources/application.properties.example` | Exemple de configuration JDBC et de classes de dépôts/services; à copier en configuration locale. |
 
 ### Fichiers partagés ou historiques
@@ -115,7 +115,7 @@ la table `consultation`. Le flux documenté ici utilise volontairement
 
 ### Prérequis
 
-- Java 17 ou plus récent.
+- Java 25 ou plus récent.
 - Maven.
 - MySQL compatible avec le connecteur déclaré dans `pom.xml`.
 - Une base nommée `dentalsoftbd` et un compte disposant des droits nécessaires
@@ -191,6 +191,12 @@ modification met à jour le document actif; les versions antérieures des lignes
 modifiées ne sont pas conservées.
 
 ## Intégration avec l'application
+
+Après connexion, le menu du médecin ouvre les parcours **Consultations**,
+**Ordonnances** et **Certificats**. Le médecin recherche puis sélectionne un
+patient pour démarrer une consultation, consulter l'historique de ses
+consultations, ou ouvrir les documents liés à l'une de ses consultations.
+Les entrées restent filtrées selon les permissions du rôle connecté.
 
 Depuis l'écran de consultation, les boutons **Ordonnance** et **Certificat**
 ouvrent les fenêtres dédiées; le catalogue des médicaments est accessible depuis
