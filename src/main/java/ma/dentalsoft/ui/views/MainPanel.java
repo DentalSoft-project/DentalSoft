@@ -13,9 +13,13 @@ import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JTabbedPane;
 import javax.swing.SwingConstants;
 import ma.dentalsoft.domain.Permission;
+import ma.dentalsoft.service.impl.ConsultationServiceImpl;
+import ma.dentalsoft.service.impl.FactureServiceImpl;
 import ma.dentalsoft.session.SessionManager;
+import ma.dentalsoft.ui.controllers.FactureController;
 
 /**
  * Fenêtre principale après connexion. Le menu est construit selon les permissions du rôle :
@@ -94,9 +98,18 @@ public class MainPanel extends JPanel {
     private JComponent creerPage(Entree entree, SessionManager session) {
         return switch (entree.cle()) {
             case "ACCUEIL" -> texteCentre("Bienvenue, " + session.getUtilisateur().getPrenom() + " !");
+            case "CAISSE" -> creerEspaceCaisse();
             case "PROFIL" -> new ProfilPanel(session);
             default -> texteCentre("Module « " + entree.libelle() + " » : à venir.");
         };
+    }
+
+    private JComponent creerEspaceCaisse() {
+        var onglets = new JTabbedPane();
+        var factureController = new FactureController(
+                new FactureServiceImpl(new ConsultationServiceImpl()));
+        onglets.addTab("Facturation", new FacturePanel(factureController));
+        return onglets;
     }
 
     private JComponent texteCentre(String texte) {
