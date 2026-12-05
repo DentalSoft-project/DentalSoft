@@ -5,6 +5,7 @@ import ma.dentalsoft.domain.StatutDocumentMedical;
 import ma.dentalsoft.dto.CertificatMedicalDTO;
 import ma.dentalsoft.dto.CertificatMedicalSaisieDTO;
 import ma.dentalsoft.service.CertificatMedicalService;
+import ma.dentalsoft.shared.formatting.DisplayFormats;
 import ma.dentalsoft.ui.components.buttons.ButtonFactory;
 import ma.dentalsoft.ui.components.buttons.ButtonStyles;
 import ma.dentalsoft.ui.theme.UiColors;
@@ -24,6 +25,7 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.table.AbstractTableModel;
@@ -31,10 +33,12 @@ import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.awt.Window;
+import java.awt.print.PrinterException;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
 
 public final class CertificatMedicalDialog extends JDialog {
     private final long consultationId;
@@ -43,8 +47,8 @@ public final class CertificatMedicalDialog extends JDialog {
     private final CertificatMedicalService service;
     private final TableauCertificatsModel historiqueModel = new TableauCertificatsModel();
     private final JTable tableauHistorique = new JTable(historiqueModel);
-    private final JTextField txtDateDebut = new JTextField(LocalDate.now().toString());
-    private final JTextField txtDateFin = new JTextField(LocalDate.now().toString());
+    private final JTextField txtDateDebut = new JTextField(DisplayFormats.formatDate(LocalDate.now()));
+    private final JTextField txtDateFin = new JTextField(DisplayFormats.formatDate(LocalDate.now()));
     private final JTextArea txtMotif = new JTextArea(4, 32);
     private final JTextArea txtNote = new JTextArea(4, 32);
     private final JLabel lblDuree = new JLabel();
@@ -52,6 +56,7 @@ public final class CertificatMedicalDialog extends JDialog {
     private final JButton btnEnregistrer = ButtonFactory.create("Créer le certificat", ButtonStyles.PRIMARY);
     private final JButton btnModifier = ButtonFactory.create("Modifier la sélection", ButtonStyles.OUTLINED);
     private final JButton btnAnnuler = ButtonFactory.create("Annuler le certificat", ButtonStyles.DANGER);
+    private final JButton btnImprimer = ButtonFactory.create("Imprimer", ButtonStyles.OUTLINED);
     private final JButton btnNouveau = ButtonFactory.create("Nouveau certificat", ButtonStyles.SECONDARY);
     private JTabbedPane onglets;
     private Long certificatEnCoursModification;
@@ -71,9 +76,9 @@ public final class CertificatMedicalDialog extends JDialog {
         setSize(980, 670);
         setLocationRelativeTo(owner);
         setContentPane(creerContenu());
-        actualiserHistorique();
         btnEnregistrer.setEnabled(!consultationAnnulee);
         actualiserDuree();
+        SwingUtilities.invokeLater(this::chargerHistorique);
     }
 
     private JPanel creerContenu() {
@@ -115,9 +120,9 @@ public final class CertificatMedicalDialog extends JDialog {
 
         JPanel dates = new JPanel(new GridLayout(0, 2, 10, 8));
         dates.setOpaque(false);
-        dates.add(new JLabel("Date de début (AAAA-MM-JJ)"));
+        dates.add(new JLabel("Date de début (jj/mm/aaaa)"));
         dates.add(txtDateDebut);
-        dates.add(new JLabel("Date de fin (AAAA-MM-JJ)"));
+        dates.add(new JLabel("Date de fin (jj/mm/aaaa)"));
         dates.add(txtDateFin);
         dates.add(new JLabel("Durée calculée"));
         dates.add(lblDuree);
@@ -196,6 +201,7 @@ public final class CertificatMedicalDialog extends JDialog {
 
         btnModifier.addActionListener(event -> chargerPourModification());
         btnAnnuler.addActionListener(event -> annulerSelection());
+        btnImprimer.addActionListener(event -> imprimerSelection());
         JButton btnActualiser = ButtonFactory.create("Actualiser", ButtonStyles.OUTLINED);
         btnActualiser.addActionListener(event -> actualiserHistoriqueAvecErreur());
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
@@ -203,6 +209,7 @@ public final class CertificatMedicalDialog extends JDialog {
         actions.add(btnActualiser);
         actions.add(btnModifier);
         actions.add(btnAnnuler);
+        actions.add(btnImprimer);
         root.add(actions, BorderLayout.SOUTH);
         actualiserActionsHistorique();
         return root;
@@ -210,20 +217,27 @@ public final class CertificatMedicalDialog extends JDialog {
 
     private void enregistrer() {
         try {
-            LocalDate debut = LocalDate.parse(txtDateDebut.getText().trim());
-            LocalDate fin = LocalDate.parse(txtDateFin.getText().trim());
+            LocalDate debut = LocalDate.parse(txtDateDebut.getText().trim(),
+                    java.time.format.DateTimeFormatter.ofPattern("dd/MM/uuuu")
+                            .withResolverStyle(java.time.format.ResolverStyle.STRICT));
+            LocalDate fin = LocalDate.parse(txtDateFin.getText().trim(),
+                    java.time.format.DateTimeFormatter.ofPattern("dd/MM/uuuu")
+                            .withResolverStyle(java.time.format.ResolverStyle.STRICT));
             CertificatMedicalSaisieDTO saisie = new CertificatMedicalSaisieDTO(
                     consultationId, debut, fin, txtMotif.getText(), txtNote.getText());
-            CertificatMedicalDTO enregistre = certificatEnCoursModification == null
-                    ? service.creer(saisie)
-                    : service.modifier(certificatEnCoursModification, saisie);
-            actualiserHistorique();
-            nouveauCertificat();
-            JOptionPane.showMessageDialog(this, "Certificat #" + enregistre.id() + " enregistré.",
-                    "Certificat médical", JOptionPane.INFORMATION_MESSAGE);
+            Long idModification = certificatEnCoursModification;
+            executerOperation("Enregistrement impossible",
+                    () -> idModification == null ? service.creer(saisie)
+                            : service.modifier(idModification, saisie),
+                    enregistre -> {
+                        nouveauCertificat();
+                        JOptionPane.showMessageDialog(this, "Certificat #" + enregistre.id() + " enregistré.",
+                                "Certificat médical", JOptionPane.INFORMATION_MESSAGE);
+                        chargerHistorique();
+                    });
         } catch (DateTimeParseException ex) {
-            afficherErreur("Date invalide", "Saisissez les dates au format AAAA-MM-JJ.");
-        } catch (SQLException | RuntimeException ex) {
+            afficherErreur("Date invalide", "Saisissez les dates au format jj/mm/aaaa.");
+        } catch (RuntimeException ex) {
             afficherErreur("Enregistrement impossible", ex.getMessage());
         }
     }
@@ -234,8 +248,8 @@ public final class CertificatMedicalDialog extends JDialog {
             return;
         }
         certificatEnCoursModification = selection.id();
-        txtDateDebut.setText(selection.dateDebut().toString());
-        txtDateFin.setText(selection.dateFin().toString());
+        txtDateDebut.setText(DisplayFormats.formatDate(selection.dateDebut()));
+        txtDateFin.setText(DisplayFormats.formatDate(selection.dateFin()));
         txtMotif.setText(selection.motif());
         txtNote.setText(selection.noteMedecin() == null ? "" : selection.noteMedecin());
         btnEnregistrer.setText("Enregistrer les modifications");
@@ -253,18 +267,15 @@ public final class CertificatMedicalDialog extends JDialog {
         if (motif == null) {
             return;
         }
-        try {
-            service.annuler(selection.id(), motif);
-            actualiserHistorique();
-        } catch (SQLException | RuntimeException ex) {
-            afficherErreur("Annulation impossible", ex.getMessage());
-        }
+        executerOperation("Annulation impossible",
+                () -> service.annuler(selection.id(), motif),
+                resultat -> SwingUtilities.invokeLater(this::chargerHistorique));
     }
 
     private void nouveauCertificat() {
         certificatEnCoursModification = null;
-        txtDateDebut.setText(LocalDate.now().toString());
-        txtDateFin.setText(LocalDate.now().toString());
+        txtDateDebut.setText(DisplayFormats.formatDate(LocalDate.now()));
+        txtDateFin.setText(DisplayFormats.formatDate(LocalDate.now()));
         txtMotif.setText("");
         txtNote.setText("");
         btnEnregistrer.setText("Créer le certificat");
@@ -275,8 +286,12 @@ public final class CertificatMedicalDialog extends JDialog {
 
     private void actualiserDuree() {
         try {
-            LocalDate debut = LocalDate.parse(txtDateDebut.getText().trim());
-            LocalDate fin = LocalDate.parse(txtDateFin.getText().trim());
+            LocalDate debut = LocalDate.parse(txtDateDebut.getText().trim(),
+                    java.time.format.DateTimeFormatter.ofPattern("dd/MM/uuuu")
+                            .withResolverStyle(java.time.format.ResolverStyle.STRICT));
+            LocalDate fin = LocalDate.parse(txtDateFin.getText().trim(),
+                    java.time.format.DateTimeFormatter.ofPattern("dd/MM/uuuu")
+                            .withResolverStyle(java.time.format.ResolverStyle.STRICT));
             long duree = java.time.temporal.ChronoUnit.DAYS.between(debut, fin) + 1;
             if (duree <= 0) {
                 lblDuree.setText("Dates invalides");
@@ -291,17 +306,96 @@ public final class CertificatMedicalDialog extends JDialog {
         }
     }
 
-    private void actualiserHistorique() throws SQLException {
-        historiqueModel.setCertificats(service.listerParConsultation(consultationId));
-        actualiserActionsHistorique();
+    private void actualiserHistoriqueAvecErreur() {
+        chargerHistorique();
     }
 
-    private void actualiserHistoriqueAvecErreur() {
-        try {
-            actualiserHistorique();
-        } catch (SQLException | RuntimeException ex) {
-            afficherErreur("Historique indisponible", ex.getMessage());
+    private void chargerHistorique() {
+        lblMode.setText("Chargement de l'historique…");
+        setChargement(true);
+        new SwingWorker<List<CertificatMedicalDTO>, Void>() {
+            @Override
+            protected List<CertificatMedicalDTO> doInBackground() throws Exception {
+                return service.listerParConsultation(consultationId);
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    historique = get();
+                    historiqueModel.setCertificats(historique);
+                    lblMode.setText(certificatEnCoursModification == null
+                            ? "Nouveau certificat" : "Modification du certificat #" + certificatEnCoursModification);
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    afficherErreur("Chargement interrompu", "Le chargement des certificats a été interrompu.");
+                } catch (ExecutionException ex) {
+                    afficherErreur("Historique indisponible", messageErreur(ex.getCause()));
+                } finally {
+                    setChargement(false);
+                }
+            }
+        }.execute();
+    }
+
+    private <T> void executerOperation(String titreErreur,
+                                       TacheDocument<T> tache,
+                                       java.util.function.Consumer<T> succes) {
+        setChargement(true);
+        new SwingWorker<T, Void>() {
+            @Override
+            protected T doInBackground() throws Exception {
+                return tache.executer();
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    succes.accept(get());
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    afficherErreur(titreErreur, "L'opération a été interrompue.");
+                } catch (ExecutionException ex) {
+                    afficherErreur(titreErreur, messageErreur(ex.getCause()));
+                } finally {
+                    setChargement(false);
+                }
+            }
+        }.execute();
+    }
+
+    private void setChargement(boolean chargement) {
+        tableauHistorique.setEnabled(!chargement);
+        btnNouveau.setEnabled(!chargement);
+        if (chargement) {
+            btnEnregistrer.setEnabled(false);
+            btnModifier.setEnabled(false);
+            btnAnnuler.setEnabled(false);
+            btnImprimer.setEnabled(false);
+        } else {
+            btnEnregistrer.setEnabled(!consultationAnnulee);
+            actualiserActionsHistorique();
         }
+    }
+
+    private String messageErreur(Throwable erreur) {
+        if (erreur == null) {
+            return "Une erreur inattendue est survenue.";
+        }
+        Throwable cause = erreur;
+        while (cause.getCause() != null && cause.getCause() != cause) {
+            cause = cause.getCause();
+        }
+        if (cause instanceof SQLException) {
+            return "La base de données est indisponible. Vérifiez la connexion et réessayez.";
+        }
+        String message = cause.getMessage();
+        return message == null || message.isBlank() ? "Une erreur inattendue est survenue." : message;
+    }
+
+    @FunctionalInterface
+    private interface TacheDocument<T> {
+        T executer() throws Exception;
     }
 
     private void actualiserActionsHistorique() {
@@ -309,6 +403,37 @@ public final class CertificatMedicalDialog extends JDialog {
         boolean actif = selection != null && selection.statut() == StatutDocumentMedical.ACTIF;
         btnModifier.setEnabled(actif && !consultationAnnulee);
         btnAnnuler.setEnabled(actif);
+        btnImprimer.setEnabled(selection != null);
+    }
+
+    private void imprimerSelection() {
+        CertificatMedicalDTO selection = certificatSelectionne();
+        if (selection == null) {
+            return;
+        }
+        String contenu = "CERTIFICAT MÉDICAL\n\n"
+                + "Consultation : #" + selection.consultationId() + "\n"
+                + "Dossier médical : #" + selection.dossierId() + "\n"
+                + "Date d'émission : " + DisplayFormats.formatDate(selection.dateEmission()) + "\n\n"
+                + "Je soussigné(e), médecin du cabinet, certifie que le patient concerné "
+                + "nécessite un repos médical pour le motif suivant :\n\n"
+                + selection.motif() + "\n\n"
+                + "Période : du " + DisplayFormats.formatDate(selection.dateDebut())
+                + " au " + DisplayFormats.formatDate(selection.dateFin())
+                + " inclus (" + selection.dureeJours() + " jours).\n\n"
+                + "État : " + selection.statut() + "\n\n"
+                + "Fait le " + DisplayFormats.formatDate(selection.dateEmission()) + "\n\n"
+                + "Signature et cachet du médecin : ______________________________";
+        JTextArea document = new JTextArea(contenu);
+        try {
+            if (document.print(null, new java.text.MessageFormat("Certificat médical DentalSoft"),
+                    true, null, null, true)) {
+                JOptionPane.showMessageDialog(this, "Impression envoyée.",
+                        "Certificat médical", JOptionPane.INFORMATION_MESSAGE);
+            }
+        } catch (PrinterException ex) {
+            afficherErreur("Impression impossible", ex.getMessage());
+        }
     }
 
     private CertificatMedicalDTO certificatSelectionne() {
@@ -354,8 +479,9 @@ public final class CertificatMedicalDialog extends JDialog {
             CertificatMedicalDTO certificat = certificats.get(ligne);
             return switch (colonne) {
                 case 0 -> certificat.id();
-                case 1 -> certificat.dateEmission();
-                case 2 -> certificat.dateDebut() + " — " + certificat.dateFin();
+                case 1 -> DisplayFormats.formatDate(certificat.dateEmission());
+                case 2 -> DisplayFormats.formatDate(certificat.dateDebut())
+                        + " — " + DisplayFormats.formatDate(certificat.dateFin());
                 case 3 -> certificat.dureeJours();
                 case 4 -> certificat.motif();
                 case 5 -> certificat.statut();

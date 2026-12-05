@@ -2,8 +2,8 @@ package ma.dentalsoft.repository.impl.jdbc_mysql;
 
 import ma.dentalsoft.domain.Ordonnance;
 import ma.dentalsoft.domain.Prescription;
-import ma.dentalsoft.domain.StatutDocumentMedical;
 import ma.dentalsoft.repository.api.OrdonnanceRepository;
+import ma.dentalsoft.repository.jdbc.RowMappers;
 
 import java.sql.Connection;
 import java.sql.Date;
@@ -52,17 +52,7 @@ public class JdbcOrdonnanceRepository implements OrdonnanceRepository {
                 if (!results.next()) {
                     return Optional.empty();
                 }
-                entete = new Ordonnance(
-                        results.getLong("id"),
-                        results.getLong("dossier_id"),
-                        results.getLong("consultation_id"),
-                        results.getDate("date_ordonnance").toLocalDate(),
-                        StatutDocumentMedical.valueOf(results.getString("statut")),
-                        results.getString("motif_annulation"),
-                        nullableLong(results, "cree_par"),
-                        nullableLong(results, "modifie_par"),
-                        List.of()
-                );
+                entete = RowMappers.toOrdonnance(results);
             }
         }
         return Optional.of(new Ordonnance(entete.id(), entete.dossierId(), entete.consultationId(),
@@ -171,11 +161,7 @@ public class JdbcOrdonnanceRepository implements OrdonnanceRepository {
             statement.setLong(1, ordonnanceId);
             try (ResultSet results = statement.executeQuery()) {
                 while (results.next()) {
-                    lignes.add(new Prescription(results.getLong("id"), results.getLong("medicament_id"),
-                            results.getString("nom_medicament_snapshot"), results.getString("forme_snapshot"),
-                            results.getString("dosage_snapshot"), results.getString("posologie"),
-                            results.getInt("quantite"), results.getInt("duree_jours"),
-                            results.getString("instructions")));
+                    lignes.add(RowMappers.toPrescription(results));
                 }
             }
         }
@@ -199,11 +185,6 @@ public class JdbcOrdonnanceRepository implements OrdonnanceRepository {
             trouverParId(connection, id).ifPresent(ordonnances::add);
         }
         return List.copyOf(ordonnances);
-    }
-
-    private Long nullableLong(ResultSet results, String column) throws SQLException {
-        long value = results.getLong(column);
-        return results.wasNull() ? null : value;
     }
 
     private void verifierModifiable(Connection connection, long ordonnanceId) throws SQLException {

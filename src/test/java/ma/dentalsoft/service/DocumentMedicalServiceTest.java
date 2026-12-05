@@ -6,12 +6,14 @@ import ma.dentalsoft.dto.MedicamentSaisieDTO;
 import ma.dentalsoft.dto.OrdonnanceDemandeDTO;
 import ma.dentalsoft.dto.PrescriptionSaisieDTO;
 import ma.dentalsoft.domain.Medecin;
+import ma.dentalsoft.domain.Permission;
 import ma.dentalsoft.domain.Role;
 import ma.dentalsoft.domain.Secretaire;
 import ma.dentalsoft.session.SessionManager;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.EnumSet;
 import java.util.Set;
 
 public class DocumentMedicalServiceTest extends TestCase {
@@ -63,7 +65,7 @@ public class DocumentMedicalServiceTest extends TestCase {
     }
 
     public void testOrdonnanceEstReserveeAuMedecin() throws Exception {
-        var role = new Role(2L, Role.SECRETAIRE, "Secrétaire", Set.of());
+        var role = new Role(2L, Role.SECRETAIRE, "Secrétaire", EnumSet.allOf(Permission.class));
         SessionManager.getInstance().ouvrir(new Secretaire(
                 2L, "Test", "Secrétaire", "secretaire.test", "hash", true, role, null, null));
         try {
@@ -99,8 +101,26 @@ public class DocumentMedicalServiceTest extends TestCase {
         }
     }
 
-    private void ouvrirSessionMedecin() {
+    public void testOrdonnanceExigeUnePermissionExplicite() throws Exception {
         var role = new Role(1L, Role.MEDECIN, "Médecin", Set.of());
+        SessionManager.getInstance().ouvrir(new Medecin(
+                1L, "Test", "Médecin", "medecin.sans.droit", "hash", true, role, "Dentisterie"));
+
+        try {
+            new OrdonnanceService().creer(null);
+            fail("Un médecin sans le droit de création ne peut pas créer d'ordonnance.");
+        } catch (ma.dentalsoft.shared.AccesRefuseException expected) {
+            assertTrue(true);
+        }
+    }
+
+    private void ouvrirSessionMedecin() {
+        var role = new Role(1L, Role.MEDECIN, "Médecin", EnumSet.of(
+                Permission.ORDONNANCES_CONSULTER, Permission.ORDONNANCES_CREER,
+                Permission.ORDONNANCES_MODIFIER, Permission.ORDONNANCES_ARCHIVER,
+                Permission.CERTIFICATS_CONSULTER, Permission.CERTIFICATS_CREER,
+                Permission.CERTIFICATS_MODIFIER, Permission.CERTIFICATS_ARCHIVER
+        ));
         SessionManager.getInstance().ouvrir(new Medecin(
                 1L, "Test", "Médecin", "medecin.test", "hash", true, role, "Dentisterie"));
     }

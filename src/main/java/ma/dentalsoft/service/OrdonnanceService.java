@@ -3,6 +3,7 @@ package ma.dentalsoft.service;
 import ma.dentalsoft.config.TransactionManager;
 import ma.dentalsoft.domain.Consultation;
 import ma.dentalsoft.domain.Ordonnance;
+import ma.dentalsoft.domain.Permission;
 import ma.dentalsoft.domain.Prescription;
 import ma.dentalsoft.domain.StatutDocumentMedical;
 import ma.dentalsoft.dto.OrdonnanceDTO;
@@ -15,7 +16,6 @@ import ma.dentalsoft.repository.api.OrdonnanceRepository;
 import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcConsultationModuleRepository;
 import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcOrdonnanceMedicamentRepository;
 import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcOrdonnanceRepository;
-import ma.dentalsoft.security.SessionManager;
 
 import java.sql.SQLException;
 import java.time.LocalDate;
@@ -23,7 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-public final class OrdonnanceService {
+public final class OrdonnanceService implements ma.dentalsoft.service.api.OrdonnanceService {
     private static final int NOMBRE_MAX_PRESCRIPTIONS = 50;
 
     private final OrdonnanceRepository ordonnances;
@@ -49,7 +49,7 @@ public final class OrdonnanceService {
     }
 
     public OrdonnanceDTO creer(OrdonnanceDemandeDTO demande) throws SQLException {
-        verifierMedecin();
+        verifierMedecin(Permission.ORDONNANCES_CREER);
         verifierDemande(demande == null ? null : demande.prescriptions());
         if (demande.consultationId() == null || demande.consultationId() <= 0) {
             throw new IllegalArgumentException("La consultation de l'ordonnance est obligatoire.");
@@ -58,15 +58,15 @@ public final class OrdonnanceService {
         LocalDate date = demande.dateOrdonnance() == null ? LocalDate.now() : demande.dateOrdonnance();
         return transactions.execute(connection -> {
             List<Prescription> lignes = construirePrescriptions(connection, demande.prescriptions());
-            Ordonnance nouvelle = new Ordonnance(null, consultation.getDossierId(), consultation.getId(),
-                    date, StatutDocumentMedical.ACTIF, null, SessionManager.getCurrentMedecinId(),
+                Ordonnance nouvelle = new Ordonnance(null, consultation.getDossierId(), consultation.getId(),
+                        date, StatutDocumentMedical.ACTIF, null, medecinConnecteId(),
                     null, lignes);
             return versDTO(ordonnances.inserer(connection, nouvelle));
         });
     }
 
     public OrdonnanceDTO trouverParId(long ordonnanceId) throws SQLException {
-        verifierMedecin();
+        verifierMedecin(Permission.ORDONNANCES_CONSULTER);
         verifierId(ordonnanceId, "ordonnance");
         return transactions.execute(connection -> {
             Ordonnance ordonnance = ordonnances.trouverParId(connection, ordonnanceId)
@@ -78,7 +78,7 @@ public final class OrdonnanceService {
     }
 
     public List<OrdonnanceDTO> listerParDossier(long dossierId) throws SQLException {
-        verifierMedecin();
+        verifierMedecin(Permission.ORDONNANCES_CONSULTER);
         verifierId(dossierId, "dossier");
         return transactions.execute(connection -> {
             List<OrdonnanceDTO> resultat = new ArrayList<>();
@@ -92,7 +92,7 @@ public final class OrdonnanceService {
     }
 
     public List<OrdonnanceDTO> listerParConsultation(long consultationId) throws SQLException {
-        verifierMedecin();
+        verifierMedecin(Permission.ORDONNANCES_CONSULTER);
         verifierId(consultationId, "consultation");
         verifierConsultation(consultationId, null);
         return transactions.execute(connection -> ordonnances.listerParConsultation(connection, consultationId)
@@ -102,7 +102,7 @@ public final class OrdonnanceService {
     public OrdonnanceDTO modifier(
             long ordonnanceId, LocalDate dateOrdonnance, List<PrescriptionSaisieDTO> lignes
     ) throws SQLException {
-        verifierMedecin();
+        verifierMedecin(Permission.ORDONNANCES_MODIFIER);
         verifierId(ordonnanceId, "ordonnance");
         verifierDemande(lignes);
         LocalDate date = dateOrdonnance == null ? LocalDate.now() : dateOrdonnance;
@@ -117,13 +117,13 @@ public final class OrdonnanceService {
             List<Prescription> prescriptions = construirePrescriptions(connection, lignes);
             Ordonnance modifiee = new Ordonnance(existante.id(), existante.dossierId(),
                     existante.consultationId(), date, existante.statut(), null,
-                    existante.creePar(), SessionManager.getCurrentMedecinId(), prescriptions);
+                    existante.creePar(), medecinConnecteId(), prescriptions);
             return versDTO(ordonnances.modifier(connection, modifiee));
         });
     }
 
     public OrdonnanceDTO annuler(long ordonnanceId, String motif) throws SQLException {
-        verifierMedecin();
+        verifierMedecin(Permission.ORDONNANCES_ARCHIVER);
         verifierId(ordonnanceId, "ordonnance");
         String raison = normaliserObligatoire(motif, "Le motif d'annulation est obligatoire.");
         if (raison.length() > 500) {
@@ -135,7 +135,7 @@ public final class OrdonnanceService {
                             "Ordonnance introuvable : " + ordonnanceId));
             verifierConsultation(ordonnance.consultationId(), ordonnance.dossierId());
             return versDTO(ordonnances.annuler(
-                    connection, ordonnanceId, raison, SessionManager.getCurrentMedecinId()));
+                    connection, ordonnanceId, raison, medecinConnecteId()));
         });
     }
 
@@ -161,7 +161,7 @@ public final class OrdonnanceService {
 
     private Consultation verifierConsultation(long consultationId, Long dossierAttendu) throws SQLException {
         Consultation consultation = chargerConsultation(consultationId, dossierAttendu);
-        if (!SessionManager.getCurrentMedecinId().equals(consultation.getMedecinId())) {
+        if (!medecinConnecteId().equals(consultation.getMedecinId())) {
             throw new SecurityException("Le médecin connecté ne peut gérer que ses propres consultations.");
         }
         return consultation;
@@ -169,7 +169,7 @@ public final class OrdonnanceService {
 
     private boolean estDuMedecinConnecte(long consultationId, Long dossierAttendu) throws SQLException {
         Consultation consultation = chargerConsultation(consultationId, dossierAttendu);
-        return SessionManager.getCurrentMedecinId().equals(consultation.getMedecinId());
+        return medecinConnecteId().equals(consultation.getMedecinId());
     }
 
     private Consultation chargerConsultation(long consultationId, Long dossierAttendu) throws SQLException {
@@ -209,13 +209,23 @@ public final class OrdonnanceService {
         }
     }
 
-    private void verifierMedecin() {
-        if (!SessionManager.hasAccess("MEDECIN")) {
+    private void verifierMedecin(Permission permission) {
+        ma.dentalsoft.domain.Utilisateur utilisateur =
+                ma.dentalsoft.session.SessionManager.getInstance().getUtilisateur();
+        if (utilisateur == null || !ma.dentalsoft.domain.Role.MEDECIN.equals(utilisateur.getRole().getCode())) {
             throw new SecurityException("La gestion des ordonnances est réservée au médecin.");
         }
-        if (SessionManager.getCurrentMedecinId() == null || SessionManager.getCurrentMedecinId() <= 0) {
+        if (utilisateur.getIdUtilisateur() == null || utilisateur.getIdUtilisateur() <= 0) {
             throw new SecurityException("La session médecin ne contient pas d'identifiant valide.");
         }
+        ma.dentalsoft.session.SessionManager.getInstance().exiger(permission);
+    }
+
+    private Long medecinConnecteId() {
+        ma.dentalsoft.domain.Utilisateur utilisateur =
+                ma.dentalsoft.session.SessionManager.getInstance().getUtilisateur();
+        return utilisateur == null || !ma.dentalsoft.domain.Role.MEDECIN.equals(utilisateur.getRole().getCode())
+                ? null : utilisateur.getIdUtilisateur();
     }
 
     private void verifierId(long id, String type) {

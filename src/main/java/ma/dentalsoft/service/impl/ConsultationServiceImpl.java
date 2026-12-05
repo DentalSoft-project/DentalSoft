@@ -44,7 +44,7 @@ public class ConsultationServiceImpl implements ConsultationService {
         verifierPermission(Permission.CONSULTATIONS_CREER);
         verifierIdentifiant(dossierId, "dossier");
         verifierIdentifiant(medecinId, "médecin");
-        if (!medecinId.equals(ma.dentalsoft.security.SessionManager.getCurrentMedecinId())) {
+        if (!medecinId.equals(medecinConnecteId())) {
             throw new SecurityException("Le médecin de la consultation doit correspondre à la session active.");
         }
         if (rdvId != null) {
@@ -68,7 +68,11 @@ public class ConsultationServiceImpl implements ConsultationService {
     public List<Consultation> listerConsultationsDossier(Long dossierId) throws SQLException {
         verifierPermission(Permission.CONSULTATIONS_CONSULTER);
         verifierIdentifiant(dossierId, "dossier");
-        return consultations.listerParDossier(dossierId);
+        Long medecinConnecte = medecinConnecteId();
+        return consultations.listerParDossier(dossierId).stream()
+                .filter(consultation -> medecinConnecte == null
+                        || medecinConnecte.equals(consultation.getMedecinId()))
+                .toList();
     }
 
     @Override
@@ -177,9 +181,14 @@ public class ConsultationServiceImpl implements ConsultationService {
     }
 
     private Consultation trouverConsultationObligatoire(Long consultationId) throws SQLException {
-        return consultations.trouverParId(consultationId)
+        Consultation consultation = consultations.trouverParId(consultationId)
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Consultation introuvable avec l'identifiant " + consultationId));
+        Long medecinConnecte = medecinConnecteId();
+        if (medecinConnecte != null && !medecinConnecte.equals(consultation.getMedecinId())) {
+            throw new SecurityException("Vous ne pouvez accéder qu'aux consultations qui vous sont attribuées.");
+        }
+        return consultation;
     }
 
     private void verifierPermission(Permission permission) {
@@ -197,5 +206,11 @@ public class ConsultationServiceImpl implements ConsultationService {
             return null;
         }
         return dent.trim();
+    }
+
+    private Long medecinConnecteId() {
+        ma.dentalsoft.domain.Utilisateur utilisateur = SessionManager.getInstance().getUtilisateur();
+        return utilisateur == null || !ma.dentalsoft.domain.Role.MEDECIN.equals(utilisateur.getRole().getCode())
+                ? null : utilisateur.getIdUtilisateur();
     }
 }

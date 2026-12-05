@@ -2,6 +2,7 @@ package ma.dentalsoft.repository.impl.jdbc_mysql;
 
 import ma.dentalsoft.domain.OrdonnanceMedicament;
 import ma.dentalsoft.repository.api.OrdonnanceMedicamentRepository;
+import ma.dentalsoft.repository.jdbc.RowMappers;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -24,7 +25,7 @@ public class JdbcOrdonnanceMedicamentRepository implements OrdonnanceMedicamentR
         try (PreparedStatement statement = connection.prepareStatement(sql);
              ResultSet results = statement.executeQuery()) {
             while (results.next()) {
-                medicaments.add(mapper(results));
+                medicaments.add(RowMappers.toOrdonnanceMedicament(results));
             }
         }
         return List.copyOf(medicaments);
@@ -39,7 +40,7 @@ public class JdbcOrdonnanceMedicamentRepository implements OrdonnanceMedicamentR
                 """)) {
             statement.setLong(1, medicamentId);
             try (ResultSet results = statement.executeQuery()) {
-                return results.next() ? Optional.of(mapper(results)) : Optional.empty();
+                return results.next() ? Optional.of(RowMappers.toOrdonnanceMedicament(results)) : Optional.empty();
             }
         }
     }
@@ -136,9 +137,4 @@ public class JdbcOrdonnanceMedicamentRepository implements OrdonnanceMedicamentR
         statement.setString(4, medicament.description());
     }
 
-    private OrdonnanceMedicament mapper(ResultSet results) throws SQLException {
-        return new OrdonnanceMedicament(results.getLong("id"), results.getString("nom"),
-                results.getString("forme"), results.getString("dosage"),
-                results.getString("description"), results.getBoolean("actif"));
-    }
 }

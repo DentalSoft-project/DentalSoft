@@ -3,6 +3,7 @@ package ma.dentalsoft.service;
 import ma.dentalsoft.config.TransactionManager;
 import ma.dentalsoft.domain.CertificatMedical;
 import ma.dentalsoft.domain.Consultation;
+import ma.dentalsoft.domain.Permission;
 import ma.dentalsoft.domain.StatutDocumentMedical;
 import ma.dentalsoft.dto.CertificatMedicalDTO;
 import ma.dentalsoft.dto.CertificatMedicalSaisieDTO;
@@ -10,7 +11,6 @@ import ma.dentalsoft.repository.api.CertificatMedicalRepository;
 import ma.dentalsoft.repository.api.ConsultationModuleRepository;
 import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcCertificatMedicalRepository;
 import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcConsultationModuleRepository;
-import ma.dentalsoft.security.SessionManager;
 
 import java.sql.SQLException;
 import java.time.LocalDate;
@@ -18,7 +18,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Objects;
 
-public final class CertificatMedicalService {
+public final class CertificatMedicalService implements ma.dentalsoft.service.api.CertificatMedicalService {
     private final CertificatMedicalRepository certificats;
     private final ConsultationModuleRepository consultations;
     private final TransactionManager transactions;
@@ -39,7 +39,7 @@ public final class CertificatMedicalService {
     }
 
     public CertificatMedicalDTO creer(CertificatMedicalSaisieDTO saisie) throws SQLException {
-        verifierMedecin();
+        verifierMedecin(Permission.CERTIFICATS_CREER);
         verifierSaisie(saisie);
         Consultation consultation = verifierConsultation(saisie.consultationId(), null);
         int duree = calculerDuree(saisie.dateDebut(), saisie.dateFin());
@@ -48,13 +48,13 @@ public final class CertificatMedicalService {
                     null, consultation.getDossierId(), consultation.getId(), LocalDate.now(),
                     saisie.dateDebut(), saisie.dateFin(), duree,
                     saisie.motif().trim(), normaliserNote(saisie.noteMedecin()),
-                    StatutDocumentMedical.ACTIF, null, SessionManager.getCurrentMedecinId(), null);
+                    StatutDocumentMedical.ACTIF, null, medecinConnecteId(), null);
             return versDTO(certificats.inserer(connection, nouveau));
         });
     }
 
     public CertificatMedicalDTO trouverParId(long certificatId) throws SQLException {
-        verifierMedecin();
+        verifierMedecin(Permission.CERTIFICATS_CONSULTER);
         verifierId(certificatId, "certificat");
         return transactions.execute(connection -> {
             CertificatMedical certificat = certificats.trouverParId(connection, certificatId)
@@ -66,7 +66,7 @@ public final class CertificatMedicalService {
     }
 
     public List<CertificatMedicalDTO> listerParDossier(long dossierId) throws SQLException {
-        verifierMedecin();
+        verifierMedecin(Permission.CERTIFICATS_CONSULTER);
         verifierId(dossierId, "dossier");
         return transactions.execute(connection -> {
             java.util.ArrayList<CertificatMedicalDTO> resultat = new java.util.ArrayList<>();
@@ -80,7 +80,7 @@ public final class CertificatMedicalService {
     }
 
     public List<CertificatMedicalDTO> listerParConsultation(long consultationId) throws SQLException {
-        verifierMedecin();
+        verifierMedecin(Permission.CERTIFICATS_CONSULTER);
         verifierId(consultationId, "consultation");
         verifierConsultation(consultationId, null);
         return transactions.execute(connection -> certificats.listerParConsultation(connection, consultationId)
@@ -89,7 +89,7 @@ public final class CertificatMedicalService {
 
     public CertificatMedicalDTO modifier(long certificatId, CertificatMedicalSaisieDTO saisie)
             throws SQLException {
-        verifierMedecin();
+        verifierMedecin(Permission.CERTIFICATS_MODIFIER);
         verifierId(certificatId, "certificat");
         verifierSaisie(saisie);
         int duree = calculerDuree(saisie.dateDebut(), saisie.dateFin());
@@ -108,13 +108,13 @@ public final class CertificatMedicalService {
                     existant.id(), existant.dossierId(), existant.consultationId(), existant.dateEmission(),
                     saisie.dateDebut(), saisie.dateFin(), duree, saisie.motif().trim(),
                     normaliserNote(saisie.noteMedecin()), existant.statut(), null, existant.creePar(),
-                    SessionManager.getCurrentMedecinId());
+                    medecinConnecteId());
             return versDTO(certificats.modifier(connection, modifie));
         });
     }
 
     public CertificatMedicalDTO annuler(long certificatId, String motif) throws SQLException {
-        verifierMedecin();
+        verifierMedecin(Permission.CERTIFICATS_ARCHIVER);
         verifierId(certificatId, "certificat");
         String raison = normaliserObligatoire(motif, "Le motif d'annulation est obligatoire.");
         if (raison.length() > 500) {
@@ -126,7 +126,7 @@ public final class CertificatMedicalService {
                             "Certificat introuvable : " + certificatId));
             verifierConsultation(certificat.consultationId(), certificat.dossierId());
             return versDTO(certificats.annuler(
-                    connection, certificatId, raison, SessionManager.getCurrentMedecinId()));
+                    connection, certificatId, raison, medecinConnecteId()));
         });
     }
 
@@ -157,7 +157,7 @@ public final class CertificatMedicalService {
 
     private Consultation verifierConsultation(long consultationId, Long dossierAttendu) throws SQLException {
         Consultation consultation = chargerConsultation(consultationId, dossierAttendu);
-        if (!SessionManager.getCurrentMedecinId().equals(consultation.getMedecinId())) {
+        if (!medecinConnecteId().equals(consultation.getMedecinId())) {
             throw new SecurityException("Le médecin connecté ne peut gérer que ses propres consultations.");
         }
         return consultation;
@@ -165,7 +165,7 @@ public final class CertificatMedicalService {
 
     private boolean estDuMedecinConnecte(long consultationId, Long dossierAttendu) throws SQLException {
         Consultation consultation = chargerConsultation(consultationId, dossierAttendu);
-        return SessionManager.getCurrentMedecinId().equals(consultation.getMedecinId());
+        return medecinConnecteId().equals(consultation.getMedecinId());
     }
 
     private Consultation chargerConsultation(long consultationId, Long dossierAttendu) throws SQLException {
@@ -181,13 +181,23 @@ public final class CertificatMedicalService {
         return consultation;
     }
 
-    private void verifierMedecin() {
-        if (!SessionManager.hasAccess("MEDECIN")) {
+    private void verifierMedecin(Permission permission) {
+        ma.dentalsoft.domain.Utilisateur utilisateur =
+                ma.dentalsoft.session.SessionManager.getInstance().getUtilisateur();
+        if (utilisateur == null || !ma.dentalsoft.domain.Role.MEDECIN.equals(utilisateur.getRole().getCode())) {
             throw new SecurityException("La gestion des certificats médicaux est réservée au médecin.");
         }
-        if (SessionManager.getCurrentMedecinId() == null || SessionManager.getCurrentMedecinId() <= 0) {
+        if (utilisateur.getIdUtilisateur() == null || utilisateur.getIdUtilisateur() <= 0) {
             throw new SecurityException("La session médecin ne contient pas d'identifiant valide.");
         }
+        ma.dentalsoft.session.SessionManager.getInstance().exiger(permission);
+    }
+
+    private Long medecinConnecteId() {
+        ma.dentalsoft.domain.Utilisateur utilisateur =
+                ma.dentalsoft.session.SessionManager.getInstance().getUtilisateur();
+        return utilisateur == null || !ma.dentalsoft.domain.Role.MEDECIN.equals(utilisateur.getRole().getCode())
+                ? null : utilisateur.getIdUtilisateur();
     }
 
     private void verifierId(long id, String type) {

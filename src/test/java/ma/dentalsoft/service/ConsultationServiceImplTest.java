@@ -125,4 +125,20 @@ public class ConsultationServiceImplTest extends TestCase {
             assertTrue(true);
         }
     }
+
+    public void testMedecinNePeutNiVoirNiListerLesConsultationsDunConfrere() throws Exception {
+        InMemoryConsultationModuleRepository consultations = new InMemoryConsultationModuleRepository();
+        Consultation autreMedecin = consultations.inserer(new Consultation(18L, 99L, null));
+        ConsultationServiceImpl service = new ConsultationServiceImpl(
+                consultations, new InMemoryActeCatalogueRepository()
+        );
+
+        assertTrue(service.listerConsultationsDossier(18L).isEmpty());
+        try {
+            service.trouverConsultation(autreMedecin.getId());
+            fail("Un médecin ne doit pas consulter le dossier d'un confrère.");
+        } catch (SecurityException expected) {
+            assertTrue(true);
+        }
+    }
 }

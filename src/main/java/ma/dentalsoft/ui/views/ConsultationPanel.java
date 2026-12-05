@@ -25,6 +25,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -34,7 +35,10 @@ import java.awt.GridLayout;
 import java.awt.Insets;
 import java.math.BigDecimal;
 import java.sql.SQLException;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
 
 public class ConsultationPanel extends JPanel {
     private final ConsultationService service;
@@ -58,7 +62,17 @@ public class ConsultationPanel extends JPanel {
     private JButton btnAnnuler;
     private JButton btnEnregistrerObservation;
     private JButton btnAjouter;
-    private int nombreActes;
+    private List<Intervention> interventionsCourantes = List.of();
+    private BigDecimal totalCourant = BigDecimal.ZERO;
+    private boolean operationEnCours;
+
+    private record ConsultationData(
+            Consultation consultation,
+            List<Intervention> interventions,
+            BigDecimal total,
+            List<Acte> actes
+    ) {
+    }
 
     public ConsultationPanel(Long dossierId, Long medecinId, Long rdvId) throws SQLException {
         this(dossierId, medecinId, rdvId, null);
@@ -81,15 +95,7 @@ public class ConsultationPanel extends JPanel {
         add(creerEnTete(), BorderLayout.NORTH);
         add(creerContenu(), BorderLayout.CENTER);
 
-        consultationCourante = consultationId == null
-                ? service.demarrerConsultation(dossierId, medecinId, rdvId)
-                : service.trouverConsultation(consultationId);
-        txtObservation.setText(consultationCourante.getObservation() == null
-                ? ""
-                : consultationCourante.getObservation());
-        actualiserStatut();
-        actualiserResume();
-        actualiserRecapitulatif();
+        initialiserConsultation(consultationId, dossierId, medecinId, rdvId);
     }
 
     private JPanel creerEnTete() {
@@ -133,7 +139,7 @@ public class ConsultationPanel extends JPanel {
         return header;
     }
 
-    private JPanel creerContenu() throws SQLException {
+    private JPanel creerContenu() {
         JPanel contenu = new JPanel(new BorderLayout(0, 14));
         contenu.setOpaque(false);
 
@@ -171,7 +177,7 @@ public class ConsultationPanel extends JPanel {
 
         lblRdv = new JLabel("RDV —");
         lblNombreActes = new JLabel("0");
-        lblTotal = new JLabel("0,00 MAD");
+        lblTotal = new JLabel(ma.dentalsoft.shared.formatting.DisplayFormats.formatAmount(BigDecimal.ZERO));
 
         resume.add(creerCarteResume("Rendez-vous", lblRdv, UiColors.PRIMARY));
         resume.add(creerCarteResume("Actes enregistrés", lblNombreActes, UiColors.ACCENT));
@@ -198,7 +204,7 @@ public class ConsultationPanel extends JPanel {
         return carte;
     }
 
-    private CardPanel creerFormulaire() throws SQLException {
+    private CardPanel creerFormulaire() {
         CardPanel card = new CardPanel(new BorderLayout(0, 14));
 
         JLabel titre = new JLabel("Ajouter une intervention");
@@ -217,7 +223,6 @@ public class ConsultationPanel extends JPanel {
         txtObservation = new JTextArea(3, 20);
         txtObservation.setLineWrap(true);
         txtObservation.setWrapStyleWord(true);
-        actualiserCatalogueActes();
         cmbActe.addActionListener(event -> actualiserPrixActe());
 
         GridBagConstraints c = new GridBagConstraints();
@@ -244,6 +249,7 @@ public class ConsultationPanel extends JPanel {
         actions.setOpaque(false);
 
         btnAjouter = ButtonFactory.create("Ajouter l'acte", ButtonStyles.PRIMARY);
+        btnAjouter.setEnabled(false);
         btnAjouter.addActionListener(event -> ajouterIntervention());
 
         btnSuspendre = ButtonFactory.create("Suspendre", ButtonStyles.OUTLINED);
@@ -281,6 +287,112 @@ public class ConsultationPanel extends JPanel {
         return card;
     }
 
+    private void initialiserConsultation(Long consultationId, Long dossierId, Long medecinId, Long rdvId) {
+        setOperationEnCours(true);
+        new SwingWorker<ConsultationData, Void>() {
+            @Override
+            protected ConsultationData doInBackground() throws Exception {
+                Consultation consultation = consultationId == null
+                        ? service.demarrerConsultation(dossierId, medecinId, rdvId)
+                        : service.trouverConsultation(consultationId);
+                return chargerDonneesConsultation(consultation.getId(), consultation);
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    afficherDonnees(get());
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    afficherErreur("Chargement interrompu", "Le chargement de la consultation a été interrompu.");
+                } catch (ExecutionException ex) {
+                    afficherErreur("Consultation indisponible", messageErreur(ex.getCause()));
+                } finally {
+                    setOperationEnCours(false);
+                }
+            }
+        }.execute();
+    }
+
+    private ConsultationData chargerDonneesConsultation(Long consultationId, Consultation consultation)
+            throws SQLException {
+        List<Intervention> interventions = service.listerInterventions(consultationId);
+        BigDecimal total = service.calculerTotalConsultation(consultationId);
+        List<Acte> actes = catalogueActesService.listerActifs();
+        return new ConsultationData(consultation, interventions, total, actes);
+    }
+
+    private void afficherDonnees(ConsultationData donnees) {
+        consultationCourante = donnees.consultation();
+        interventionsCourantes = donnees.interventions();
+        totalCourant = donnees.total();
+        txtObservation.setText(consultationCourante.getObservation() == null
+                ? ""
+                : consultationCourante.getObservation());
+        afficherCatalogueActes(donnees.actes());
+        actualiserStatut();
+        actualiserResume();
+        actualiserRecapitulatif();
+        setOperationEnCours(operationEnCours);
+    }
+
+    private void executerMutation(String titreErreur, Callable<?> mutation, Runnable apresSucces) {
+        if (consultationCourante == null || operationEnCours) {
+            return;
+        }
+        Long consultationId = consultationCourante.getId();
+        setOperationEnCours(true);
+        new SwingWorker<ConsultationData, Void>() {
+            @Override
+            protected ConsultationData doInBackground() throws Exception {
+                mutation.call();
+                Consultation consultation = service.trouverConsultation(consultationId);
+                return chargerDonneesConsultation(consultationId, consultation);
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    afficherDonnees(get());
+                    if (apresSucces != null) {
+                        apresSucces.run();
+                    }
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    afficherErreur(titreErreur, "L'opération a été interrompue.");
+                } catch (ExecutionException ex) {
+                    afficherErreur(titreErreur, messageErreur(ex.getCause()));
+                } finally {
+                    setOperationEnCours(false);
+                }
+            }
+        }.execute();
+    }
+
+    private void setOperationEnCours(boolean enCours) {
+        operationEnCours = enCours;
+        boolean consultationChargee = consultationCourante != null;
+        boolean consultationEnCours = consultationChargee
+                && "EN_COURS".equals(consultationCourante.getStatut());
+        boolean consultationSuspendue = consultationChargee
+                && "SUSPENDUE".equals(consultationCourante.getStatut());
+        if (btnAjouter != null) {
+            btnAjouter.setEnabled(!enCours && consultationEnCours && cmbActe.getSelectedItem() != null);
+            btnEnregistrerObservation.setEnabled(!enCours && consultationChargee
+                    && (consultationEnCours || consultationSuspendue));
+            btnSuspendre.setEnabled(!enCours && consultationEnCours);
+            btnReprendre.setEnabled(!enCours && consultationSuspendue);
+            btnTerminer.setEnabled(!enCours && consultationEnCours);
+            btnAnnuler.setEnabled(!enCours && (consultationEnCours || consultationSuspendue));
+        }
+        if (cmbActe != null) {
+            cmbActe.setEnabled(!enCours && consultationEnCours);
+            txtDent.setEnabled(!enCours && consultationEnCours);
+            txtQuantite.setEnabled(!enCours && consultationEnCours);
+            txtObservation.setEnabled(!enCours && (consultationEnCours || consultationSuspendue));
+        }
+    }
+
     private CardPanel creerRecapitulatif() {
         CardPanel card = new CardPanel(new BorderLayout(0, 12));
 
@@ -312,19 +424,16 @@ public class ConsultationPanel extends JPanel {
             String dent = txtDent.getText().trim();
             int quantite = Integer.parseInt(txtQuantite.getText().trim());
 
-            service.ajouterIntervention(
-                    consultationCourante.getId(),
-                    acte.getId(),
-                    dent.isEmpty() ? null : dent,
-                    quantite
-            );
-
-            actualiserResume();
-            actualiserRecapitulatif();
-
-            txtDent.setText("");
-            txtQuantite.setText("1");
-            cmbActe.requestFocus();
+            Long consultationId = consultationCourante.getId();
+            Long acteId = acte.getId();
+            executerMutation("Impossible d'ajouter l'acte",
+                    () -> service.ajouterIntervention(consultationId, acteId,
+                            dent.isEmpty() ? null : dent, quantite),
+                    () -> {
+                        txtDent.setText("");
+                        txtQuantite.setText("1");
+                        cmbActe.requestFocus();
+                    });
         } catch (NumberFormatException ex) {
             afficherErreur("Quantité invalide", "Veuillez saisir une quantité entière valide.");
         } catch (Exception ex) {
@@ -339,17 +448,40 @@ public class ConsultationPanel extends JPanel {
                     catalogueActesService
             );
             dialogue.setVisible(true);
-            actualiserCatalogueActes();
+            chargerCatalogueActes();
         } catch (SQLException ex) {
             afficherErreur("Catalogue indisponible", ex.getMessage());
         }
     }
 
     private void ouvrirHistorique() {
-        try {
-            List<Consultation> consultations = service.listerConsultationsDossier(
-                    consultationCourante.getDossierId()
-            );
+        if (consultationCourante == null || operationEnCours) {
+            return;
+        }
+        Long dossierId = consultationCourante.getDossierId();
+        setOperationEnCours(true);
+        new SwingWorker<List<Consultation>, Void>() {
+            @Override
+            protected List<Consultation> doInBackground() throws Exception {
+                return service.listerConsultationsDossier(dossierId);
+            }
+
+            @Override
+            protected void done() {
+                setOperationEnCours(false);
+                try {
+                    afficherHistorique(get());
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    afficherErreur("Historique interrompu", "Le chargement de l'historique a été interrompu.");
+                } catch (ExecutionException ex) {
+                    afficherErreur("Historique indisponible", messageErreur(ex.getCause()));
+                }
+            }
+        }.execute();
+    }
+
+    private void afficherHistorique(List<Consultation> consultations) {
             if (consultations.isEmpty()) {
                 JOptionPane.showMessageDialog(this, "Aucune consultation trouvée pour ce dossier.");
                 return;
@@ -357,7 +489,8 @@ public class ConsultationPanel extends JPanel {
 
             String[] options = consultations.stream()
                     .map(consultation -> "#" + consultation.getId()
-                            + " — " + consultation.getDateConsultation()
+                            + " — " + DateTimeFormatter.ofPattern("dd/MM/uuuu HH:mm")
+                            .format(consultation.getDateConsultation())
                             + " — " + consultation.getStatut())
                     .toArray(String[]::new);
             Object selection = JOptionPane.showInputDialog(
@@ -379,12 +512,12 @@ public class ConsultationPanel extends JPanel {
                     return;
                 }
             }
-        } catch (Exception ex) {
-            afficherErreur("Historique indisponible", ex.getMessage());
-        }
     }
 
     private void ouvrirOrdonnances() {
+        if (consultationCourante == null || operationEnCours) {
+            return;
+        }
         try {
             new OrdonnanceDialog(SwingUtilities.getWindowAncestor(this),
                     consultationCourante.getId(), consultationCourante.getDossierId(),
@@ -395,6 +528,9 @@ public class ConsultationPanel extends JPanel {
     }
 
     private void ouvrirCertificats() {
+        if (consultationCourante == null || operationEnCours) {
+            return;
+        }
         try {
             new CertificatMedicalDialog(SwingUtilities.getWindowAncestor(this),
                     consultationCourante.getId(), consultationCourante.getDossierId(),
@@ -417,11 +553,34 @@ public class ConsultationPanel extends JPanel {
         }
     }
 
-    private void actualiserCatalogueActes() throws SQLException {
+    private void chargerCatalogueActes() {
+        setOperationEnCours(true);
+        new SwingWorker<List<Acte>, Void>() {
+            @Override
+            protected List<Acte> doInBackground() throws Exception {
+                return catalogueActesService.listerActifs();
+            }
+
+            @Override
+            protected void done() {
+                setOperationEnCours(false);
+                try {
+                    afficherCatalogueActes(get());
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    afficherErreur("Catalogue interrompu", "Le chargement du catalogue a été interrompu.");
+                } catch (ExecutionException ex) {
+                    afficherErreur("Catalogue indisponible", messageErreur(ex.getCause()));
+                }
+            }
+        }.execute();
+    }
+
+    private void afficherCatalogueActes(List<Acte> actes) {
         Acte selection = cmbActe == null ? null : (Acte) cmbActe.getSelectedItem();
         Long idSelection = selection == null ? null : selection.getId();
         cmbActe.removeAllItems();
-        for (Acte acte : catalogueActesService.listerActifs()) {
+        for (Acte acte : actes) {
             cmbActe.addItem(acte);
             if (acte.getId().equals(idSelection)) {
                 cmbActe.setSelectedItem(acte);
@@ -436,31 +595,22 @@ public class ConsultationPanel extends JPanel {
 
     private void actualiserPrixActe() {
         Acte acte = cmbActe == null ? null : (Acte) cmbActe.getSelectedItem();
-        txtPrix.setText(acte == null ? "" : acte.getPrix().setScale(2).toPlainString());
+        txtPrix.setText(acte == null ? "" : ma.dentalsoft.shared.formatting.DisplayFormats.formatAmount(acte.getPrix()));
     }
 
     private void enregistrerObservation() {
-        try {
-            consultationCourante = service.enregistrerObservation(
-                    consultationCourante.getId(), txtObservation.getText()
-            );
-            JOptionPane.showMessageDialog(
-                    this, "L'observation a été enregistrée.", "Consultation", JOptionPane.INFORMATION_MESSAGE
-            );
-        } catch (Exception ex) {
-            afficherErreur("Enregistrement impossible", ex.getMessage());
-        }
+        Long id = consultationCourante.getId();
+        String observation = txtObservation.getText();
+        executerMutation("Enregistrement impossible",
+                () -> service.enregistrerObservation(id, observation),
+                () -> JOptionPane.showMessageDialog(this, "L'observation a été enregistrée.",
+                        "Consultation", JOptionPane.INFORMATION_MESSAGE));
     }
 
     private void suspendreConsultation() {
-        try {
-            consultationCourante = service.suspendreConsultation(consultationCourante.getId());
-            txtRecapitulatif.append("\n\nConsultation suspendue.");
-            actualiserStatut();
-            actualiserResume();
-        } catch (Exception ex) {
-            afficherErreur("Suspension impossible", ex.getMessage());
-        }
+        Long id = consultationCourante.getId();
+        executerMutation("Suspension impossible",
+                () -> service.suspendreConsultation(id), null);
     }
 
     private void reprendreConsultation() {
@@ -475,18 +625,12 @@ public class ConsultationPanel extends JPanel {
         }
 
         try {
-            consultationCourante = service.reprendreConsultation(
-                    consultationCourante.getId(),
-                    Long.parseLong(rdv.trim())
-            );
-            txtRecapitulatif.append("\nConsultation reprise sur le RDV #" + rdv.trim() + ".");
-            actualiserStatut();
-            actualiserResume();
-            actualiserRecapitulatif();
+            Long id = consultationCourante.getId();
+            Long prochainRdv = Long.parseLong(rdv.trim());
+            executerMutation("Reprise impossible",
+                    () -> service.reprendreConsultation(id, prochainRdv), null);
         } catch (NumberFormatException ex) {
             afficherErreur("RDV invalide", "Veuillez saisir un identifiant numérique.");
-        } catch (Exception ex) {
-            afficherErreur("Reprise impossible", ex.getMessage());
         }
     }
 
@@ -502,13 +646,9 @@ public class ConsultationPanel extends JPanel {
             return;
         }
 
-        try {
-            consultationCourante = service.terminerConsultation(consultationCourante.getId());
-            txtRecapitulatif.append("\n\nConsultation terminée.");
-            actualiserStatut();
-        } catch (Exception ex) {
-            afficherErreur("Impossible de terminer la consultation", ex.getMessage());
-        }
+        Long id = consultationCourante.getId();
+        executerMutation("Impossible de terminer la consultation",
+                () -> service.terminerConsultation(id), null);
     }
 
     private void annulerConsultation() {
@@ -523,43 +663,37 @@ public class ConsultationPanel extends JPanel {
             return;
         }
 
-        try {
-            consultationCourante = service.annulerConsultation(consultationCourante.getId());
-            txtRecapitulatif.append("\n\nConsultation annulée.");
-            actualiserStatut();
-        } catch (Exception ex) {
-            afficherErreur("Annulation impossible", ex.getMessage());
-        }
+        Long id = consultationCourante.getId();
+        executerMutation("Annulation impossible",
+                () -> service.annulerConsultation(id), null);
     }
 
-    private void actualiserResume() throws SQLException {
+    private void actualiserResume() {
         lblRdv.setText(consultationCourante.getRdvId() == null
                 ? "Sans RDV"
                 : "RDV #" + consultationCourante.getRdvId());
-        nombreActes = service.listerInterventions(consultationCourante.getId()).size();
-        lblNombreActes.setText(String.valueOf(nombreActes));
+        lblNombreActes.setText(String.valueOf(interventionsCourantes.size()));
 
-        BigDecimal total = service.calculerTotalConsultation(consultationCourante.getId());
-        lblTotal.setText(total.setScale(2).toPlainString() + " MAD");
+        lblTotal.setText(ma.dentalsoft.shared.formatting.DisplayFormats.formatAmount(totalCourant));
     }
 
-    private void actualiserRecapitulatif() throws SQLException {
-        List<Intervention> interventions = service.listerInterventions(consultationCourante.getId());
+    private void actualiserRecapitulatif() {
         txtRecapitulatif.setText("Consultation #" + consultationCourante.getId()
                 + "\nDossier médical : " + consultationCourante.getDossierId()
                 + "\nRendez-vous : " + (consultationCourante.getRdvId() == null
                 ? "Sans rendez-vous"
                 : "#" + consultationCourante.getRdvId())
                 + "\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━\nACTES RÉALISÉS\n");
-        if (interventions.isEmpty()) {
+        if (interventionsCourantes.isEmpty()) {
             txtRecapitulatif.append("Aucun acte enregistré.");
             return;
         }
-        for (Intervention intervention : interventions) {
+        for (Intervention intervention : interventionsCourantes) {
             txtRecapitulatif.append("\n• " + intervention.getLibelleActeSnapshot()
                     + (intervention.getDent() == null ? "" : " — Dent " + intervention.getDent())
                     + " × " + intervention.getQuantite()
-                    + " : " + intervention.getSousTotal().setScale(2).toPlainString() + " MAD");
+                    + " : " + ma.dentalsoft.shared.formatting.DisplayFormats.formatAmount(
+                    intervention.getSousTotal()));
         }
     }
 
@@ -628,6 +762,21 @@ public class ConsultationPanel extends JPanel {
                 titre,
                 JOptionPane.ERROR_MESSAGE
         );
+    }
+
+    private String messageErreur(Throwable erreur) {
+        if (erreur == null) {
+            return "Une erreur inattendue est survenue.";
+        }
+        Throwable cause = erreur;
+        while (cause.getCause() != null && cause.getCause() != cause) {
+            cause = cause.getCause();
+        }
+        if (cause instanceof SQLException) {
+            return "La base de données est indisponible. Vérifiez la connexion et réessayez.";
+        }
+        String message = cause.getMessage();
+        return message == null || message.isBlank() ? cause.getClass().getSimpleName() : message;
     }
 
     public static void main(String[] args) {

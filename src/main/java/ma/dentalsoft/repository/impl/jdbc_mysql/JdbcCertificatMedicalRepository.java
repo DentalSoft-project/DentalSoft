@@ -1,8 +1,8 @@
 package ma.dentalsoft.repository.impl.jdbc_mysql;
 
 import ma.dentalsoft.domain.CertificatMedical;
-import ma.dentalsoft.domain.StatutDocumentMedical;
 import ma.dentalsoft.repository.api.CertificatMedicalRepository;
+import ma.dentalsoft.repository.jdbc.RowMappers;
 
 import java.sql.Connection;
 import java.sql.Date;
@@ -57,7 +57,7 @@ public class JdbcCertificatMedicalRepository implements CertificatMedicalReposit
                 """)) {
             statement.setLong(1, certificatId);
             try (ResultSet results = statement.executeQuery()) {
-                return results.next() ? Optional.of(mapper(results)) : Optional.empty();
+                return results.next() ? Optional.of(RowMappers.toCertificatMedical(results)) : Optional.empty();
             }
         }
     }
@@ -88,7 +88,7 @@ public class JdbcCertificatMedicalRepository implements CertificatMedicalReposit
             statement.setLong(1, valeur);
             try (ResultSet results = statement.executeQuery()) {
                 while (results.next()) {
-                    certificats.add(mapper(results));
+                    certificats.add(RowMappers.toCertificatMedical(results));
                 }
             }
         }
@@ -138,28 +138,6 @@ public class JdbcCertificatMedicalRepository implements CertificatMedicalReposit
                 .orElseThrow(() -> new SQLException("Certificat introuvable : " + certificatId));
     }
 
-    private CertificatMedical mapper(ResultSet results) throws SQLException {
-        long creePar = results.getLong("cree_par");
-        Long auteurCreation = results.wasNull() ? null : creePar;
-        long modifiePar = results.getLong("modifie_par");
-        Long auteurModification = results.wasNull() ? null : modifiePar;
-        return new CertificatMedical(
-                results.getLong("id"),
-                results.getLong("dossier_id"),
-                results.getLong("consultation_id"),
-                results.getDate("date_emission").toLocalDate(),
-                results.getDate("date_debut").toLocalDate(),
-                results.getDate("date_fin").toLocalDate(),
-                results.getInt("duree_jours"),
-                results.getString("motif"),
-                results.getString("note_medecin"),
-                StatutDocumentMedical.valueOf(results.getString("statut")),
-                results.getString("motif_annulation"),
-                auteurCreation,
-                auteurModification
-        );
-    }
-
     private void verifierModifiable(Connection connection, long certificatId) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
                 "SELECT statut FROM certificat_medical_module WHERE id = ? FOR UPDATE")) {
@@ -179,4 +157,5 @@ public class JdbcCertificatMedicalRepository implements CertificatMedicalReposit
             statement.setLong(index, value);
         }
     }
+
 }

@@ -2,11 +2,11 @@ package ma.dentalsoft.service;
 
 import ma.dentalsoft.config.TransactionManager;
 import ma.dentalsoft.domain.OrdonnanceMedicament;
+import ma.dentalsoft.domain.Permission;
 import ma.dentalsoft.dto.MedicamentDTO;
 import ma.dentalsoft.dto.MedicamentSaisieDTO;
 import ma.dentalsoft.repository.api.OrdonnanceMedicamentRepository;
 import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcOrdonnanceMedicamentRepository;
-import ma.dentalsoft.security.SessionManager;
 
 import java.sql.SQLException;
 import java.util.List;
@@ -26,19 +26,19 @@ public final class MedicamentService {
     }
 
     public List<MedicamentDTO> listerTous() throws SQLException {
-        verifierAcces();
+        verifierAcces(Permission.ORDONNANCES_CONSULTER);
         return transactions.execute(connection -> repository.lister(connection, false)
                 .stream().map(MedicamentService::versDTO).toList());
     }
 
     public List<MedicamentDTO> listerActifs() throws SQLException {
-        verifierAcces();
+        verifierAcces(Permission.ORDONNANCES_CONSULTER);
         return transactions.execute(connection -> repository.lister(connection, true)
                 .stream().map(MedicamentService::versDTO).toList());
     }
 
     public MedicamentDTO trouverParId(long medicamentId) throws SQLException {
-        verifierAcces();
+        verifierAcces(Permission.ORDONNANCES_CONSULTER);
         verifierId(medicamentId);
         return transactions.execute(connection -> repository.trouverParId(connection, medicamentId)
                 .map(MedicamentService::versDTO)
@@ -47,7 +47,7 @@ public final class MedicamentService {
     }
 
     public MedicamentDTO ajouter(MedicamentSaisieDTO saisie) throws SQLException {
-        verifierGestion();
+        verifierGestion(Permission.ORDONNANCES_CREER);
         OrdonnanceMedicament valeur = validerEtNormaliser(saisie);
         return transactions.execute(connection -> {
             if (repository.existeEquivalent(
@@ -59,7 +59,7 @@ public final class MedicamentService {
     }
 
     public MedicamentDTO modifier(long medicamentId, MedicamentSaisieDTO saisie) throws SQLException {
-        verifierGestion();
+        verifierGestion(Permission.ORDONNANCES_MODIFIER);
         verifierId(medicamentId);
         OrdonnanceMedicament valeur = validerEtNormaliser(saisie);
         return transactions.execute(connection -> {
@@ -77,7 +77,7 @@ public final class MedicamentService {
     }
 
     public MedicamentDTO changerDisponibilite(long medicamentId, boolean actif) throws SQLException {
-        verifierGestion();
+        verifierGestion(Permission.ORDONNANCES_ARCHIVER);
         verifierId(medicamentId);
         return transactions.execute(connection -> versDTO(
                 repository.changerDisponibilite(connection, medicamentId, actif)));
@@ -107,14 +107,19 @@ public final class MedicamentService {
         return valeur.trim();
     }
 
-    private void verifierAcces() {
-        if (!SessionManager.hasAccess("MEDECIN") && !SessionManager.hasAccess("ADMIN")) {
+    private void verifierAcces(Permission permission) {
+        ma.dentalsoft.domain.Utilisateur utilisateur =
+                ma.dentalsoft.session.SessionManager.getInstance().getUtilisateur();
+        if (utilisateur == null
+                || (!ma.dentalsoft.domain.Role.MEDECIN.equals(utilisateur.getRole().getCode())
+                && !ma.dentalsoft.domain.Role.ADMIN.equals(utilisateur.getRole().getCode()))) {
             throw new SecurityException("Accès réservé au médecin ou à l'administrateur.");
         }
+        ma.dentalsoft.session.SessionManager.getInstance().exiger(permission);
     }
 
-    private void verifierGestion() {
-        verifierAcces();
+    private void verifierGestion(Permission permission) {
+        verifierAcces(permission);
     }
 
     private void verifierId(long id) {

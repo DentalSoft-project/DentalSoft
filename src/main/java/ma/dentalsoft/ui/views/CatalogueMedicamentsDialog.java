@@ -21,6 +21,7 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
 import javax.swing.table.AbstractTableModel;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
@@ -28,12 +29,18 @@ import java.awt.GridLayout;
 import java.awt.Window;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
 
 public final class CatalogueMedicamentsDialog extends JDialog {
     private final MedicamentService service;
     private final TableauMedicamentsModel model = new TableauMedicamentsModel();
     private final JTable tableau = new JTable(model);
+    private final JButton btnAjouter = ButtonFactory.create("Ajouter", ButtonStyles.PRIMARY);
+    private final JButton btnModifier = ButtonFactory.create("Modifier", ButtonStyles.OUTLINED);
     private final JButton btnDisponibilite = ButtonFactory.create("Archiver", ButtonStyles.OUTLINED);
+    private final JButton btnFermer = ButtonFactory.create("Fermer", ButtonStyles.SECONDARY);
+    private boolean operationEnCours;
 
     public CatalogueMedicamentsDialog(Window owner, MedicamentService service) throws SQLException {
         super(owner, "Catalogue des médicaments", ModalityType.APPLICATION_MODAL);
@@ -70,9 +77,7 @@ public final class CatalogueMedicamentsDialog extends JDialog {
         tableau.getSelectionModel().addListSelectionListener(event -> actualiserActionDisponibilite());
         root.add(new JScrollPane(tableau), BorderLayout.CENTER);
 
-        JButton btnAjouter = ButtonFactory.create("Ajouter", ButtonStyles.PRIMARY);
         btnAjouter.addActionListener(event -> afficherFormulaire(null));
-        JButton btnModifier = ButtonFactory.create("Modifier", ButtonStyles.OUTLINED);
         btnModifier.addActionListener(event -> {
             MedicamentDTO selection = medicamentSelectionne();
             if (selection != null) {
@@ -80,7 +85,6 @@ public final class CatalogueMedicamentsDialog extends JDialog {
             }
         });
         btnDisponibilite.addActionListener(event -> changerDisponibilite());
-        JButton btnFermer = ButtonFactory.create("Fermer", ButtonStyles.SECONDARY);
         btnFermer.addActionListener(event -> dispose());
 
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
@@ -117,13 +121,15 @@ public final class CatalogueMedicamentsDialog extends JDialog {
         try {
             MedicamentSaisieDTO saisie = new MedicamentSaisieDTO(
                     txtNom.getText(), txtForme.getText(), txtDosage.getText(), txtDescription.getText());
-            if (medicament == null) {
-                service.ajouter(saisie);
-            } else {
-                service.modifier(medicament.id(), saisie);
-            }
-            actualiserTableau();
-        } catch (SQLException | RuntimeException ex) {
+            executerOperation("Enregistrement impossible", () -> {
+                if (medicament == null) {
+                    service.ajouter(saisie);
+                } else {
+                    service.modifier(medicament.id(), saisie);
+                }
+                return service.listerTous();
+            });
+        } catch (RuntimeException ex) {
             afficherErreur("Enregistrement impossible", ex.getMessage());
         }
     }
@@ -133,22 +139,55 @@ public final class CatalogueMedicamentsDialog extends JDialog {
         if (medicament == null) {
             return;
         }
-        try {
+        executerOperation("Modification impossible", () -> {
             service.changerDisponibilite(medicament.id(), !medicament.actif());
-            actualiserTableau();
-        } catch (SQLException | RuntimeException ex) {
-            afficherErreur("Modification impossible", ex.getMessage());
-        }
+            return service.listerTous();
+        });
     }
 
-    private void actualiserTableau() throws SQLException {
-        model.setMedicaments(service.listerTous());
+    private void actualiserTableau() {
+        executerOperation("Catalogue indisponible", service::listerTous);
+    }
+
+    private void executerOperation(String titreErreur, Callable<List<MedicamentDTO>> operation) {
+        if (operationEnCours) {
+            return;
+        }
+        setOperationEnCours(true);
+        new SwingWorker<List<MedicamentDTO>, Void>() {
+            @Override
+            protected List<MedicamentDTO> doInBackground() throws Exception {
+                return operation.call();
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    model.setMedicaments(get());
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    afficherErreur(titreErreur, "L'opération a été interrompue.");
+                } catch (ExecutionException ex) {
+                    afficherErreur(titreErreur, messageErreur(ex.getCause()));
+                } finally {
+                    setOperationEnCours(false);
+                }
+            }
+        }.execute();
+    }
+
+    private void setOperationEnCours(boolean enCours) {
+        operationEnCours = enCours;
+        btnAjouter.setEnabled(!enCours);
+        btnModifier.setEnabled(!enCours && medicamentSelectionne() != null);
+        btnFermer.setEnabled(!enCours);
         actualiserActionDisponibilite();
     }
 
     private void actualiserActionDisponibilite() {
         MedicamentDTO medicament = medicamentSelectionne();
-        btnDisponibilite.setEnabled(medicament != null);
+        btnDisponibilite.setEnabled(!operationEnCours && medicament != null);
+        btnModifier.setEnabled(!operationEnCours && medicament != null);
         btnDisponibilite.setText(medicament != null && !medicament.actif() ? "Réactiver" : "Archiver");
     }
 
@@ -159,6 +198,21 @@ public final class CatalogueMedicamentsDialog extends JDialog {
 
     private void afficherErreur(String titre, String message) {
         JOptionPane.showMessageDialog(this, message, titre, JOptionPane.ERROR_MESSAGE);
+    }
+
+    private String messageErreur(Throwable erreur) {
+        if (erreur == null) {
+            return "Une erreur inattendue est survenue.";
+        }
+        Throwable cause = erreur;
+        while (cause.getCause() != null && cause.getCause() != cause) {
+            cause = cause.getCause();
+        }
+        if (cause instanceof SQLException) {
+            return "La base de données est indisponible. Vérifiez la connexion et réessayez.";
+        }
+        String message = cause.getMessage();
+        return message == null || message.isBlank() ? cause.getClass().getSimpleName() : message;
     }
 
     public static void main(String[] args) {
