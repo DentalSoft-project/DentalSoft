@@ -15,7 +15,7 @@ public interface FactureService {
      * L'existence, la validation et la présence d'interventions ne sont pas
      * encore garanties par M5 : cet aperçu ne permet pas la facturation.
      */
-    ApercuFactureDTO previsualiserFacture(Long consultationId);
+    ApercuFactureDTO previsualiserFacture(Long consultationId) throws DentalSoftException;
 
     /**
      * Crée un brouillon de facture et ses lignes figées depuis une consultation TERMINEE persistée.

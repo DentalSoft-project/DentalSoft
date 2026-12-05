@@ -2,6 +2,7 @@ package ma.dentalsoft.service.impl;
 
 import ma.dentalsoft.config.JdbcConnectionFactory;
 import ma.dentalsoft.domain.DossierMedical;
+import ma.dentalsoft.domain.Permission;
 import ma.dentalsoft.domain.Patient;
 import ma.dentalsoft.dto.PageResultatDTO;
 import ma.dentalsoft.dto.PatientRow;
@@ -11,6 +12,7 @@ import ma.dentalsoft.exceptions.ValidationException;
 import ma.dentalsoft.repository.api.DossierMedicalRepository;
 import ma.dentalsoft.repository.api.PatientRepository;
 import ma.dentalsoft.service.api.PatientService;
+import ma.dentalsoft.session.SessionManager;
 
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -36,6 +38,7 @@ public class PatientServiceImpl implements PatientService {
 
     @Override
     public Patient creerPatient(Patient patient, Long utilisateurId) throws DentalSoftException {
+        verifierDroit(Permission.PATIENTS_CREER);
         normaliser(patient);
         valider(patient);
 
@@ -79,6 +82,7 @@ public class PatientServiceImpl implements PatientService {
 
     @Override
     public List<PatientRow> rechercher(String motCle) throws DentalSoftException {
+        verifierDroit(Permission.PATIENTS_CONSULTER);
         try (Connection cn = JdbcConnectionFactory.getConnection()) {
             return patientRepository.rechercher(cn, motCle);
         } catch (SQLException e) {
@@ -89,6 +93,7 @@ public class PatientServiceImpl implements PatientService {
     // --- TON TRAVAIL (T08) ---
     @Override
     public PageResultatDTO<PatientRow> rechercherPaginer(String motCle, int page, int taillePage) throws DentalSoftException {
+        verifierDroit(Permission.PATIENTS_CONSULTER);
         int offset = (page - 1) * taillePage;
         try (Connection cn = JdbcConnectionFactory.getConnection()) {
             int total = patientRepository.compter(cn, motCle);
@@ -96,6 +101,13 @@ public class PatientServiceImpl implements PatientService {
             return new PageResultatDTO<>(patients, total, page, taillePage);
         } catch (SQLException e) {
             throw new DatabaseException("Recherche paginée des patients impossible.", e);
+        }
+    }
+
+    /** BNF-01 : le droit est contrôlé dans le service, indépendamment de la visibilité des menus. */
+    private void verifierDroit(Permission permission) throws DentalSoftException {
+        if (!SessionManager.getInstance().peut(permission)) {
+            throw new DentalSoftException("Cette action n'est pas autorisée pour votre rôle.");
         }
     }
 

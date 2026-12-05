@@ -1,1 +1,17 @@
-# Copy this file to application.properties and fill in local values.
+dataSource.driver=com.mysql.cj.jdbc.Driver
+dataSource.url=jdbc:mysql://localhost:3306/dentalsoftbd?useSSL=false&serverTimezone=Africa/Casablanca&allowPublicKeyRetrieval=true&characterEncoding=UTF-8
+dataSource.user=root
+dataSource.pass=
+
+dao.roleRepo=ma.dentalsoft.repository.impl.jdbc_mysql.RoleRepoImpl
+dao.utilisateurRepo=ma.dentalsoft.repository.impl.jdbc_mysql.UtilisateurRepoImpl
+service.authService=ma.dentalsoft.service.impl.AuthServiceImpl
+dao.patientRepo=ma.dentalsoft.repository.impl.jdbc_mysql.JdbcPatientRepository
+dao.dossierMedicalRepo=ma.dentalsoft.repository.impl.jdbc_mysql.JdbcDossierMedicalRepository
+service.patientService=ma.dentalsoft.service.impl.PatientServiceImpl
+dao.assuranceRepo=ma.dentalsoft.repository.impl.jdbc_mysql.JdbcAssuranceRepository
+service.assuranceService=ma.dentalsoft.service.impl.AssuranceServiceImpl
+# Optionnel : chemin complet de mysqldump s'il n'est pas dans le PATH
+# backup.mysqldump=C:/Program Files/MySQL/MySQL Server 8.0/bin/mysqldump.exe
+# Optionnel : dossier des sauvegardes (défaut : backups)
+# backup.dir=backups

@@ -1,42 +1,28 @@
--- ============================================================================
--- dev_catalogues_seed.sql — catalogues fictifs de développement uniquement
--- À exécuter APRÈS install.sql, une seule fois sur une installation neuve.
--- Complète dev_seed.sql sans créer de patient ni de donnée financière.
--- Libellés, prix et niveaux de risque : exemples de démonstration uniquement.
--- Aucun médicament réel, dosage, prescription ou conseil clinique.
--- Identifiants laissés à AUTO_INCREMENT ; aucune dépendance à un ID fixe.
--- ============================================================================
-
 USE dentalsoftbd;
 
-SET NAMES utf8mb4;
+INSERT INTO assurance (libelle, taux_remboursement) VALUES
+                                                        ('CNSS',            70.00),
+                                                        ('CNOPS',           80.00),
+                                                        ('AXA Assurance',   90.00),
+                                                        ('Wafa Assurance',  85.00),
+                                                        ('Sans assurance',   0.00);
 
-START TRANSACTION;
-
--- ----------------------------------------------------------------------------
--- Catalogue des actes : prix fictifs en DH, sans valeur tarifaire de référence
--- ----------------------------------------------------------------------------
 INSERT INTO acte (libelle, categorie, prix_base) VALUES
-    ('DEMO - Consultation dentaire', 'CONSULTATION', 150.00),
-    ('DEMO - Détartrage',            'PREVENTION',   300.00),
-    ('DEMO - Soin conservateur',     'SOINS',        450.00);
+                                                     ('Consultation simple', 'Consultation', 200.00),
+                                                     ('Détartrage',          'Soins',        300.00),
+                                                     ('Dévitalisation',      'Soins',        800.00),
+                                                     ('Extraction dentaire', 'Chirurgie',    500.00),
+                                                     ('Couronne céramique',  'Prothèse',    2500.00);
 
--- ----------------------------------------------------------------------------
--- Catalogue des antécédents : libellés inventés pour tester les trois risques
--- Aucun lien avec un patient ; aucune classification médicale réelle
--- ----------------------------------------------------------------------------
+INSERT INTO medicament (nom, laboratoire, type, forme, remboursable, prix_unitaire, description) VALUES
+                                                                                                     ('Paracétamol 1g',      'UPSA',   'Antalgique',         'Comprimé',       TRUE,  15.00, 'Douleurs légères à modérées'),
+                                                                                                     ('Amoxicilline 500mg',  'GSK',    'Antibiotique',       'Gélule',         TRUE,  45.00, 'Infections bactériennes'),
+                                                                                                     ('Ibuprofène 400mg',    'Mylan',  'Anti-inflammatoire', 'Comprimé',       TRUE,  25.00, 'Anti-inflammatoire non stéroïdien'),
+                                                                                                     ('Chlorhexidine 0.12%', 'Gifrer', 'Antiseptique',       'Bain de bouche', FALSE, 60.00, 'Hygiène bucco-dentaire');
+
 INSERT INTO antecedent (nom, categorie, niveau_risque) VALUES
-    ('DEMO - Antécédent Alpha', 'DEMONSTRATION', 'FAIBLE'),
-    ('DEMO - Antécédent Beta',  'DEMONSTRATION', 'MOYEN'),
-    ('DEMO - Antécédent Gamma', 'DEMONSTRATION', 'ELEVE');
-
--- ----------------------------------------------------------------------------
--- Catalogue des médicaments : produits entièrement fictifs
--- Type/forme restent NULL : aucun code métier non validé n'est inventé
--- ----------------------------------------------------------------------------
-INSERT INTO medicament (nom, laboratoire, remboursable, prix_unitaire, description) VALUES
-    ('DEMO - Médicament Alpha', 'Laboratoire fictif', FALSE, 10.00, 'Produit fictif pour démonstration logicielle uniquement.'),
-    ('DEMO - Médicament Beta',  'Laboratoire fictif', FALSE, 20.00, 'Produit fictif pour démonstration logicielle uniquement.'),
-    ('DEMO - Médicament Gamma', 'Laboratoire fictif', FALSE, 30.00, 'Produit fictif pour démonstration logicielle uniquement.');
-
-COMMIT;
+                                                           ('Allergie à la pénicilline', 'Allergie',             'ELEVE'),
+                                                           ('Diabète de type 2',         'Maladie chronique',    'MOYEN'),
+                                                           ('Hypertension artérielle',   'Maladie chronique',    'MOYEN'),
+                                                           ('Asthme',                    'Maladie respiratoire', 'FAIBLE'),
+                                                           ('Aucun',                     'Général',              'FAIBLE');

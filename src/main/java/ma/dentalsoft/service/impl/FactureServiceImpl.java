@@ -50,14 +50,18 @@ public class FactureServiceImpl implements FactureService {
     }
 
     @Override
-    public ApercuFactureDTO previsualiserFacture(Long consultationId) {
+    public ApercuFactureDTO previsualiserFacture(Long consultationId) throws DentalSoftException {
         verifierAcces();
         if (consultationId == null || consultationId <= 0) {
             throw new IllegalArgumentException("L'identifiant de consultation doit être positif.");
         }
 
-        BigDecimal total = consultationService.calculerTotalConsultation(consultationId);
-        return new ApercuFactureDTO(consultationId, verifierMontant(total));
+        try {
+            BigDecimal total = consultationService.calculerTotalConsultation(consultationId);
+            return new ApercuFactureDTO(consultationId, verifierMontant(total));
+        } catch (SQLException e) {
+            throw new DatabaseException("Échec du calcul de l'aperçu de facture.", e);
+        }
     }
 
     @Override

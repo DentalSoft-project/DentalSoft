@@ -19,7 +19,7 @@ public class FactureController {
         this.factureService = Objects.requireNonNull(factureService, "factureService est obligatoire");
     }
 
-    public ApercuFactureDTO previsualiserFacture(Long consultationId) {
+    public ApercuFactureDTO previsualiserFacture(Long consultationId) throws DentalSoftException {
         return factureService.previsualiserFacture(consultationId);
     }
 

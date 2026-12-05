@@ -8,6 +8,34 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.logging.Logger;
+import ma.dentalsoft.repository.api.DossierMedicalRepository;
+import ma.dentalsoft.repository.api.SessionAuditRepository;
+import ma.dentalsoft.repository.api.RoleRepo;
+import ma.dentalsoft.repository.api.UtilisateurRepo;
+import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcDossierMedicalRepository;
+import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcSessionAuditRepository;
+import ma.dentalsoft.service.api.RoleManagementService;
+import ma.dentalsoft.service.api.SessionAuditService;
+import ma.dentalsoft.service.api.UtilisateurService;
+import ma.dentalsoft.service.DossierMedicalService;
+import ma.dentalsoft.service.impl.RoleManagementServiceImpl;
+import ma.dentalsoft.service.impl.SessionAuditServiceImpl;
+import ma.dentalsoft.service.impl.UtilisateurServiceImpl;
+import ma.dentalsoft.session.SessionManager;
+import ma.dentalsoft.repository.api.CertificatMedicalRepository;
+import ma.dentalsoft.repository.api.ConsultationModuleRepository;
+import ma.dentalsoft.repository.api.MedicamentRepository;
+import ma.dentalsoft.repository.api.OrdonnanceMedicamentRepository;
+import ma.dentalsoft.repository.api.OrdonnanceRepository;
+import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcCertificatMedicalRepository;
+import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcConsultationModuleRepository;
+import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcMedicamentRepository;
+import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcOrdonnanceMedicamentRepository;
+import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcOrdonnanceRepository;
+import ma.dentalsoft.service.CertificatMedicalService;
+import ma.dentalsoft.service.MedicamentService;
+import ma.dentalsoft.service.OrdonnanceService;
 
 /**
  * Factory + Singleton : crée les composants (repositories, services) à partir des noms de classes
@@ -17,11 +45,16 @@ import java.util.Properties;
  */
 public final class ApplicationContext {
 
+    private static final Logger LOGGER = Logger.getLogger(ApplicationContext.class.getName());
+
     /** Ordre de création : un composant ne peut dépendre que de ceux qui le précèdent. */
-    private static final List<String> COMPOSANTS =
-            List.of("dao.roleRepo", "dao.utilisateurRepo", "service.authService");
+    private static final List<String> COMPOSANTS = List.of(
+            "dao.roleRepo", "dao.utilisateurRepo", "service.authService",
+            "dao.patientRepo", "dao.dossierMedicalRepo", "service.patientService",
+            "dao.assuranceRepo", "service.assuranceService");
 
     private static ApplicationContext instance;
+    private static boolean shutdownHookInstalled;
 
     private final Map<Class<?>, Object> beans = new HashMap<>();
     private Connection connection;
@@ -31,6 +64,45 @@ public final class ApplicationContext {
             var props = chargerProprietes();
             connection = JdbcConnectionFactory.createConnection(props);
             beans.put(Connection.class, connection);
+            var dossierRepository = new JdbcDossierMedicalRepository();
+            var transactionManager = new TransactionManager();
+            var dossierService = new DossierMedicalService(dossierRepository, transactionManager);
+            beans.put(DossierMedicalRepository.class, dossierRepository);
+            beans.put(JdbcDossierMedicalRepository.class, dossierRepository);
+            beans.put(TransactionManager.class, transactionManager);
+            beans.put(DossierMedicalService.class, dossierService);
+
+            var medicamentRepository = new JdbcMedicamentRepository();
+            var ordonnanceMedicamentRepository = new JdbcOrdonnanceMedicamentRepository();
+            var ordonnanceRepository = new JdbcOrdonnanceRepository();
+            var certificatMedicalRepository = new JdbcCertificatMedicalRepository();
+            var consultationRepository = new JdbcConsultationModuleRepository();
+            var medicamentService = new MedicamentService(ordonnanceMedicamentRepository, transactionManager);
+            var ordonnanceService = new OrdonnanceService(ordonnanceRepository, ordonnanceMedicamentRepository,
+                    consultationRepository, transactionManager);
+            var certificatMedicalService = new CertificatMedicalService(certificatMedicalRepository,
+                    consultationRepository, transactionManager);
+            beans.put(MedicamentRepository.class, medicamentRepository);
+            beans.put(JdbcMedicamentRepository.class, medicamentRepository);
+            beans.put(OrdonnanceMedicamentRepository.class, ordonnanceMedicamentRepository);
+            beans.put(JdbcOrdonnanceMedicamentRepository.class, ordonnanceMedicamentRepository);
+            beans.put(OrdonnanceRepository.class, ordonnanceRepository);
+            beans.put(JdbcOrdonnanceRepository.class, ordonnanceRepository);
+            beans.put(CertificatMedicalRepository.class, certificatMedicalRepository);
+            beans.put(JdbcCertificatMedicalRepository.class, certificatMedicalRepository);
+            beans.put(ConsultationModuleRepository.class, consultationRepository);
+            beans.put(JdbcConsultationModuleRepository.class, consultationRepository);
+            beans.put(MedicamentService.class, medicamentService);
+            beans.put(OrdonnanceService.class, ordonnanceService);
+            beans.put(CertificatMedicalService.class, certificatMedicalService);
+
+            var sessionAuditRepository = new JdbcSessionAuditRepository(connection);
+            beans.put(SessionAuditRepository.class, sessionAuditRepository);
+            beans.put(JdbcSessionAuditRepository.class, sessionAuditRepository);
+            var sessionAuditService = new SessionAuditServiceImpl(
+                    sessionAuditRepository, SessionManager.getInstance());
+            beans.put(SessionAuditService.class, sessionAuditService);
+            beans.put(SessionAuditServiceImpl.class, sessionAuditService);
 
             for (var cle : COMPOSANTS) {
                 var nomClasse = props.getProperty(cle);
@@ -39,21 +111,60 @@ public final class ApplicationContext {
                 }
                 creer(nomClasse.trim());
             }
-            Runtime.getRuntime().addShutdownHook(new Thread(this::fermerConnexion));
+            var roleManagementService = new RoleManagementServiceImpl(
+                    (RoleRepo) beans.get(RoleRepo.class),
+                    (UtilisateurRepo) beans.get(UtilisateurRepo.class),
+                    SessionManager.getInstance());
+            beans.put(RoleManagementService.class, roleManagementService);
+            beans.put(RoleManagementServiceImpl.class, roleManagementService);
+            var utilisateurService = new UtilisateurServiceImpl(
+                    (UtilisateurRepo) beans.get(UtilisateurRepo.class),
+                    (RoleRepo) beans.get(RoleRepo.class),
+                    SessionManager.getInstance());
+            beans.put(UtilisateurService.class, utilisateurService);
+            beans.put(UtilisateurServiceImpl.class, utilisateurService);
         } catch (IllegalStateException e) {
             fermerConnexion();
             throw e;
+        } catch (SQLException e) {
+            fermerConnexion();
+            throw new IllegalStateException("Connexion à la base de données impossible.", e);
         } catch (ReflectiveOperationException | IOException e) {
             fermerConnexion();
-            throw new IllegalStateException("Erreur de configuration de l'application : " + e, e);
+            throw new IllegalStateException("Erreur de configuration de l'application.", e);
         }
     }
 
     public static synchronized ApplicationContext getInstance() {
         if (instance == null) {
             instance = new ApplicationContext();
+            installerShutdownHook();
         }
         return instance;
+    }
+
+    public static synchronized ApplicationContext reconnecter() {
+        var nouveau = new ApplicationContext();
+        var precedent = instance;
+        instance = nouveau;
+        installerShutdownHook();
+        if (precedent != null) {
+            precedent.fermerConnexion();
+        }
+        return nouveau;
+    }
+
+    private static void installerShutdownHook() {
+        if (!shutdownHookInstalled) {
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                synchronized (ApplicationContext.class) {
+                    if (instance != null) {
+                        instance.fermerConnexion();
+                    }
+                }
+            }));
+            shutdownHookInstalled = true;
+        }
     }
 
     public <T> T getBean(Class<T> type) {
@@ -62,6 +173,42 @@ public final class ApplicationContext {
             throw new IllegalStateException("Aucun composant enregistré pour " + type.getSimpleName());
         }
         return type.cast(bean);
+    }
+
+    public DossierMedicalRepository getDossierMedicalRepository() {
+        return getBean(DossierMedicalRepository.class);
+    }
+
+    public DossierMedicalService getDossierMedicalService() {
+        return getBean(DossierMedicalService.class);
+    }
+
+    public OrdonnanceMedicamentRepository getOrdonnanceMedicamentRepository() {
+        return getBean(OrdonnanceMedicamentRepository.class);
+    }
+
+    public OrdonnanceRepository getOrdonnanceRepository() {
+        return getBean(OrdonnanceRepository.class);
+    }
+
+    public CertificatMedicalRepository getCertificatMedicalRepository() {
+        return getBean(CertificatMedicalRepository.class);
+    }
+
+    public MedicamentService getMedicamentService() {
+        return getBean(MedicamentService.class);
+    }
+
+    public OrdonnanceService getOrdonnanceService() {
+        return getBean(OrdonnanceService.class);
+    }
+
+    public CertificatMedicalService getCertificatMedicalService() {
+        return getBean(CertificatMedicalService.class);
+    }
+
+    public TransactionManager getTransactionManager() {
+        return getBean(TransactionManager.class);
     }
 
     private Properties chargerProprietes() throws IOException {
@@ -109,7 +256,7 @@ public final class ApplicationContext {
                 connection.close();
             }
         } catch (SQLException e) {
-            System.err.println("Erreur à la fermeture de la connexion : " + e.getMessage());
+            LOGGER.warning("Fermeture de la connexion à la base impossible.");
         }
     }
 }

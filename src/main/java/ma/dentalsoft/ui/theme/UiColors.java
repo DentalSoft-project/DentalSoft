@@ -67,6 +67,10 @@ public final class UiColors {
      */
     public static final Color SELECTION_BACKGROUND = new Color(0xE7F5F6);
 
+    public static final Color WARNING = new Color(0xB45309);
+    public static final Color DANGER = new Color(0xC62828);
+    public static final Color SUCCESS = new Color(0x15803D);
+
     private UiColors() {
         throw new AssertionError("Utility class cannot be instantiated");
     }

@@ -16,22 +16,20 @@ public final class JdbcConnectionFactory {
         return createConnection(charger());
     }
 
-    public static Connection createConnection(Properties props) {
+    public static Connection createConnection(Properties props) throws SQLException {
         var driver = requis(props, "dataSource.driver");
         var url = requis(props, "dataSource.url");
         var user = requis(props, "dataSource.user");
         var pass = requis(props, "dataSource.pass");
         try {
             Class.forName(driver);
-            var connection = DriverManager.getConnection(url, user, pass);
-            System.out.println("Connecté à la base : " + url);
-            return connection;
+            return DriverManager.getConnection(url, user, pass);
         } catch (ClassNotFoundException e) {
-            throw new IllegalStateException("Pilote JDBC introuvable : " + driver, e);
+            throw new SQLException("Pilote JDBC introuvable : " + driver, e);
         } catch (SQLException e) {
-            throw new IllegalStateException(
+            throw new SQLException(
                     "Connexion à MySQL impossible (" + url + ") : " + e.getMessage()
-                            + "\nVérifie que MySQL est démarré, que le script install.sql a été exécuté "
+                            + "\nVérifie que MySQL est démarré, que db/install.sql a été exécuté "
                             + "et que user/pass sont corrects dans application.properties.", e);
         }
     }
@@ -39,7 +37,7 @@ public final class JdbcConnectionFactory {
     private static String requis(Properties props, String cle) {
         var valeur = props.getProperty(cle);
         if (valeur == null || valeur.isBlank()) {
-            throw new IllegalStateException("Propriété obligatoire absente : " + cle);
+            throw new IllegalStateException("Configuration de la base de données indisponible.");
         }
         return valeur.trim();
     }

@@ -1,10 +1,12 @@
 package ma.dentalsoft.service;
 
+import ma.dentalsoft.domain.Acte;
 import ma.dentalsoft.domain.Consultation;
 import ma.dentalsoft.domain.Intervention;
 import ma.dentalsoft.domain.Permission;
 import ma.dentalsoft.domain.Role;
 import ma.dentalsoft.domain.Utilisateur;
+import ma.dentalsoft.exceptions.DatabaseException;
 import ma.dentalsoft.security.SessionManager;
 import ma.dentalsoft.service.api.ConsultationService;
 import ma.dentalsoft.service.impl.ConsultationServiceImpl;
@@ -13,6 +15,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.sql.SQLException;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -27,23 +30,28 @@ class FactureServiceImplTest {
     }
 
     private void connecter(String role) {
-        SessionManager.login("test", role); // Nécessaire uniquement au M5 mémoire existant.
+        Set<Permission> permissions = role.equals("MEDECIN")
+                ? Set.of(Permission.GERER_CAISSE, Permission.CONSULTATIONS_CONSULTER,
+                        Permission.CONSULTATIONS_CREER, Permission.CONSULTATIONS_MODIFIER)
+                : Set.of(Permission.GERER_CAISSE);
         var utilisateur = new Utilisateur(1L, "Test", "Finance", "test", "inutilise", true,
-                new Role(1L, role, role, Set.of(Permission.GERER_CAISSE))) { };
+                new Role(1L, role, role, permissions)) { };
         ma.dentalsoft.session.SessionManager.getInstance().ouvrir(utilisateur);
+        SessionManager.login("test", role);
     }
 
     @Test
-    void derive850DepuisLesInterventionsM5PourLaSecretaire() {
+    void derive850DepuisLesInterventionsM5PourLeMedecin() throws Exception {
         connecter("MEDECIN");
-        ConsultationService m5 = new ConsultationServiceImpl();
-        Consultation consultation = m5.demarrerConsultation(7L, null);
-        m5.ajouterIntervention(consultation.getId(), 1L, "Acte fictif A", null,
-                1, new BigDecimal("400.00"));
-        m5.ajouterIntervention(consultation.getId(), 2L, "Acte fictif B", null,
-                1, new BigDecimal("450.00"));
+        var actes = new InMemoryActeCatalogueRepository();
+        Acte secondActe = actes.inserer(new Acte(null, "Acte fictif B", "Soins", null,
+                new BigDecimal("400.00"), true));
+        ConsultationService m5 = new ConsultationServiceImpl(
+                new InMemoryConsultationModuleRepository(), actes);
+        Consultation consultation = m5.demarrerConsultation(7L, 1L, null);
+        m5.ajouterIntervention(consultation.getId(), 1L, null, 1);
+        m5.ajouterIntervention(consultation.getId(), secondActe.getId(), null, 1);
 
-        connecter("SECRETAIRE");
         var apercu = new FactureServiceImpl(m5).previsualiserFacture(consultation.getId());
 
         assertEquals(consultation.getId(), apercu.consultationId());
@@ -52,12 +60,15 @@ class FactureServiceImplTest {
     }
 
     @Test
-    void respecteLaQuantiteEtLaPrecisionDecimalePourLeMedecin() {
+    void respecteLaQuantiteEtLaPrecisionDecimalePourLeMedecin() throws Exception {
         connecter("MEDECIN");
-        ConsultationService m5 = new ConsultationServiceImpl();
-        Consultation consultation = m5.demarrerConsultation(7L, null);
-        m5.ajouterIntervention(consultation.getId(), 1L, "Acte fictif", null,
-                3, new BigDecimal("0.10"));
+        var actes = new InMemoryActeCatalogueRepository();
+        Acte acte = actes.inserer(new Acte(null, "Acte fictif", "Soins", null,
+                new BigDecimal("0.10"), true));
+        ConsultationService m5 = new ConsultationServiceImpl(
+                new InMemoryConsultationModuleRepository(), actes);
+        Consultation consultation = m5.demarrerConsultation(7L, 1L, null);
+        m5.ajouterIntervention(consultation.getId(), acte.getId(), null, 3);
 
         var apercu = new FactureServiceImpl(m5).previsualiserFacture(consultation.getId());
 
@@ -80,7 +91,6 @@ class FactureServiceImplTest {
         connecter("ADMIN");
         assertThrows(SecurityException.class, () -> service.previsualiserFacture(1L));
         ma.dentalsoft.session.SessionManager.getInstance().fermer();
-        SessionManager.login("legacy-only", "SECRETAIRE");
         assertThrows(SecurityException.class, () -> service.previsualiserFacture(1L));
     }
 
@@ -110,11 +120,27 @@ class FactureServiceImplTest {
     }
 
     @Test
-    void unMontantNulResteUnApercuSansPreuveDexistence() {
+    void encapsuleLesErreursSqlDansUneExceptionApplicative() {
         connecter("SECRETAIRE");
+        ConsultationService m5 = new ConsultationServiceImpl() {
+            @Override
+            public BigDecimal calculerTotalConsultation(Long id) throws SQLException {
+                throw new SQLException("database unavailable");
+            }
+        };
+
+        DatabaseException erreur = assertThrows(DatabaseException.class,
+                () -> new FactureServiceImpl(m5).previsualiserFacture(1L));
+
+        assertEquals("Échec du calcul de l'aperçu de facture.", erreur.getMessage());
+        assertInstanceOf(SQLException.class, erreur.getCause());
+    }
+
+    @Test
+    void refuseUneConsultationInconnue() throws Exception {
+        connecter("MEDECIN");
         var service = new FactureServiceImpl(new ConsultationServiceImpl());
 
-        // Limite actuelle M5 : une consultation inconnue retourne aussi zéro.
-        assertEquals(new BigDecimal("0.00"), service.previsualiserFacture(999L).total());
+        assertThrows(IllegalArgumentException.class, () -> service.previsualiserFacture(999L));
     }
 }

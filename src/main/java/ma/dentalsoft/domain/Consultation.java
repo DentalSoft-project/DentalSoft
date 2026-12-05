@@ -9,7 +9,7 @@ public class Consultation {
     private Long rdvId; // Optionnel, lien avec le RDV de Zineb
     private LocalDateTime dateConsultation;
     private String observation;
-    private String statut; // "EN_COURS", "TERMINEE", "ANNULEE"
+    private String statut; // EN_COURS, SUSPENDUE, TERMINEE, ANNULEE
 
     // Constructeur
     public Consultation(Long dossierId, Long medecinId, Long rdvId) {
@@ -26,6 +26,7 @@ public class Consultation {
     public Long getDossierId() { return dossierId; }
     public Long getMedecinId() { return medecinId; }
     public Long getRdvId() { return rdvId; }
+    public void setRdvId(Long rdvId) { this.rdvId = rdvId; }
     public LocalDateTime getDateConsultation() { return dateConsultation; }
     public void setDateConsultation(LocalDateTime dateConsultation) { this.dateConsultation = dateConsultation; }
     public String getObservation() { return observation; }

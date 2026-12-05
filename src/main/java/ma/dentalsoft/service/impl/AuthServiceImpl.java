@@ -8,7 +8,11 @@ import ma.dentalsoft.shared.PasswordHasher;
 
 public class AuthServiceImpl implements AuthService {
 
+    private static final String MESSAGE_AUTHENTIFICATION_INVALIDE =
+            "Identifiant ou mot de passe incorrect.";
+
     private final UtilisateurRepo repo;
+    private final RolePermissionServiceImpl rolePermissionService = new RolePermissionServiceImpl();
 
     public AuthServiceImpl(UtilisateurRepo repo) {
         this.repo = repo;
@@ -22,13 +26,14 @@ public class AuthServiceImpl implements AuthService {
 
         var utilisateur = repo.findByLogin(login.trim());
 
-        // Même message pour « login inconnu » et « mauvais mot de passe » : on ne révèle rien.
-        if (utilisateur == null || !PasswordHasher.verify(motDePasse, utilisateur.getMotDePasseHash())) {
-            throw new AuthentificationException("Identifiant ou mot de passe incorrect.");
+        if (utilisateur == null || !PasswordHasher.verify(
+                motDePasse, utilisateur.getMotDePasseHash()) || !utilisateur.isActif()) {
+            throw new AuthentificationException(MESSAGE_AUTHENTIFICATION_INVALIDE);
         }
-        if (!utilisateur.isActif()) {
-            throw new AuthentificationException("Ce compte est désactivé. Contactez l'administrateur.");
-        }
+
+        rolePermissionService.validerAttribution(
+                utilisateur.getRole().getCode(), utilisateur.getRole().getPermissions());
+        repo.updateDerniereConnexion(utilisateur.getIdUtilisateur());
         return utilisateur;
     }
 }

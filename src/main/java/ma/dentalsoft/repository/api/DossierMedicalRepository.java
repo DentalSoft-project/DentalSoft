@@ -7,9 +7,10 @@ import java.sql.SQLException;
 import java.util.Optional;
 
 public interface DossierMedicalRepository {
+    DossierMedical inserer(Connection connection, DossierMedical dossier) throws SQLException;
 
-    DossierMedical inserer(Connection cn, DossierMedical dossier) throws SQLException;
-
-    Optional<DossierMedical> trouverParPatientId(Connection cn, long patientId)
+    Optional<DossierMedical> trouverParPatientId(Connection connection, long patientId)
             throws SQLException;
+
+    DossierMedical mettreAJour(Connection connection, DossierMedical dossier) throws SQLException;
 }

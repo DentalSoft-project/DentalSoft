@@ -1,5 +1,8 @@
 package ma.dentalsoft.dto;
 
+import ma.dentalsoft.domain.Permission;
+import ma.dentalsoft.session.SessionManager;
+
 public class DossierMedicalDTO {
     private Long idDossier;
     private Long idPatient;
@@ -16,9 +19,9 @@ public class DossierMedicalDTO {
     public Long getIdDossier() { return idDossier; }
     public Long getIdPatient() { return idPatient; }
 
-    // Getter spécifique qui applique la règle RG-12 (Seul le médecin voit les notes)
+    // Getter spécifique qui applique la permission de lecture des notes cliniques.
     public String getObservationsCliniques() {
-        if (ma.dentalsoft.security.SessionManager.hasAccess("MEDECIN")) {
+        if (SessionManager.getInstance().peut(Permission.DOSSIER_CLINIQUE_CONSULTER)) {
             return observationsCliniques;
         }
         // Si c'est la secrétaire, on renvoie null ou un message
