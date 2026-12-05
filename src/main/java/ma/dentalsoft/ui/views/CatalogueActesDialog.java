@@ -19,6 +19,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import javax.swing.JTable;
 import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
 import javax.swing.ListSelectionModel;
 import javax.swing.table.AbstractTableModel;
 import java.awt.BorderLayout;
@@ -28,12 +29,18 @@ import java.awt.Window;
 import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
 
 public class CatalogueActesDialog extends JDialog {
     private final CatalogueActesService service;
     private final TableauActesModel model = new TableauActesModel();
     private final JTable tableau = new JTable(model);
+    private final JButton btnAjouter = ButtonFactory.create("Ajouter", ButtonStyles.PRIMARY);
+    private final JButton btnModifier = ButtonFactory.create("Modifier", ButtonStyles.OUTLINED);
     private final JButton btnDisponibilite = ButtonFactory.create("Archiver", ButtonStyles.OUTLINED);
+    private final JButton btnFermer = ButtonFactory.create("Fermer", ButtonStyles.SECONDARY);
+    private boolean operationEnCours;
 
     public CatalogueActesDialog(Window owner, CatalogueActesService service) throws SQLException {
         super(owner, "Catalogue des actes dentaires", ModalityType.APPLICATION_MODAL);
@@ -71,10 +78,8 @@ public class CatalogueActesDialog extends JDialog {
         tableau.getSelectionModel().addListSelectionListener(event -> actualiserActionDisponibilite());
         root.add(new JScrollPane(tableau), BorderLayout.CENTER);
 
-        JButton btnAjouter = ButtonFactory.create("Ajouter", ButtonStyles.PRIMARY);
         btnAjouter.addActionListener(event -> afficherFormulaire(null));
 
-        JButton btnModifier = ButtonFactory.create("Modifier", ButtonStyles.OUTLINED);
         btnModifier.addActionListener(event -> {
             Acte selection = acteSelectionne();
             if (selection != null) {
@@ -84,7 +89,6 @@ public class CatalogueActesDialog extends JDialog {
 
         btnDisponibilite.addActionListener(event -> changerDisponibilite());
 
-        JButton btnFermer = ButtonFactory.create("Fermer", ButtonStyles.SECONDARY);
         btnFermer.addActionListener(event -> dispose());
 
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
@@ -126,18 +130,19 @@ public class CatalogueActesDialog extends JDialog {
 
         try {
             BigDecimal prix = new BigDecimal(txtPrix.getText().trim());
-            if (acte == null) {
-                service.ajouter(txtLibelle.getText(), txtCategorie.getText(),
-                        txtDescription.getText(), prix);
-            } else {
-                service.modifier(acte.getId(), txtLibelle.getText(), txtCategorie.getText(),
-                        txtDescription.getText(), prix);
-            }
-            actualiserTableau();
+            String libelle = txtLibelle.getText();
+            String categorie = txtCategorie.getText();
+            String description = txtDescription.getText();
+            executerOperation("Enregistrement impossible", () -> {
+                if (acte == null) {
+                    service.ajouter(libelle, categorie, description, prix);
+                } else {
+                    service.modifier(acte.getId(), libelle, categorie, description, prix);
+                }
+                return service.listerTous();
+            });
         } catch (NumberFormatException ex) {
             afficherErreur("Prix invalide", "Veuillez saisir un montant numérique valide.");
-        } catch (SQLException ex) {
-            afficherErreur("Erreur de stockage", ex.getMessage());
         } catch (RuntimeException ex) {
             afficherErreur("Enregistrement impossible", ex.getMessage());
         }
@@ -148,22 +153,57 @@ public class CatalogueActesDialog extends JDialog {
         if (acte == null) {
             return;
         }
-        try {
+        executerOperation("Modification impossible", () -> {
             service.changerDisponibilite(acte.getId(), !acte.isActif());
-            actualiserTableau();
-        } catch (SQLException | RuntimeException ex) {
-            afficherErreur("Modification impossible", ex.getMessage());
-        }
+            return service.listerTous();
+        });
     }
 
-    private void actualiserTableau() throws SQLException {
-        model.setActes(service.listerTous());
+    private void actualiserTableau() {
+        executerOperation("Catalogue indisponible", service::listerTous);
+    }
+
+    private void executerOperation(String titreErreur, Callable<List<Acte>> operation) {
+        if (operationEnCours) {
+            return;
+        }
+        setOperationEnCours(true);
+        new SwingWorker<List<Acte>, Void>() {
+            @Override
+            protected List<Acte> doInBackground() throws Exception {
+                return operation.call();
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    model.setActes(get());
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    afficherErreur(titreErreur, "L'opération a été interrompue.");
+                } catch (ExecutionException ex) {
+                    afficherErreur(titreErreur, messageErreur(ex.getCause()));
+                } finally {
+                    setOperationEnCours(false);
+                }
+            }
+        }.execute();
+    }
+
+    private void setOperationEnCours(boolean enCours) {
+        operationEnCours = enCours;
+        btnAjouter.setEnabled(!enCours);
+        btnModifier.setEnabled(!enCours && acteSelectionne() != null);
+        btnFermer.setEnabled(!enCours);
         actualiserActionDisponibilite();
     }
 
     private void actualiserActionDisponibilite() {
         Acte acte = acteSelectionne();
-        btnDisponibilite.setEnabled(acte != null);
+        btnDisponibilite.setEnabled(!operationEnCours && acte != null);
+        if (btnModifier != null) {
+            btnModifier.setEnabled(!operationEnCours && acte != null);
+        }
         btnDisponibilite.setText(acte != null && !acte.isActif() ? "Réactiver" : "Archiver");
     }
 
@@ -177,6 +217,21 @@ public class CatalogueActesDialog extends JDialog {
 
     private void afficherErreur(String titre, String message) {
         JOptionPane.showMessageDialog(this, message, titre, JOptionPane.ERROR_MESSAGE);
+    }
+
+    private String messageErreur(Throwable erreur) {
+        if (erreur == null) {
+            return "Une erreur inattendue est survenue.";
+        }
+        Throwable cause = erreur;
+        while (cause.getCause() != null && cause.getCause() != cause) {
+            cause = cause.getCause();
+        }
+        if (cause instanceof SQLException) {
+            return "La base de données est indisponible. Vérifiez la connexion et réessayez.";
+        }
+        String message = cause.getMessage();
+        return message == null || message.isBlank() ? cause.getClass().getSimpleName() : message;
     }
 
     public static void main(String[] args) {

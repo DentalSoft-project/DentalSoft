@@ -1,11 +1,16 @@
 package ma.dentalsoft.repository.jdbc;
 
 import ma.dentalsoft.domain.Consultation;
+import ma.dentalsoft.domain.CertificatMedical;
 import ma.dentalsoft.domain.Intervention;
+import ma.dentalsoft.domain.Ordonnance;
+import ma.dentalsoft.domain.Prescription;
+import ma.dentalsoft.domain.StatutDocumentMedical;
 import ma.dentalsoft.dto.DossierMedicalDTO;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.List;
 
 /**
  * Transforme les lignes JDBC en objets du module métier.
@@ -50,6 +55,52 @@ public final class RowMappers {
         );
         intervention.setId(resultSet.getLong("id_intervention"));
         return intervention;
+    }
+
+    public static Ordonnance toOrdonnance(ResultSet resultSet) throws SQLException {
+        return new Ordonnance(
+                resultSet.getLong("id"),
+                resultSet.getLong("dossier_id"),
+                resultSet.getLong("consultation_id"),
+                resultSet.getDate("date_ordonnance").toLocalDate(),
+                StatutDocumentMedical.valueOf(resultSet.getString("statut")),
+                resultSet.getString("motif_annulation"),
+                getNullableLong(resultSet, "cree_par"),
+                getNullableLong(resultSet, "modifie_par"),
+                List.of()
+        );
+    }
+
+    public static Prescription toPrescription(ResultSet resultSet) throws SQLException {
+        return new Prescription(
+                resultSet.getLong("id"),
+                resultSet.getLong("medicament_id"),
+                resultSet.getString("nom_medicament_snapshot"),
+                resultSet.getString("forme_snapshot"),
+                resultSet.getString("dosage_snapshot"),
+                resultSet.getString("posologie"),
+                resultSet.getInt("quantite"),
+                resultSet.getInt("duree_jours"),
+                resultSet.getString("instructions")
+        );
+    }
+
+    public static CertificatMedical toCertificatMedical(ResultSet resultSet) throws SQLException {
+        return new CertificatMedical(
+                resultSet.getLong("id"),
+                resultSet.getLong("dossier_id"),
+                resultSet.getLong("consultation_id"),
+                resultSet.getDate("date_emission").toLocalDate(),
+                resultSet.getDate("date_debut").toLocalDate(),
+                resultSet.getDate("date_fin").toLocalDate(),
+                resultSet.getInt("duree_jours"),
+                resultSet.getString("motif"),
+                resultSet.getString("note_medecin"),
+                StatutDocumentMedical.valueOf(resultSet.getString("statut")),
+                resultSet.getString("motif_annulation"),
+                getNullableLong(resultSet, "cree_par"),
+                getNullableLong(resultSet, "modifie_par")
+        );
     }
 
     private static Long getNullableLong(ResultSet resultSet, String columnName) throws SQLException {

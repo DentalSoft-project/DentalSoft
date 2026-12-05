@@ -7,8 +7,8 @@ import ma.dentalsoft.repository.api.ActeCatalogueRepository;
 import ma.dentalsoft.repository.api.ConsultationModuleRepository;
 import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcActeCatalogueRepository;
 import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcConsultationModuleRepository;
-import ma.dentalsoft.security.SessionManager;
 import ma.dentalsoft.service.api.ConsultationService;
+import ma.dentalsoft.security.SessionManager;
 
 import java.math.BigDecimal;
 import java.sql.SQLException;
@@ -43,6 +43,12 @@ public class ConsultationServiceImpl implements ConsultationService {
         verifierMedecin();
         verifierIdentifiant(dossierId, "dossier");
         verifierIdentifiant(medecinId, "médecin");
+        if (!medecinId.equals(medecinConnecteId())) {
+            throw new SecurityException("Le médecin de la consultation doit correspondre à la session active.");
+        }
+        if (!medecinId.equals(medecinConnecteId())) {
+            throw new SecurityException("Le médecin de la consultation doit correspondre à la session active.");
+        }
         if (rdvId != null) {
             verifierIdentifiant(rdvId, "rendez-vous");
             if (consultations.trouverParRdv(rdvId).isPresent()) {
@@ -64,7 +70,11 @@ public class ConsultationServiceImpl implements ConsultationService {
     public List<Consultation> listerConsultationsDossier(Long dossierId) throws SQLException {
         verifierMedecin();
         verifierIdentifiant(dossierId, "dossier");
-        return consultations.listerParDossier(dossierId);
+        Long medecinConnecte = medecinConnecteId();
+        return consultations.listerParDossier(dossierId).stream()
+                .filter(consultation -> medecinConnecte != null
+                        && medecinConnecte.equals(consultation.getMedecinId()))
+                .toList();
     }
 
     @Override
@@ -173,9 +183,14 @@ public class ConsultationServiceImpl implements ConsultationService {
     }
 
     private Consultation trouverConsultationObligatoire(Long consultationId) throws SQLException {
-        return consultations.trouverParId(consultationId)
+        Consultation consultation = consultations.trouverParId(consultationId)
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Consultation introuvable avec l'identifiant " + consultationId));
+        Long medecinConnecte = medecinConnecteId();
+        if (medecinConnecte != null && !medecinConnecte.equals(consultation.getMedecinId())) {
+            throw new SecurityException("Vous ne pouvez accéder qu'aux consultations qui vous sont attribuées.");
+        }
+        return consultation;
     }
 
     private void verifierMedecin() {
@@ -195,5 +210,9 @@ public class ConsultationServiceImpl implements ConsultationService {
             return null;
         }
         return dent.trim();
+    }
+
+    private Long medecinConnecteId() {
+        return SessionManager.getCurrentMedecinId();
     }
 }

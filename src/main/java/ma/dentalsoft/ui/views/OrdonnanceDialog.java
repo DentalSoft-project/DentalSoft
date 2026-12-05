@@ -8,6 +8,7 @@ import ma.dentalsoft.dto.PrescriptionDTO;
 import ma.dentalsoft.dto.PrescriptionSaisieDTO;
 import ma.dentalsoft.service.MedicamentService;
 import ma.dentalsoft.service.OrdonnanceService;
+import ma.dentalsoft.shared.formatting.DisplayFormats;
 import ma.dentalsoft.ui.components.buttons.ButtonFactory;
 import ma.dentalsoft.ui.components.buttons.ButtonStyles;
 import ma.dentalsoft.ui.theme.UiColors;
@@ -29,17 +30,20 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
 import javax.swing.table.AbstractTableModel;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.awt.Window;
+import java.awt.print.PrinterException;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
 
 public final class OrdonnanceDialog extends JDialog {
     private final long consultationId;
@@ -52,7 +56,7 @@ public final class OrdonnanceDialog extends JDialog {
     private final TableauOrdonnancesModel historiqueModel = new TableauOrdonnancesModel();
     private final JTable tableauLignes = new JTable(lignesModel);
     private final JTable tableauHistorique = new JTable(historiqueModel);
-    private final JTextField txtDate = new JTextField(LocalDate.now().toString());
+    private final JTextField txtDate = new JTextField(DisplayFormats.formatDate(LocalDate.now()));
     private final JComboBox<MedicamentDTO> cmbMedicament = new JComboBox<>();
     private final JTextField txtPosologie = new JTextField();
     private final JTextField txtQuantite = new JTextField("1");
@@ -61,6 +65,7 @@ public final class OrdonnanceDialog extends JDialog {
     private final JButton btnEnregistrer = ButtonFactory.create("Créer l'ordonnance", ButtonStyles.PRIMARY);
     private final JButton btnModifier = ButtonFactory.create("Modifier la sélection", ButtonStyles.OUTLINED);
     private final JButton btnAnnuler = ButtonFactory.create("Annuler l'ordonnance", ButtonStyles.DANGER);
+    private final JButton btnImprimer = ButtonFactory.create("Imprimer", ButtonStyles.OUTLINED);
     private final JButton btnNouvelle = ButtonFactory.create("Nouvelle ordonnance", ButtonStyles.SECONDARY);
     private final JLabel lblMode = new JLabel("Nouvelle ordonnance");
     private JTabbedPane onglets;
@@ -84,9 +89,8 @@ public final class OrdonnanceDialog extends JDialog {
         setSize(1050, 700);
         setLocationRelativeTo(owner);
         setContentPane(creerContenu());
-        actualiserMedicaments();
-        actualiserHistorique();
         btnEnregistrer.setEnabled(!consultationAnnulee);
+        chargerDonnees();
     }
 
     private JPanel creerContenu() {
@@ -143,7 +147,7 @@ public final class OrdonnanceDialog extends JDialog {
         txtInstructions.setLineWrap(true);
         txtInstructions.setWrapStyleWord(true);
 
-        formulaire.add(new JLabel("Date de l'ordonnance (AAAA-MM-JJ)"));
+        formulaire.add(new JLabel("Date de l'ordonnance (jj/mm/aaaa)"));
         formulaire.add(txtDate);
         formulaire.add(new JLabel("Médicament"));
         JPanel choixMedicament = new JPanel(new BorderLayout(6, 0));
@@ -211,6 +215,7 @@ public final class OrdonnanceDialog extends JDialog {
 
         btnModifier.addActionListener(event -> chargerPourModification());
         btnAnnuler.addActionListener(event -> annulerSelection());
+        btnImprimer.addActionListener(event -> imprimerSelection());
         JButton btnActualiser = ButtonFactory.create("Actualiser", ButtonStyles.OUTLINED);
         btnActualiser.addActionListener(event -> actualiserHistoriqueAvecErreur());
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
@@ -218,6 +223,7 @@ public final class OrdonnanceDialog extends JDialog {
         actions.add(btnActualiser);
         actions.add(btnModifier);
         actions.add(btnAnnuler);
+        actions.add(btnImprimer);
         root.add(actions, BorderLayout.SOUTH);
         actualiserActionsHistorique();
         return root;
@@ -257,22 +263,23 @@ public final class OrdonnanceDialog extends JDialog {
     private void enregistrer() {
         try {
             LocalDate date = txtDate.getText().isBlank()
-                    ? null : LocalDate.parse(txtDate.getText().trim());
-            OrdonnanceDTO enregistree;
-            if (ordonnanceEnCoursModification == null) {
-                enregistree = ordonnanceService.creer(new OrdonnanceDemandeDTO(
-                        consultationId, date, List.copyOf(lignesBrouillon)));
-            } else {
-                enregistree = ordonnanceService.modifier(
-                        ordonnanceEnCoursModification, date, List.copyOf(lignesBrouillon));
-            }
-            actualiserHistorique();
-            nouvelleOrdonnance();
-            JOptionPane.showMessageDialog(this, "Ordonnance #" + enregistree.id() + " enregistrée.",
-                    "Ordonnance", JOptionPane.INFORMATION_MESSAGE);
+                    ? null : LocalDate.parse(txtDate.getText().trim(),
+                    java.time.format.DateTimeFormatter.ofPattern("dd/MM/uuuu")
+                            .withResolverStyle(java.time.format.ResolverStyle.STRICT));
+            List<PrescriptionSaisieDTO> lignes = List.copyOf(lignesBrouillon);
+            Long idModification = ordonnanceEnCoursModification;
+            OrdonnanceDemandeDTO demande = new OrdonnanceDemandeDTO(consultationId, date, lignes);
+            executerChargement("Enregistrement impossible", () -> idModification == null
+                    ? ordonnanceService.creer(demande)
+                    : ordonnanceService.modifier(idModification, date, lignes), enregistree -> {
+                nouvelleOrdonnance();
+                JOptionPane.showMessageDialog(this, "Ordonnance #" + enregistree.id() + " enregistrée.",
+                        "Ordonnance", JOptionPane.INFORMATION_MESSAGE);
+                SwingUtilities.invokeLater(this::chargerDonnees);
+            });
         } catch (DateTimeParseException ex) {
-            afficherErreur("Date invalide", "Saisissez une date au format AAAA-MM-JJ.");
-        } catch (SQLException | RuntimeException ex) {
+            afficherErreur("Date invalide", "Saisissez une date au format jj/mm/aaaa.");
+        } catch (RuntimeException ex) {
             afficherErreur("Enregistrement impossible", ex.getMessage());
         }
     }
@@ -284,7 +291,7 @@ public final class OrdonnanceDialog extends JDialog {
             return;
         }
         ordonnanceEnCoursModification = selection.id();
-        txtDate.setText(selection.dateOrdonnance().toString());
+        txtDate.setText(DisplayFormats.formatDate(selection.dateOrdonnance()));
         lignesBrouillon.clear();
         for (PrescriptionDTO prescription : selection.prescriptions()) {
             lignesBrouillon.add(new PrescriptionSaisieDTO(prescription.medicamentId(),
@@ -307,17 +314,14 @@ public final class OrdonnanceDialog extends JDialog {
         if (motif == null) {
             return;
         }
-        try {
-            ordonnanceService.annuler(selection.id(), motif);
-            actualiserHistorique();
-        } catch (SQLException | RuntimeException ex) {
-            afficherErreur("Annulation impossible", ex.getMessage());
-        }
+        executerChargement("Annulation impossible",
+                () -> ordonnanceService.annuler(selection.id(), motif),
+                resultat -> SwingUtilities.invokeLater(this::chargerDonnees));
     }
 
     private void nouvelleOrdonnance() {
         ordonnanceEnCoursModification = null;
-        txtDate.setText(LocalDate.now().toString());
+        txtDate.setText(DisplayFormats.formatDate(LocalDate.now()));
         lignesBrouillon.clear();
         lignesModel.setLignes(lignesBrouillon, medicaments);
         btnEnregistrer.setText("Créer l'ordonnance");
@@ -328,33 +332,113 @@ public final class OrdonnanceDialog extends JDialog {
     private void ouvrirCatalogueMedicaments() {
         try {
             new CatalogueMedicamentsDialog(this, medicamentService).setVisible(true);
-            actualiserMedicaments();
+            chargerDonnees();
         } catch (SQLException ex) {
             afficherErreur("Catalogue indisponible", ex.getMessage());
         }
     }
 
-    private void actualiserMedicaments() throws SQLException {
-        medicaments = medicamentService.listerActifs();
-        cmbMedicament.removeAllItems();
-        for (MedicamentDTO medicament : medicaments) {
-            cmbMedicament.addItem(medicament);
-        }
-        lignesModel.setLignes(lignesBrouillon, medicaments);
-    }
-
-    private void actualiserHistorique() throws SQLException {
-        historique = ordonnanceService.listerParConsultation(consultationId);
-        historiqueModel.setOrdonnances(historique);
-        actualiserActionsHistorique();
-    }
-
     private void actualiserHistoriqueAvecErreur() {
-        try {
-            actualiserHistorique();
-        } catch (SQLException | RuntimeException ex) {
-            afficherErreur("Historique indisponible", ex.getMessage());
+        chargerDonnees();
+    }
+
+    private void chargerDonnees() {
+        lblMode.setText("Chargement des ordonnances et du catalogue…");
+        setChargement(true);
+        new SwingWorker<DonneesInitiales, Void>() {
+            @Override
+            protected DonneesInitiales doInBackground() throws Exception {
+                return new DonneesInitiales(medicamentService.listerActifs(),
+                        ordonnanceService.listerParConsultation(consultationId));
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    DonneesInitiales donnees = get();
+                    medicaments = donnees.medicaments();
+                    historique = donnees.ordonnances();
+                    cmbMedicament.removeAllItems();
+                    medicaments.forEach(cmbMedicament::addItem);
+                    lignesModel.setLignes(lignesBrouillon, medicaments);
+                    historiqueModel.setOrdonnances(historique);
+                    lblMode.setText(ordonnanceEnCoursModification == null
+                            ? "Nouvelle ordonnance" : "Modification de l'ordonnance #" + ordonnanceEnCoursModification);
+                    actualiserActionsHistorique();
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    afficherErreur("Chargement interrompu", "Le chargement des ordonnances a été interrompu.");
+                } catch (ExecutionException ex) {
+                    afficherErreur("Données indisponibles", messageErreur(ex.getCause()));
+                } finally {
+                    setChargement(false);
+                }
+            }
+        }.execute();
+    }
+
+    private <T> void executerChargement(String titreErreur,
+                                        TacheDocument<T> tache,
+                                        java.util.function.Consumer<T> succes) {
+        setChargement(true);
+        new SwingWorker<T, Void>() {
+            @Override
+            protected T doInBackground() throws Exception {
+                return tache.executer();
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    succes.accept(get());
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    afficherErreur(titreErreur, "L'opération a été interrompue.");
+                } catch (ExecutionException ex) {
+                    afficherErreur(titreErreur, messageErreur(ex.getCause()));
+                } finally {
+                    setChargement(false);
+                }
+            }
+        }.execute();
+    }
+
+    private void setChargement(boolean chargement) {
+        cmbMedicament.setEnabled(!chargement);
+        tableauHistorique.setEnabled(!chargement);
+        btnNouvelle.setEnabled(!chargement);
+        if (chargement) {
+            btnEnregistrer.setEnabled(false);
+            btnModifier.setEnabled(false);
+            btnAnnuler.setEnabled(false);
+            btnImprimer.setEnabled(false);
+        } else {
+            btnEnregistrer.setEnabled(!consultationAnnulee);
+            actualiserActionsHistorique();
         }
+    }
+
+    private String messageErreur(Throwable erreur) {
+        if (erreur == null) {
+            return "Une erreur inattendue est survenue.";
+        }
+        Throwable cause = erreur;
+        while (cause.getCause() != null && cause.getCause() != cause) {
+            cause = cause.getCause();
+        }
+        if (cause instanceof SQLException) {
+            return "La base de données est indisponible. Vérifiez la connexion et réessayez.";
+        }
+        String message = cause.getMessage();
+        return message == null || message.isBlank() ? "Une erreur inattendue est survenue." : message;
+    }
+
+    private record DonneesInitiales(List<MedicamentDTO> medicaments, List<OrdonnanceDTO> ordonnances) {
+    }
+
+    @FunctionalInterface
+    private interface TacheDocument<T> {
+        T executer() throws Exception;
     }
 
     private void actualiserActionsHistorique() {
@@ -363,6 +447,41 @@ public final class OrdonnanceDialog extends JDialog {
                 && selection.statut() == ma.dentalsoft.domain.StatutDocumentMedical.ACTIF;
         btnModifier.setEnabled(active && !consultationAnnulee);
         btnAnnuler.setEnabled(active);
+        btnImprimer.setEnabled(selection != null);
+    }
+
+    private void imprimerSelection() {
+        OrdonnanceDTO selection = ordonnanceSelectionnee();
+        if (selection == null) {
+            return;
+        }
+        StringBuilder contenu = new StringBuilder("ORDONNANCE MÉDICALE\n\n")
+                .append("Consultation : #").append(selection.consultationId()).append('\n')
+                .append("Dossier médical : #").append(selection.dossierId()).append('\n')
+                .append("Date : ").append(DisplayFormats.formatDate(selection.dateOrdonnance())).append('\n')
+                .append("État : ").append(selection.statut()).append("\n\nPRESCRIPTIONS\n");
+        for (PrescriptionDTO prescription : selection.prescriptions()) {
+            contenu.append("\n• ").append(prescription.nomMedicament()).append(" — ")
+                    .append(prescription.forme()).append(" — ").append(prescription.dosage())
+                    .append("\n  Posologie : ").append(prescription.posologie())
+                    .append("\n  Quantité : ").append(prescription.quantite())
+                    .append(" | Durée : ").append(prescription.dureeJours()).append(" jours");
+            if (prescription.instructions() != null && !prescription.instructions().isBlank()) {
+                contenu.append("\n  Instructions : ").append(prescription.instructions());
+            }
+            contenu.append('\n');
+        }
+        contenu.append("\nSignature et cachet du médecin : ______________________________");
+        JTextArea document = new JTextArea(contenu.toString());
+        try {
+            if (document.print(null, new java.text.MessageFormat("Ordonnance DentalSoft"),
+                    true, null, null, true)) {
+                JOptionPane.showMessageDialog(this, "Impression envoyée.",
+                        "Ordonnance", JOptionPane.INFORMATION_MESSAGE);
+            }
+        } catch (PrinterException ex) {
+            afficherErreur("Impression impossible", ex.getMessage());
+        }
     }
 
     private OrdonnanceDTO ordonnanceSelectionnee() {
@@ -459,7 +578,7 @@ public final class OrdonnanceDialog extends JDialog {
                     .reduce((a, b) -> a + ", " + b).orElse("");
             return switch (colonne) {
                 case 0 -> ordonnance.id();
-                case 1 -> ordonnance.dateOrdonnance();
+                case 1 -> DisplayFormats.formatDate(ordonnance.dateOrdonnance());
                 case 2 -> ordonnance.statut();
                 case 3 -> medicaments;
                 default -> throw new IndexOutOfBoundsException("Colonne inconnue : " + colonne);

@@ -11,7 +11,7 @@ import java.math.BigDecimal;
 public class ConsultationServiceImplTest extends TestCase {
 
     public void testSuspensionPuisRepriseConserveLaConsultation() throws Exception {
-        SessionManager.login("medecin.test", "MEDECIN");
+        SessionManager.login("medecin.test", "MEDECIN", 99L);
         InMemoryConsultationModuleRepository consultations = new InMemoryConsultationModuleRepository();
         ConsultationServiceImpl service = new ConsultationServiceImpl(
                 consultations, new InMemoryActeCatalogueRepository()
@@ -30,7 +30,7 @@ public class ConsultationServiceImplTest extends TestCase {
     }
 
     public void testConsultationSuspendueNePeutPasEtreSuspendueDeuxFois() throws Exception {
-        SessionManager.login("medecin.test", "MEDECIN");
+        SessionManager.login("medecin.test", "MEDECIN", 99L);
         ConsultationServiceImpl service = new ConsultationServiceImpl(
                 new InMemoryConsultationModuleRepository(), new InMemoryActeCatalogueRepository()
         );
@@ -46,7 +46,7 @@ public class ConsultationServiceImplTest extends TestCase {
     }
 
     public void testTerminerConsultationEtBloquerLesModifications() throws Exception {
-        SessionManager.login("medecin.test", "MEDECIN");
+        SessionManager.login("medecin.test", "MEDECIN", 99L);
         ConsultationServiceImpl service = new ConsultationServiceImpl(
                 new InMemoryConsultationModuleRepository(), new InMemoryActeCatalogueRepository()
         );
@@ -65,7 +65,7 @@ public class ConsultationServiceImplTest extends TestCase {
     }
 
     public void testInterventionEstInstantaneeDansLaBaseDuCatalogueEtCalculeeParQuantite() throws Exception {
-        SessionManager.login("medecin.test", "MEDECIN");
+        SessionManager.login("medecin.test", "MEDECIN", 99L);
         InMemoryConsultationModuleRepository consultations = new InMemoryConsultationModuleRepository();
         InMemoryActeCatalogueRepository actes = new InMemoryActeCatalogueRepository();
         ConsultationServiceImpl service = new ConsultationServiceImpl(consultations, actes);
@@ -79,7 +79,7 @@ public class ConsultationServiceImplTest extends TestCase {
     }
 
     public void testAnnulationVerrouilleLesModifications() throws Exception {
-        SessionManager.login("medecin.test", "MEDECIN");
+        SessionManager.login("medecin.test", "MEDECIN", 99L);
         ConsultationServiceImpl service = new ConsultationServiceImpl(
                 new InMemoryConsultationModuleRepository(), new InMemoryActeCatalogueRepository()
         );
@@ -95,7 +95,7 @@ public class ConsultationServiceImplTest extends TestCase {
     }
 
     public void testObservationEtHistoriqueSontRechargesDepuisLeService() throws Exception {
-        SessionManager.login("medecin.test", "MEDECIN");
+        SessionManager.login("medecin.test", "MEDECIN", 99L);
         ConsultationServiceImpl service = new ConsultationServiceImpl(
                 new InMemoryConsultationModuleRepository(), new InMemoryActeCatalogueRepository()
         );
@@ -109,7 +109,7 @@ public class ConsultationServiceImplTest extends TestCase {
     }
 
     public void testUnRendezVousNePeutPasDemarrerDeuxConsultations() throws Exception {
-        SessionManager.login("medecin.test", "MEDECIN");
+        SessionManager.login("medecin.test", "MEDECIN", 99L);
         ConsultationServiceImpl service = new ConsultationServiceImpl(
                 new InMemoryConsultationModuleRepository(), new InMemoryActeCatalogueRepository()
         );
@@ -119,6 +119,23 @@ public class ConsultationServiceImplTest extends TestCase {
             service.demarrerConsultation(17L, 99L, 5L);
             fail("Un rendez-vous ne peut avoir qu'une consultation");
         } catch (IllegalStateException expected) {
+            assertTrue(true);
+        }
+    }
+
+    public void testMedecinNePeutNiVoirNiListerLesConsultationsDunConfrere() throws Exception {
+        SessionManager.login("medecin.test", "MEDECIN", 98L);
+        InMemoryConsultationModuleRepository consultations = new InMemoryConsultationModuleRepository();
+        Consultation autreMedecin = consultations.inserer(new Consultation(18L, 99L, null));
+        ConsultationServiceImpl service = new ConsultationServiceImpl(
+                consultations, new InMemoryActeCatalogueRepository()
+        );
+
+        assertTrue(service.listerConsultationsDossier(18L).isEmpty());
+        try {
+            service.trouverConsultation(autreMedecin.getId());
+            fail("Un médecin ne doit pas consulter le dossier d'un confrère.");
+        } catch (SecurityException expected) {
             assertTrue(true);
         }
     }
