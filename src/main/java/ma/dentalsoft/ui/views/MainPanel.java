@@ -31,16 +31,23 @@ import ma.dentalsoft.domain.Permission;
 import ma.dentalsoft.domain.Role;
 import ma.dentalsoft.service.impl.ConsultationServiceImpl;
 import ma.dentalsoft.service.impl.FactureServiceImpl;
+import ma.dentalsoft.service.impl.PaiementServiceImpl;
+import ma.dentalsoft.service.impl.StatistiqueServiceImpl;
 import ma.dentalsoft.session.SessionManager;
 import ma.dentalsoft.ui.components.CardPanel;
 import ma.dentalsoft.ui.components.badges.BadgeStyles;
 import ma.dentalsoft.ui.components.badges.StatusBadge;
 import ma.dentalsoft.ui.components.buttons.ButtonFactory;
 import ma.dentalsoft.ui.components.buttons.ButtonStyles;
+import ma.dentalsoft.ui.controllers.CaisseController;
+import ma.dentalsoft.ui.controllers.ChargeController;
 import ma.dentalsoft.ui.controllers.FactureController;
+import ma.dentalsoft.ui.controllers.NotificationController;
 import ma.dentalsoft.ui.controllers.PatientController;
 import ma.dentalsoft.ui.controllers.RoleManagementController;
 import ma.dentalsoft.ui.controllers.SessionAuditController;
+import ma.dentalsoft.ui.controllers.SituationFinanciereController;
+import ma.dentalsoft.ui.controllers.StatistiqueController;
 import ma.dentalsoft.ui.controllers.UtilisateurController;
 import ma.dentalsoft.ui.theme.UiColors;
 import ma.dentalsoft.ui.theme.UiTypography;
@@ -387,8 +394,8 @@ public final class MainPanel extends JPanel {
             SessionAuditController sessionAuditController,
             PatientController patientController) {
         return switch (entree.cle()) {
-            case "ACCUEIL" -> texteCentre("Bienvenue, "
-                    + session.getUtilisateur().getPrenom() + " !");
+            case "ACCUEIL" -> securise(() -> new DashboardPanel(
+                    session, new StatistiqueController(), new NotificationController()));
             case "PROFIL" -> new ProfilPanel(session, utilisateurController);
             case "REFERENTIELS" -> securise(ReferentielsPanel::new);
             case "SAUVEGARDES" -> securise(SauvegardePanel::new);
@@ -420,9 +427,43 @@ public final class MainPanel extends JPanel {
 
     private JComponent creerEspaceCaisse() {
         var onglets = new JTabbedPane();
-        var factureController = new FactureController(
-                new FactureServiceImpl(new ConsultationServiceImpl()));
-        onglets.addTab("Facturation", new FacturePanel(factureController));
+        var factureService = new FactureServiceImpl(new ConsultationServiceImpl());
+        var paiementService = new PaiementServiceImpl();
+        var statistiqueService = new StatistiqueServiceImpl();
+
+        var factureController = new FactureController(factureService);
+        var caisseController = new CaisseController(factureService, paiementService, statistiqueService);
+        var sfController = new SituationFinanciereController();
+
+        var facturePanel = new FacturePanel(factureController);
+        var paiementPanel = new PaiementPanel(caisseController);
+        var sfPanel = new SituationFinancierePanel(sfController, session);
+        var caissePanel = new CaissePanel(caisseController);
+
+        onglets.addTab("Facturation", facturePanel);
+        onglets.addTab("Paiements", paiementPanel);
+        onglets.addTab("Situation financière", sfPanel);
+        onglets.addTab("Caisse & Rapports", caissePanel);
+
+        ChargePanel chargePanel = null;
+        if (session.aLeRole(Role.MEDECIN)) {
+            chargePanel = new ChargePanel(new ChargeController());
+            onglets.addTab("Charges", chargePanel);
+        }
+
+        final ChargePanel chargePanelRef = chargePanel;
+        onglets.addChangeListener(e -> {
+            var selection = onglets.getSelectedComponent();
+            if (selection == paiementPanel) {
+                paiementPanel.chargerFactures(null);
+            } else if (selection == sfPanel) {
+                sfPanel.chargerSituations(null);
+            } else if (selection == caissePanel) {
+                caissePanel.chargerSynthese();
+            } else if (chargePanelRef != null && selection == chargePanelRef) {
+                chargePanelRef.chargerCharges();
+            }
+        });
         return onglets;
     }
 
