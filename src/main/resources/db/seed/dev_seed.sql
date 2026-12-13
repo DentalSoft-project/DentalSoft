@@ -9,6 +9,14 @@ USE dentalsoftbd;
 SET NAMES utf8mb4;
 
 -- ----------------------------------------------------------------------------
+-- Cabinet fictif de démonstration (RG-13)
+-- ----------------------------------------------------------------------------
+INSERT INTO cabinet_medical (nom, email, adresse, telephone1, description)
+SELECT 'YOU SMILE', 'contact@yousmile-demo.ma', 'Casablanca (données fictives)', '0522000000',
+       'Cabinet dentaire fictif de démonstration DentalSoft'
+WHERE NOT EXISTS (SELECT 1 FROM cabinet_medical WHERE nom = 'YOU SMILE');
+
+-- ----------------------------------------------------------------------------
 -- Rôles
 -- ----------------------------------------------------------------------------
 INSERT INTO roles (code, libelle) VALUES
