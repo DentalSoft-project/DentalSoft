@@ -139,7 +139,8 @@ class FactureServiceImplTest {
     @Test
     void refuseUneConsultationInconnue() throws Exception {
         connecter("MEDECIN");
-        var service = new FactureServiceImpl(new ConsultationServiceImpl());
+        var service = new FactureServiceImpl(new ConsultationServiceImpl(
+                new InMemoryConsultationModuleRepository(), new InMemoryActeCatalogueRepository()));
 
         assertThrows(IllegalArgumentException.class, () -> service.previsualiserFacture(999L));
     }
