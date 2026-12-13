@@ -44,37 +44,76 @@ public class PatientServiceImpl implements PatientService {
 
         try (Connection cn = JdbcConnectionFactory.getConnection()) {
             cn.setAutoCommit(false);
+
             try {
-                if (patient.getCin() != null && patientRepository.existeParCin(cn, patient.getCin())) {
-                    throw new ValidationException("Un patient avec ce CIN existe déjà : " + patient.getCin());
+                // Vérification du CIN
+                if (patient.getCin() != null
+                        && patientRepository.existeParCin(cn, patient.getCin())) {
+                    throw new ValidationException(
+                            "Un patient avec ce CIN existe déjà : " + patient.getCin()
+                    );
                 }
-                if (patientRepository.existeParIdentite(cn, patient.getNom(), patient.getPrenom(), patient.getDateNaissance())) {
-                    throw new ValidationException("Un patient portant ce nom, ce prénom et cette date de naissance existe déjà.");
+
+                // Vérification de l'adresse e-mail
+                if (patient.getEmail() != null
+                        && patientRepository.existeParEmail(cn, patient.getEmail())) {
+                    throw new ValidationException(
+                            "Un patient avec cette adresse e-mail existe déjà."
+                    );
                 }
+
+                // Vérification de l'identité
+                if (patientRepository.existeParIdentite(
+                        cn,
+                        patient.getNom(),
+                        patient.getPrenom(),
+                        patient.getDateNaissance())) {
+                    throw new ValidationException(
+                            "Un patient portant ce nom, ce prénom et cette date de naissance existe déjà."
+                    );
+                }
+
                 patient.setArchive(false);
                 patient.setCreePar(utilisateurId);
                 patient.setDateCreation(LocalDateTime.now());
+
                 patientRepository.inserer(cn, patient);
 
                 DossierMedical dossier = new DossierMedical(patient.getId());
                 dossier.setCreePar(utilisateurId);
                 dossier.setDateCreation(LocalDateTime.now());
+
                 dossierRepository.inserer(cn, dossier);
 
                 cn.commit();
                 return patient;
+
             } catch (SQLIntegrityConstraintViolationException e) {
                 annuler(cn);
-                throw new ValidationException("Un patient avec ce CIN ou ce dossier existe déjà.", e);
+                throw new ValidationException(
+                        "Un patient avec ce CIN, cet e-mail ou ce dossier existe déjà.", e
+                );
+
             } catch (DentalSoftException e) {
-                annuler(cn); throw e;
+                annuler(cn);
+                throw e;
+
             } catch (SQLException e) {
-                annuler(cn); throw new DatabaseException("Échec de la création du patient et de son dossier.", e);
+                annuler(cn);
+                throw new DatabaseException(
+                        "Échec de la création du patient et de son dossier.", e
+                );
+
             } catch (RuntimeException e) {
-                annuler(cn); throw new DatabaseException("Erreur inattendue pendant la création du patient.", e);
+                annuler(cn);
+                throw new DatabaseException(
+                        "Erreur inattendue pendant la création du patient.", e
+                );
+
             } finally {
                 restaurerAutoCommit(cn);
             }
+
         } catch (SQLException e) {
             throw new DatabaseException("Connexion à la base impossible.", e);
         }
@@ -146,4 +185,92 @@ public class PatientServiceImpl implements PatientService {
     private static boolean estVide(String valeur) { return valeur == null || valeur.isBlank(); }
     private static void annuler(Connection cn) { try { cn.rollback(); } catch (SQLException ignored) {} }
     private static void restaurerAutoCommit(Connection cn) { try { cn.setAutoCommit(true); } catch (SQLException ignored) {} }
+
+
+    @Override
+    public Patient modifierPatient(Patient patient, Long utilisateurId) throws DentalSoftException {
+        verifierDroit();
+
+        if (patient == null || patient.getId() == null) {
+            throw new ValidationException("Impossible de modifier un patient sans identifiant.");
+        }
+
+        normaliser(patient);
+        valider(patient);
+
+        try (Connection cn = JdbcConnectionFactory.getConnection()) {
+            cn.setAutoCommit(false);
+            try {
+                patient.setModifiePar(utilisateurId);
+                patient.setDateDerniereModification(LocalDateTime.now());
+
+                patientRepository.modifier(cn, patient);
+
+                cn.commit();
+                return patient;
+            } catch (SQLIntegrityConstraintViolationException e) {
+                annuler(cn);
+                throw new ValidationException("Un patient avec ce CIN existe déjà.", e);
+            } catch (SQLException e) {
+                annuler(cn);
+                throw new DatabaseException("Échec de la modification du patient.", e);
+            } catch (RuntimeException e) {
+                annuler(cn);
+                throw new DatabaseException("Erreur inattendue pendant la modification.", e);
+            } finally {
+                restaurerAutoCommit(cn);
+            }
+        } catch (SQLException e) {
+            throw new DatabaseException("Connexion à la base impossible.", e);
+        }
+    }
+
+    @Override
+    public void archiverPatient(Long patientId) throws DentalSoftException {
+        verifierDroit(); // Seuls le Médecin et la Secrétaire peuvent archiver
+        try (Connection cn = JdbcConnectionFactory.getConnection()) {
+            cn.setAutoCommit(false);
+            try {
+                patientRepository.changerStatutArchive(cn, patientId, true);
+                cn.commit();
+            } catch (SQLException e) {
+                annuler(cn);
+                throw new DatabaseException("Impossible d'archiver le patient.", e);
+            } finally {
+                restaurerAutoCommit(cn);
+            }
+        } catch (SQLException e) {
+            throw new DatabaseException("Connexion à la base impossible.", e);
+        }
+    }
+
+    @Override
+    public void desarchiverPatient(Long patientId) throws DentalSoftException {
+        verifierDroit();
+        try (Connection cn = JdbcConnectionFactory.getConnection()) {
+            cn.setAutoCommit(false);
+            try {
+                patientRepository.changerStatutArchive(cn, patientId, false);
+                cn.commit();
+            } catch (SQLException e) {
+                annuler(cn);
+                throw new DatabaseException("Impossible de désarchiver le patient.", e);
+            } finally {
+                restaurerAutoCommit(cn);
+            }
+        } catch (SQLException e) {
+            throw new DatabaseException("Connexion à la base impossible.", e);
+        }
+    }
+
+    @Override
+    public Patient trouverParId(Long patientId) throws DentalSoftException {
+        verifierDroit(); // Vérifie si l'utilisateur a le droit de gérer les patients
+        try (Connection cn = JdbcConnectionFactory.getConnection()) {
+            return patientRepository.trouverParId(cn, patientId)
+                    .orElseThrow(() -> new DentalSoftException("Patient introuvable avec l'ID : " + patientId));
+        } catch (SQLException e) {
+            throw new DatabaseException("Erreur lors de la recherche du patient.", e);
+        }
+    }
 }

@@ -4,6 +4,11 @@ import com.formdev.flatlaf.FlatClientProperties;
 import ma.dentalsoft.domain.Patient;
 import ma.dentalsoft.domain.Sexe;
 import ma.dentalsoft.dto.AssuranceDTO;
+import ma.dentalsoft.dto.PatientRow;
+import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcDossierMedicalRepository;
+import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcPatientRepository;
+import ma.dentalsoft.service.impl.DossierMedicalServiceImpl;
+import ma.dentalsoft.service.impl.PatientServiceImpl;
 import ma.dentalsoft.ui.components.CardPanel;
 import ma.dentalsoft.ui.components.buttons.ButtonFactory;
 import ma.dentalsoft.ui.components.buttons.ButtonStyles;
@@ -18,27 +23,26 @@ import javax.swing.BorderFactory;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JFileChooser;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.FlowLayout;
+import java.awt.Frame;
 import java.awt.GridLayout;
+import java.io.PrintWriter;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
 
-/**
- * Écran « Patients » (E-04, T05) : recherche paginée, tableau et formulaire de création.
- * La création enregistre le patient ET son dossier médical (RG-01) via PatientService.
- * Cette vue ne contient ni SQL ni règle métier : elle valide les formats simples,
- * délègue au contrôleur et affiche les messages près des champs concernés.
- */
 public class PatientPanel extends JPanel {
 
     private static final int TAILLE_PAGE = 10;
@@ -85,12 +89,28 @@ public class PatientPanel extends JPanel {
     private final FormFieldPanel groupeAdresse = new FormFieldPanel("Adresse", champAdresse, false);
     private final FormFieldPanel groupeAssurance = new FormFieldPanel("Assurance", champAssurance, false);
 
+    // --- boutons ---
+    private final JButton boutonAnnulerModif = ButtonFactory.create("Annuler la modification", ButtonStyles.OUTLINED);
     private final JButton boutonEffacer = ButtonFactory.create("Effacer", ButtonStyles.OUTLINED);
     private final JButton boutonValider = ButtonFactory.create("Valider", ButtonStyles.PRIMARY);
+    private final JButton boutonArchiver = ButtonFactory.create("Archiver", ButtonStyles.OUTLINED);
+    private final JButton boutonDesarchiver = ButtonFactory.create("Désarchiver", ButtonStyles.OUTLINED);
+    private final JButton boutonExportCsv = ButtonFactory.create("Exporter CSV", ButtonStyles.OUTLINED);
+    private final JButton boutonDossierMedical = ButtonFactory.create("Ouvrir Dossier Médical", ButtonStyles.PRIMARY);
+
     private final JLabel message = new JLabel(" ");
+    private Long patientEnModificationId = null;
 
     public PatientPanel(PatientController controller) {
         this.controller = controller;
+
+        // Active le tri par clic sur l'en-tête des colonnes
+        tableau.setAutoCreateRowSorter(true);
+
+        // --- GESTION DES DROITS D'ACCÈS AU DOSSIER MÉDICAL ---
+        boolean estMedecin = ma.dentalsoft.session.SessionManager.getInstance().aLeRole("MEDECIN");
+        boutonDossierMedical.setVisible(estMedecin);
+
         setLayout(new BorderLayout(0, 16));
         setBorder(new EmptyBorder(20, 24, 20, 24));
 
@@ -101,12 +121,13 @@ public class PatientPanel extends JPanel {
         add(creerCarteListe(), BorderLayout.CENTER);
         add(creerCarteFormulaire(), BorderLayout.SOUTH);
 
-        champSexe.setSelectedIndex(-1); // aucun choix par défaut : le sexe est obligatoire
+        champSexe.setSelectedIndex(-1);
         champDate.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "jj/mm/aaaa");
         champRecherche.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT,
                 "Nom, prénom, téléphone ou identifiant");
         modeleAssurance.addElement(AUCUNE);
 
+        // --- ÉCOUTEURS D'ÉVÉNEMENTS ---
         boutonRechercher.addActionListener(e -> charger(1));
         champRecherche.addActionListener(e -> charger(1));
         boutonPrecedent.addActionListener(e -> charger(pageCourante - 1));
@@ -116,6 +137,50 @@ public class PatientPanel extends JPanel {
             reinitialiser();
             afficherMessage(" ", false);
         });
+
+        boutonAnnulerModif.addActionListener(e -> {
+            reinitialiser();
+            afficherMessage(" ", false);
+            patientEnModificationId = null;
+            boutonAnnulerModif.setVisible(false);
+            boutonValider.setText("Valider");
+        });
+
+        boutonExportCsv.addActionListener(e -> exporterEnCsv());
+
+        boutonArchiver.addActionListener(e -> {
+            int row = tableau.getSelectedRow();
+            if (row >= 0) {
+                PatientRow p = modele.getRow(row);
+                archiverPatient(p.id());
+            } else {
+                afficherMessage("Veuillez sélectionner un patient dans le tableau.", true);
+            }
+        });
+
+        boutonDesarchiver.addActionListener(e -> {
+            int row = tableau.getSelectedRow();
+            if (row >= 0) {
+                PatientRow p = modele.getRow(row);
+                desarchiverPatient(p.id());
+            } else {
+                afficherMessage("Veuillez sélectionner un patient dans le tableau.", true);
+            }
+        });
+
+        // --- ACTION : OUVRIR LE DOSSIER MÉDICAL ---
+        boutonDossierMedical.addActionListener(e -> {
+            int row = tableau.getSelectedRow();
+            if (row >= 0) {
+                int modelRow = tableau.convertRowIndexToModel(row);
+                PatientRow p = modele.getRow(modelRow);
+                ouvrirDossierMedical(p.id());
+            } else {
+                afficherMessage("Veuillez sélectionner un patient.", true);
+            }
+        });
+
+        boutonAnnulerModif.setVisible(false); // Caché par défaut
 
         majPagination();
         chargerAssurances();
@@ -129,12 +194,45 @@ public class PatientPanel extends JPanel {
     private JPanel creerCarteListe() {
         var carte = new CardPanel(new BorderLayout(0, 10));
 
+        // --- BARRE DE RECHERCHE ET BOUTONS ---
         var barre = new JPanel(new BorderLayout(10, 0));
         barre.setOpaque(false);
-        barre.add(champRecherche, BorderLayout.CENTER);
-        barre.add(boutonRechercher, BorderLayout.EAST);
+
+        // Panel Recherche
+        var panelRecherche = new JPanel(new BorderLayout(10, 0));
+        panelRecherche.setOpaque(false);
+        panelRecherche.add(champRecherche, BorderLayout.CENTER);
+        panelRecherche.add(boutonRechercher, BorderLayout.EAST);
+
+        // Panel Actions
+        var panelActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        panelActions.setOpaque(false);
+        panelActions.add(boutonDossierMedical);
+        panelActions.add(boutonExportCsv);
+        panelActions.add(boutonArchiver);
+        panelActions.add(boutonDesarchiver);
+
+        barre.add(panelRecherche, BorderLayout.CENTER);
+        barre.add(panelActions, BorderLayout.EAST);
+        // --------------------------------------
 
         TableStyler.applyTo(tableau);
+
+        // --- MOUSE LISTENER POUR LE DOUBLE-CLIC ---
+        tableau.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent e) {
+                if (e.getClickCount() == 2) {
+                    int row = tableau.getSelectedRow();
+                    if (row >= 0) {
+                        int modelRow = tableau.convertRowIndexToModel(row);
+                        PatientRow p = modele.getRow(modelRow);
+                        chargerPatientDansFormulaire(p);
+                    }
+                }
+            }
+        });
+
         var defilement = new JScrollPane(tableau);
         defilement.setBorder(BorderFactory.createLineBorder(UiColors.BORDER));
         defilement.getViewport().setBackground(UiColors.SURFACE);
@@ -143,11 +241,13 @@ public class PatientPanel extends JPanel {
         libelleTotal.setForeground(UiColors.SECONDARY);
         libellePage.setFont(UiTypography.label());
         libellePage.setForeground(UiColors.SECONDARY);
+
         var navigation = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         navigation.setOpaque(false);
         navigation.add(boutonPrecedent);
         navigation.add(libellePage);
         navigation.add(boutonSuivant);
+
         var pied = new JPanel(new BorderLayout());
         pied.setOpaque(false);
         pied.add(libelleTotal, BorderLayout.WEST);
@@ -181,6 +281,7 @@ public class PatientPanel extends JPanel {
         message.setFont(UiTypography.label());
         var boutons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         boutons.setOpaque(false);
+        boutons.add(boutonAnnulerModif);
         boutons.add(boutonEffacer);
         boutons.add(boutonValider);
         var bas = new JPanel(new BorderLayout(12, 0));
@@ -210,7 +311,7 @@ public class PatientPanel extends JPanel {
         setRechercheEnCours(true);
         controller.rechercher(champRecherche.getText().trim(), Math.max(1, page), TAILLE_PAGE, resultat -> {
             if (resultat.getElements().isEmpty() && page > 1 && resultat.getTotalElements() > 0) {
-                charger(resultat.getTotalPages()); // la page demandée n'existe plus
+                charger(resultat.getTotalPages());
                 return;
             }
             pageCourante = resultat.getPageActuelle();
@@ -239,7 +340,7 @@ public class PatientPanel extends JPanel {
     }
 
     // =====================================================================
-    // Création d'un patient
+    // Création et Modification d'un patient
     // =====================================================================
 
     private void valider() {
@@ -288,6 +389,7 @@ public class PatientPanel extends JPanel {
         }
 
         var patient = new Patient();
+        patient.setId(patientEnModificationId); // Renseigné si on est en mode modification
         patient.setNom(champNom.getText());
         patient.setPrenom(champPrenom.getText());
         patient.setDateNaissance(naissance);
@@ -299,7 +401,11 @@ public class PatientPanel extends JPanel {
         var assurance = (AssuranceDTO) champAssurance.getSelectedItem();
         patient.setIdAssurance(assurance == null || assurance.id() == 0L ? null : assurance.id());
 
-        enregistrer(patient);
+        if (patientEnModificationId != null) {
+            modifier(patient);
+        } else {
+            enregistrer(patient);
+        }
     }
 
     private void enregistrer(Patient patient) {
@@ -310,7 +416,7 @@ public class PatientPanel extends JPanel {
             reinitialiser();
             afficherMessage("Patient créé avec son dossier médical : "
                     + cree.getPrenom() + " " + cree.getNom() + ".", COULEUR_SUCCES);
-            champRecherche.setText(cree.getNom()); // le nouveau patient apparaît dans la liste
+            champRecherche.setText(cree.getNom());
             charger(1);
         }, texte -> {
             setEnregistrement(false);
@@ -318,12 +424,48 @@ public class PatientPanel extends JPanel {
         });
     }
 
+    private void modifier(Patient patient) {
+        setEnregistrement(true);
+        afficherMessage("Modification en cours...", false);
+        controller.modifierPatient(patient, modifie -> {
+            setEnregistrement(false);
+            reinitialiser();
+            afficherMessage("Patient modifié avec succès.", COULEUR_SUCCES);
+            patientEnModificationId = null;
+            boutonAnnulerModif.setVisible(false);
+            boutonValider.setText("Valider");
+            charger(pageCourante);
+        }, texte -> {
+            setEnregistrement(false);
+            afficherErreurService(texte);
+        });
+    }
+
+    private void chargerPatientDansFormulaire(PatientRow p) {
+        champNom.setText(p.nom());
+        champPrenom.setText(p.prenom());
+
+        if (p.dateNaissance() != null) {
+            champDate.setText(p.dateNaissance().format(FORMAT_DATE));
+        } else {
+            champDate.setText("");
+        }
+
+        champSexe.setSelectedItem(p.sexe());
+        champTelephone.setText(p.telephone() != null ? p.telephone() : "");
+        champCin.setText(p.cin() != null ? p.cin() : "");
+
+        patientEnModificationId = p.id();
+        boutonAnnulerModif.setVisible(true);
+        boutonValider.setText("Enregistrer les modifications");
+        afficherMessage("Modification du patient : " + p.nomComplet(), false);
+    }
+
     private void setEnregistrement(boolean enCours) {
         boutonValider.setEnabled(!enCours);
         boutonEffacer.setEnabled(!enCours);
     }
 
-    /** Rattache le message du service au champ concerné ; sinon l'affiche en bas du formulaire. */
     private void afficherErreurService(String texte) {
         effacerErreurs();
         if (texte.startsWith("Le prénom")) {
@@ -376,5 +518,75 @@ public class PatientPanel extends JPanel {
     private void afficherMessage(String texte, Color couleur) {
         message.setText(texte == null || texte.isBlank() ? " " : texte);
         message.setForeground(couleur);
+    }
+
+    private void archiverPatient(Long patientId) {
+        int confirmation = JOptionPane.showConfirmDialog(this,
+                "Voulez-vous vraiment archiver ce patient ? Il ne pourra plus prendre de nouveaux rendez-vous.",
+                "Confirmation d'archivage", JOptionPane.YES_NO_OPTION);
+
+        if (confirmation == JOptionPane.YES_OPTION) {
+            controller.archiverPatient(patientId, () -> {
+                afficherMessage("Patient archivé avec succès.", COULEUR_SUCCES);
+                charger(pageCourante);
+            }, texte -> afficherMessage(texte, true));
+        }
+    }
+
+    private void desarchiverPatient(Long patientId) {
+        controller.desarchiverPatient(patientId, () -> {
+            afficherMessage("Patient désarchivé avec succès.", COULEUR_SUCCES);
+            charger(pageCourante);
+        }, texte -> afficherMessage(texte, true));
+    }
+
+    private void exporterEnCsv() {
+        JFileChooser fileChooser = new JFileChooser();
+        fileChooser.setDialogTitle("Enregistrer la liste des patients (CSV)");
+        fileChooser.setSelectedFile(new java.io.File("patients.csv"));
+
+        if (fileChooser.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) {
+            java.io.File fichier = fileChooser.getSelectedFile();
+            try (PrintWriter writer = new PrintWriter(fichier, "UTF-8")) {
+                writer.println("Nom;Prénom;Date Naissance;Sexe;Téléphone;CIN;Assurance");
+                for (int i = 0; i < modele.getRowCount(); i++) {
+                    PatientRow p = modele.getRow(i);
+                    writer.println(String.format("%s;%s;%s;%s;%s;%s;%s",
+                            p.nom(),
+                            p.prenom(),
+                            p.dateNaissance(),
+                            p.sexe() != null ? p.sexe().getLibelle() : "",
+                            p.telephone(),
+                            p.cin() != null ? p.cin() : "",
+                            p.assurance() != null ? p.assurance() : ""
+                    ));
+                }
+                afficherMessage("Export CSV réussi : " + fichier.getAbsolutePath(), COULEUR_SUCCES);
+            } catch (Exception ex) {
+                afficherMessage("Erreur lors de l'export CSV : " + ex.getMessage(), true);
+            }
+        }
+    }
+
+    // =====================================================================
+    // Ouverture du Dossier Médical
+    // =====================================================================
+    private void ouvrirDossierMedical(Long patientId) {
+        try {
+            // 1. On récupère le patient complet grâce au Controller
+            Patient patientComplet = controller.trouverPatientParId(patientId);
+
+            // 2. On crée le service de dossier médical
+            var dossierRepo = new JdbcDossierMedicalRepository();
+            var dossierService = new DossierMedicalServiceImpl(dossierRepo);
+
+            // 3. On ouvre la boîte de dialogue avec les vraies infos du patient
+            Frame parentFrame = (Frame) SwingUtilities.getWindowAncestor(this);
+            DossierMedicalDialog dialog = new DossierMedicalDialog(parentFrame, patientComplet, dossierService);
+            dialog.setVisible(true);
+
+        } catch (Exception ex) {
+            afficherMessage("Erreur lors de l'ouverture du dossier : " + ex.getMessage(), true);
+        }
     }
 }

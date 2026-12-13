@@ -151,8 +151,100 @@ public class JdbcPatientRepository implements PatientRepository {
         else ps.setString(index, valeur.trim());
     }
 
+
+    private static final String SQL_UPDATE = """
+            UPDATE patient
+            SET nom = ?, prenom = ?, date_naissance = ?, sexe = ?, cin = ?, 
+                telephone = ?, email = ?, adresse = ?, id_assurance = ?,
+                date_derniere_modification = NOW(), modifie_par = ?
+            WHERE id = ?
+            """;
+
+    @Override
+    public void modifier(Connection cn, Patient patient) throws SQLException {
+        try (PreparedStatement ps = cn.prepareStatement(SQL_UPDATE)) {
+            ps.setString(1, patient.getNom());
+            ps.setString(2, patient.getPrenom());
+            ps.setDate(3, java.sql.Date.valueOf(patient.getDateNaissance()));
+            ps.setString(4, patient.getSexe().name());
+            setNullableString(ps, 5, patient.getCin());
+            ps.setString(6, patient.getTelephone());
+            setNullableString(ps, 7, patient.getEmail());
+            setNullableString(ps, 8, patient.getAdresse());
+            setNullableLong(ps, 9, patient.getIdAssurance());
+
+            // Gestion des champs d'audit
+            setNullableLong(ps, 10, patient.getModifiePar());
+            ps.setLong(11, patient.getId());
+
+            int lignes = ps.executeUpdate();
+            if (lignes != 1) {
+                throw new SQLException("Modification du patient échouée : " + lignes + " ligne(s) affectée(s).");
+            }
+        }
+    }
+
+    private static final String SQL_ARCHIVER = "UPDATE patient SET archive = ? WHERE id = ?";
+
+    @Override
+    public void changerStatutArchive(Connection cn, Long patientId, boolean archive) throws SQLException {
+        try (PreparedStatement ps = cn.prepareStatement(SQL_ARCHIVER)) {
+            ps.setBoolean(1, archive);
+            ps.setLong(2, patientId);
+            int lignes = ps.executeUpdate();
+            if (lignes != 1) {
+                throw new SQLException("Mise à jour du statut d'archivage échouée pour le patient ID : " + patientId);
+            }
+        }
+    }
+
     private static void setNullableLong(PreparedStatement ps, int index, Long valeur) throws SQLException {
         if (valeur == null) ps.setNull(index, Types.BIGINT);
         else ps.setLong(index, valeur);
     }
+
+    private static final String SQL_EXISTE_EMAIL = "SELECT 1 FROM patient WHERE email = ? LIMIT 1";
+
+    @Override
+    public boolean existeParEmail(Connection cn, String email) throws SQLException {
+        if (email == null || email.isBlank()) return false;
+        try (PreparedStatement ps = cn.prepareStatement(SQL_EXISTE_EMAIL)) {
+            ps.setString(1, email.trim().toLowerCase());
+            try (ResultSet rs = ps.executeQuery()) { return rs.next(); }
+        }
+    }
+
+    private static final String SQL_PAR_ID = """
+            SELECT id, nom, prenom, date_naissance, sexe, cin, telephone, email, adresse, id_assurance, archive
+            FROM patient WHERE id = ?
+            """;
+
+    @Override
+    public java.util.Optional<Patient> trouverParId(Connection cn, Long patientId) throws SQLException {
+        try (PreparedStatement ps = cn.prepareStatement(SQL_PAR_ID)) {
+            ps.setLong(1, patientId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    Patient p = new Patient();
+                    p.setId(rs.getLong("id"));
+                    p.setNom(rs.getString("nom"));
+                    p.setPrenom(rs.getString("prenom"));
+                    p.setDateNaissance(rs.getDate("date_naissance").toLocalDate());
+                    p.setSexe(Sexe.valueOf(rs.getString("sexe")));
+                    p.setCin(rs.getString("cin"));
+                    p.setTelephone(rs.getString("telephone"));
+                    p.setEmail(rs.getString("email"));
+                    p.setAdresse(rs.getString("adresse"));
+
+                    long idAssurance = rs.getLong("id_assurance");
+                    p.setIdAssurance(rs.wasNull() ? null : idAssurance);
+
+                    p.setArchive(rs.getBoolean("archive"));
+                    return java.util.Optional.of(p);
+                }
+                return java.util.Optional.empty();
+            }
+        }
+    }
+
 }

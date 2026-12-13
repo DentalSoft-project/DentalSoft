@@ -99,4 +99,8 @@ public class Patient extends BaseEntity {
     public void setArchive(boolean archive) {
         this.archive = archive;
     }
+
+    public String getNomComplet() {
+        return prenom + " " + nom;
+    }
 }

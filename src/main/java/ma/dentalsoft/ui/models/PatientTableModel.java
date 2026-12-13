@@ -40,6 +40,15 @@ public class PatientTableModel extends AbstractTableModel {
     }
 
     @Override
+    public Class<?> getColumnClass(int columnIndex) {
+        return switch (columnIndex) {
+            case 1 -> Integer.class; // Âge (pour trier numériquement)
+            case 3 -> java.time.LocalDate.class; // Date de naissance
+            default -> String.class;
+        };
+    }
+
+    @Override
     public Object getValueAt(int ligne, int colonne) {
         PatientRow p = lignes.get(ligne);
         return switch (colonne) {

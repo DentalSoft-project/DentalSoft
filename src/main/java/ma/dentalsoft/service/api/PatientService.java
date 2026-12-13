@@ -15,4 +15,9 @@ public interface PatientService {
 
     // --- TON TRAVAIL (T08) ---
     PageResultatDTO<PatientRow> rechercherPaginer(String motCle, int page, int taillePage) throws DentalSoftException;
+    Patient modifierPatient(Patient patient, Long utilisateurId) throws DentalSoftException;
+    void archiverPatient(Long patientId) throws DentalSoftException;
+    void desarchiverPatient(Long patientId) throws DentalSoftException;
+
+    Patient trouverParId(Long patientId) throws DentalSoftException;
 }

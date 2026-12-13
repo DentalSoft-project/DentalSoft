@@ -22,4 +22,9 @@ public class DossierMedical extends BaseEntity {
     public void setPatientId(Long patientId) {
         this.patientId = patientId;
     }
+
+    private String observations;
+
+    public String getObservations() { return observations; }
+    public void setObservations(String observations) { this.observations = observations; }
 }

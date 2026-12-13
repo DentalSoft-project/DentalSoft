@@ -52,11 +52,12 @@ CREATE TABLE patient (
 -- Dossier médical (1 patient <-> 1 dossier, RG-01)
 --   - patient_id UNIQUE : garantit l'unicité au niveau base
 --   - ON DELETE RESTRICT : un patient avec dossier ne peut pas être supprimé
---   - medecin_id sera ajouté plus tard (M3)
+--   - observations : Ajouté pour le Module 6 (notes du médecin)
 -- ----------------------------------------------------------------------------
 CREATE TABLE dossier_medical (
                                  id                         BIGINT   NOT NULL AUTO_INCREMENT,
                                  patient_id                 BIGINT   NOT NULL,
+                                 observations               TEXT     NULL,
                                  date_creation              DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
                                  date_derniere_modification DATETIME NULL DEFAULT NULL,
                                  cree_par                   BIGINT   NULL,
@@ -67,6 +68,40 @@ CREATE TABLE dossier_medical (
                                      FOREIGN KEY (patient_id) REFERENCES patient (id)
                                          ON UPDATE CASCADE
                                          ON DELETE RESTRICT
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COLLATE = utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------------------
+-- Antécédents (Catalogue)
+--   - niveau_risque permet de générer des alertes côté interface
+-- ----------------------------------------------------------------------------
+CREATE TABLE antecedent (
+                            id                         BIGINT       NOT NULL AUTO_INCREMENT,
+                            libelle                    VARCHAR(100) NOT NULL,
+                            niveau_risque              ENUM('FAIBLE', 'MOYEN', 'ELEVE') NOT NULL,
+                            PRIMARY KEY (id)
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COLLATE = utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------------------
+-- Liaison Patient <-> Antécédent
+--   - Un patient peut avoir plusieurs antécédents
+-- ----------------------------------------------------------------------------
+CREATE TABLE patient_antecedent (
+                                    patient_id                 BIGINT NOT NULL,
+                                    antecedent_id              BIGINT NOT NULL,
+                                    commentaire                TEXT   NULL,
+                                    PRIMARY KEY (patient_id, antecedent_id),
+                                    CONSTRAINT fk_pa_patient
+                                        FOREIGN KEY (patient_id) REFERENCES patient (id)
+                                            ON UPDATE CASCADE
+                                            ON DELETE CASCADE,
+                                    CONSTRAINT fk_pa_antecedent
+                                        FOREIGN KEY (antecedent_id) REFERENCES antecedent (id)
+                                            ON UPDATE CASCADE
+                                            ON DELETE CASCADE
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
   COLLATE = utf8mb4_unicode_ci;

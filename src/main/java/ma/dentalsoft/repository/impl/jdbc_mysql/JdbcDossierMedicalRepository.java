@@ -3,19 +3,9 @@ package ma.dentalsoft.repository.impl.jdbc_mysql;
 import ma.dentalsoft.domain.DossierMedical;
 import ma.dentalsoft.repository.api.DossierMedicalRepository;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
-import java.sql.Timestamp;
-import java.sql.Types;
+import java.sql.*;
 import java.util.Optional;
 
-/**
- * Implémentation MySQL du contrat DossierMedicalRepository.
- * L'unicité (patient_id UNIQUE) est garantie par la base : RG-01.
- */
 public class JdbcDossierMedicalRepository implements DossierMedicalRepository {
 
     private static final String SQL_INSERT = """
@@ -23,11 +13,18 @@ public class JdbcDossierMedicalRepository implements DossierMedicalRepository {
             VALUES (?, ?)
             """;
 
+    // N'oublie pas d'ajouter 'observations' dans le SELECT !
     private static final String SQL_PAR_PATIENT = """
-            SELECT id, patient_id, date_creation, date_derniere_modification,
+            SELECT id, patient_id, observations, date_creation, date_derniere_modification,
                    cree_par, modifie_par
             FROM dossier_medical
             WHERE patient_id = ?
+            """;
+
+    private static final String SQL_UPDATE_OBSERVATIONS = """
+            UPDATE dossier_medical 
+            SET observations = ?, date_derniere_modification = NOW() 
+            WHERE id = ?
             """;
 
     @Override
@@ -55,8 +52,7 @@ public class JdbcDossierMedicalRepository implements DossierMedicalRepository {
     }
 
     @Override
-    public Optional<DossierMedical> trouverParPatientId(Connection cn, long patientId)
-            throws SQLException {
+    public Optional<DossierMedical> trouverParPatientId(Connection cn, long patientId) throws SQLException {
         try (PreparedStatement ps = cn.prepareStatement(SQL_PAR_PATIENT)) {
             ps.setLong(1, patientId);
             try (ResultSet rs = ps.executeQuery()) {
@@ -66,6 +62,7 @@ public class JdbcDossierMedicalRepository implements DossierMedicalRepository {
 
                 DossierMedical dossier = new DossierMedical(rs.getLong("patient_id"));
                 dossier.setId(rs.getLong("id"));
+                dossier.setObservations(rs.getString("observations")); // <-- IMPORTANT
 
                 Timestamp creation = rs.getTimestamp("date_creation");
                 if (creation != null) {
@@ -84,6 +81,18 @@ public class JdbcDossierMedicalRepository implements DossierMedicalRepository {
                 dossier.setModifiePar(rs.wasNull() ? null : modifiePar);
 
                 return Optional.of(dossier);
+            }
+        }
+    }
+
+    @Override
+    public void mettreAJourObservations(Connection cn, Long dossierId, String observations) throws SQLException {
+        try (PreparedStatement ps = cn.prepareStatement(SQL_UPDATE_OBSERVATIONS)) {
+            ps.setString(1, observations);
+            ps.setLong(2, dossierId);
+            int lignes = ps.executeUpdate();
+            if (lignes != 1) {
+                throw new SQLException("La mise à jour du dossier a échoué.");
             }
         }
     }

@@ -113,6 +113,11 @@ class PatientServiceImplTest {
                     throws SQLException {
                 throw new SQLException("Échec simulé de l'insertion du dossier");
             }
+            @Override
+            public void mettreAJourObservations(java.sql.Connection cn, Long dossierId, String observations) throws java.sql.SQLException {
+                // Méthode vide pour le test (Mock)
+            }
+
 
             @Override
             public Optional<DossierMedical> trouverParPatientId(Connection cn, long patientId) {

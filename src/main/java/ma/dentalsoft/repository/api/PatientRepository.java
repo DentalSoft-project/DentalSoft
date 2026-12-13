@@ -33,4 +33,19 @@ public interface PatientRepository {
      * Compte le nombre total de résultats pour la pagination.
      */
     int compter(Connection cn, String motCle) throws SQLException;
+
+    /**
+     * Met à jour les informations administratives d'un patient existant.
+     * Ne modifie ni l'ID, ni la date de création, ni le statut d'archivage.
+     */
+    void modifier(Connection cn, Patient patient) throws SQLException;
+
+    /**
+     * Archive ou désarchive un patient.
+     * @param archive true pour archiver, false pour désarchiver
+     */
+    void changerStatutArchive(Connection cn, Long patientId, boolean archive) throws SQLException;
+    boolean existeParEmail(Connection cn, String email) throws SQLException;
+
+    java.util.Optional<Patient> trouverParId(Connection cn, Long patientId) throws SQLException;
 }

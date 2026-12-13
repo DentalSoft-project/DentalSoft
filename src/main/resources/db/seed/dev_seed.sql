@@ -73,3 +73,10 @@ INSERT IGNORE INTO assurance (libelle, taux_remboursement) VALUES
     ('Wafa Assurance', 75.00),
     ('RMA', 70.00),
     ('Saham Assurance', 70.00);
+
+INSERT INTO antecedent (libelle, niveau_risque) VALUES
+                                                    ('Diabète', 'ELEVE'),
+                                                    ('Allergie à la pénicilline', 'ELEVE'),
+                                                    ('Hypertension', 'MOYEN'),
+                                                    ('Asthme', 'MOYEN'),
+                                                    ('Port de prothèse dentaire', 'FAIBLE');

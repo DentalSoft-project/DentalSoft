@@ -85,4 +85,29 @@ public class PatientController {
         LOG.log(Level.SEVERE, "Erreur technique dans l'écran Patients", cause);
         return MESSAGE_BASE_INDISPONIBLE;
     }
+
+
+    public void modifierPatient(Patient patient, Consumer<Patient> succes, Consumer<String> echec) {
+        var utilisateur = session.getUtilisateur();
+        Long utilisateurId = utilisateur == null ? null : utilisateur.getIdUtilisateur();
+        executer(() -> patientService.modifierPatient(patient, utilisateurId), succes, echec);
+    }
+
+    public void archiverPatient(Long patientId, Runnable succes, Consumer<String> echec) {
+        executer(() -> {
+            patientService.archiverPatient(patientId);
+            return null;
+        }, resultat -> succes.run(), echec);
+    }
+
+    public void desarchiverPatient(Long patientId, Runnable succes, Consumer<String> echec) {
+        executer(() -> {
+            patientService.desarchiverPatient(patientId);
+            return null;
+        }, resultat -> succes.run(), echec);
+    }
+
+    public Patient trouverPatientParId(Long patientId) throws DentalSoftException {
+        return patientService.trouverParId(patientId);
+    }
 }
