@@ -138,7 +138,7 @@ final class EspaceCliniquePanel extends JPanel {
     private void actualiserActions() {
         PatientRow patient = patientSelectionne();
         boolean selectionValide = patient != null;
-        boolean peutDemarrer = parcours != Parcours.CONSULTATIONS || !patient.archive();
+        boolean peutDemarrer = selectionValide && (parcours != Parcours.CONSULTATIONS || !patient.archive());
         actionPrincipale.setEnabled(selectionValide && peutDemarrer);
         historique.setEnabled(parcours == Parcours.CONSULTATIONS && selectionValide);
         if (selectionValide && !peutDemarrer) {
