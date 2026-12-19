@@ -77,7 +77,7 @@ WHERE c.nom = 'YOU SMILE' AND r.code = 'ADMIN';
 
 INSERT INTO utilisateurs
     (nom, prenom, login, mot_de_passe, actif, id_role, cabinet_id, cin, specialite, num_cnss, commission)
-SELECT 'Alami', 'Sara', 'dr.alami', '$2a$12$3e4.awYIj0/gQA/nhjACPuoxe2i12iX6IU.YsCXsZrYdpNAV5Ceru', TRUE, r.id_role, c.id, 'ME123456', 'Orthodontie', NULL, NULL
+SELECT 'Alami', 'Sara', 'dr.alami', '$2a$12$6SXijGnQ2QgXnzKCN1XSe.M4daxo4DoLe8bcxXLDL1a2MPxEOv7nK', TRUE, r.id_role, c.id, 'ME123456', 'Orthodontie', NULL, NULL
 FROM cabinet_medical c CROSS JOIN roles r
 WHERE c.nom = 'YOU SMILE' AND r.code = 'MEDECIN';
 

@@ -17,6 +17,7 @@ import java.awt.geom.Path2D;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -384,6 +385,11 @@ public final class LoginPanel extends JPanel {
                     Thread.currentThread().interrupt();
                     afficherErreur("Connexion interrompue", "Veuillez réessayer.");
                     boutonConnexion.setText(LIBELLE_CONNEXION + "  \u2192");
+                } catch (RuntimeException e) {
+                    LOGGER.log(Level.SEVERE, "Impossible d'ouvrir l'espace après connexion.", e);
+                    afficherErreur("Ouverture impossible",
+                            "La connexion a réussi, mais l'espace utilisateur ne peut pas être ouvert.");
+                    boutonConnexion.setText(LIBELLE_REESSAYER);
                 } finally {
                     definirChargement(false);
                 }
