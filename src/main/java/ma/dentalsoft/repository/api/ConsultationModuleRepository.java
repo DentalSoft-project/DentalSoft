@@ -29,4 +29,12 @@ public interface ConsultationModuleRepository {
     List<Intervention> listerInterventions(long consultationId) throws SQLException;
 
     BigDecimal calculerTotal(long consultationId) throws SQLException;
+
+    /**
+     * Retourne le statut du rendez-vous s'il existe dans la table rdv.
+     * Par défaut vide pour les implémentations en mémoire.
+     */
+    default Optional<String> trouverStatutRdv(long rdvId) throws SQLException {
+        return Optional.empty();
+    }
 }

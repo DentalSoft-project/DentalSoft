@@ -2,6 +2,7 @@ package ma.dentalsoft.repository.impl.jdbc_mysql;
 
 import ma.dentalsoft.domain.Facture;
 import ma.dentalsoft.domain.LigneFacture;
+import ma.dentalsoft.dto.ConsultationFacturableDTO;
 import ma.dentalsoft.dto.ConsultationMontantsDTO;
 import ma.dentalsoft.repository.api.FactureRepository;
 
@@ -30,6 +31,15 @@ public class JdbcFactureRepository implements FactureRepository {
         if (cn.getAutoCommit()) {
             throw new SQLException("La lecture verrouillée exige une transaction.");
         }
+        Optional<ConsultationMontantsDTO> principale = verrouillerTablePrincipale(cn, id);
+        if (principale.isPresent()) {
+            return principale;
+        }
+        return synchroniserDepuisModuleConsultation(cn, id);
+    }
+
+    private Optional<ConsultationMontantsDTO> verrouillerTablePrincipale(Connection cn, long id)
+            throws SQLException {
         try (var ps = cn.prepareStatement(
                 "SELECT id, dossier_id, statut FROM consultation WHERE id = ? FOR UPDATE")) {
             ps.setLong(1, id);
@@ -53,6 +63,113 @@ public class JdbcFactureRepository implements FactureRepository {
                     }
                 }
                 return Optional.of(new ConsultationMontantsDTO(id, dossierId, statut, lignes));
+            }
+        }
+    }
+
+    private Optional<ConsultationMontantsDTO> synchroniserDepuisModuleConsultation(Connection cn, long moduleId)
+            throws SQLException {
+        if (!tableExiste(cn, "consultation_module")) {
+            return Optional.empty();
+        }
+        try (var ps = cn.prepareStatement("""
+                SELECT id, dossier_id, medecin_id, rdv_id, date_consultation, observation, statut
+                FROM consultation_module
+                WHERE id = ? FOR UPDATE
+                """)) {
+            ps.setLong(1, moduleId);
+            try (var rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    return Optional.empty();
+                }
+                long dossierId = rs.getLong("dossier_id");
+                long medecinId = rs.getLong("medecin_id");
+                long rdvVal = rs.getLong("rdv_id");
+                Long rdvId = rs.wasNull() ? null : rdvVal;
+                Timestamp dateConsult = rs.getTimestamp("date_consultation");
+                String observation = rs.getString("observation");
+                String statut = rs.getString("statut");
+
+                var lignes = new ArrayList<ConsultationMontantsDTO.Ligne>();
+                try (var interventions = cn.prepareStatement("""
+                        SELECT libelle_acte_snapshot, quantite, prix_unitaire
+                        FROM consultation_module_intervention
+                        WHERE id_consultation = ?
+                        ORDER BY id_intervention FOR UPDATE
+                        """)) {
+                    interventions.setLong(1, moduleId);
+                    try (var details = interventions.executeQuery()) {
+                        while (details.next()) {
+                            lignes.add(new ConsultationMontantsDTO.Ligne(
+                                    details.getString("libelle_acte_snapshot"),
+                                    details.getInt("quantite"),
+                                    details.getBigDecimal("prix_unitaire")));
+                        }
+                    }
+                }
+
+                if (!"TERMINEE".equals(statut) || lignes.isEmpty()) {
+                    return Optional.of(new ConsultationMontantsDTO(moduleId, dossierId, statut, lignes));
+                }
+
+                // Assurer une ligne correspondante dans la table consultation (contrainte FK de facture)
+                Long cibleId = null;
+                if (rdvId != null) {
+                    try (var findByRdv = cn.prepareStatement(
+                            "SELECT id FROM consultation WHERE rdv_id = ? FOR UPDATE")) {
+                        findByRdv.setLong(1, rdvId);
+                        try (var r = findByRdv.executeQuery()) {
+                            if (r.next()) {
+                                cibleId = r.getLong(1);
+                            }
+                        }
+                    }
+                }
+                if (cibleId == null) {
+                    try (var ins = cn.prepareStatement("""
+                            INSERT INTO consultation
+                                (dossier_id, medecin_id, rdv_id, date_consultation, observation, statut, cree_par)
+                            VALUES (?, ?, ?, ?, ?, 'TERMINEE', ?)
+                            """, Statement.RETURN_GENERATED_KEYS)) {
+                        ins.setLong(1, dossierId);
+                        ins.setLong(2, medecinId);
+                        if (rdvId == null) {
+                            ins.setNull(3, java.sql.Types.BIGINT);
+                        } else {
+                            ins.setLong(3, rdvId);
+                        }
+                        ins.setTimestamp(4, dateConsult != null ? dateConsult : new Timestamp(System.currentTimeMillis()));
+                        ins.setString(5, observation);
+                        ins.setLong(6, medecinId);
+                        ins.executeUpdate();
+                        try (var keys = ins.getGeneratedKeys()) {
+                            if (!keys.next()) {
+                                throw new SQLException("Échec de synchronisation de la consultation M5 vers M6.");
+                            }
+                            cibleId = keys.getLong(1);
+                        }
+                    }
+                } else {
+                    try (var upd = cn.prepareStatement(
+                            "UPDATE consultation SET statut = 'TERMINEE' WHERE id = ?")) {
+                        upd.setLong(1, cibleId);
+                        upd.executeUpdate();
+                    }
+                }
+                return Optional.of(new ConsultationMontantsDTO(cibleId, dossierId, statut, lignes));
+            }
+        }
+    }
+
+    private boolean tableExiste(Connection cn, String nomTable) throws SQLException {
+        try (var ps = cn.prepareStatement("""
+                SELECT 1 FROM information_schema.tables
+                WHERE table_schema = DATABASE() AND table_name = ?
+                LIMIT 1
+                """)) {
+            ps.setString(1, nomTable);
+            try (var rs = ps.executeQuery()) {
+                return rs.next();
             }
         }
     }
@@ -280,5 +397,96 @@ public class JdbcFactureRepository implements FactureRepository {
         long auteur = rs.getLong("cree_par");
         facture.setCreePar(rs.wasNull() ? null : auteur);
         return facture;
+    }
+
+    @Override
+    public List<ConsultationFacturableDTO> listerConsultationsFacturables(Connection cn) throws SQLException {
+        var resultats = new ArrayList<ConsultationFacturableDTO>();
+        java.util.Set<Long> rdvDejaInclus = new java.util.HashSet<>();
+
+        try (var ps = cn.prepareStatement("""
+                SELECT c.id, c.dossier_id, c.rdv_id, c.date_consultation,
+                       CONCAT(p.prenom, ' ', p.nom) AS patient_nom,
+                       CONCAT('Dr. ', u.prenom, ' ', u.nom) AS medecin_nom,
+                       COUNT(i.id) AS nb_actes,
+                       COALESCE(SUM(i.quantite * i.prix_unitaire), 0.00) AS total,
+                       f.id AS facture_id, f.numero AS facture_numero, f.statut AS facture_statut
+                FROM consultation c
+                JOIN dossier_medical d ON d.id = c.dossier_id
+                JOIN patient p ON p.id = d.patient_id
+                JOIN utilisateurs u ON u.id_utilisateur = c.medecin_id
+                LEFT JOIN intervention i ON i.consultation_id = c.id
+                LEFT JOIN facture f ON f.consultation_id = c.id
+                WHERE c.statut = 'TERMINEE'
+                GROUP BY c.id, c.dossier_id, c.rdv_id, c.date_consultation,
+                         p.prenom, p.nom, u.prenom, u.nom, f.id, f.numero, f.statut
+                HAVING COUNT(i.id) > 0 OR f.id IS NOT NULL
+                ORDER BY c.date_consultation DESC, c.id DESC
+                """);
+             var rs = ps.executeQuery()) {
+            while (rs.next()) {
+                long rdv = rs.getLong("rdv_id");
+                if (!rs.wasNull()) {
+                    rdvDejaInclus.add(rdv);
+                }
+                long fId = rs.getLong("facture_id");
+                Long factureId = rs.wasNull() ? null : fId;
+                resultats.add(new ConsultationFacturableDTO(
+                        rs.getLong("id"),
+                        "CONSULTATION",
+                        rs.getLong("dossier_id"),
+                        rs.getString("patient_nom"),
+                        rs.getString("medecin_nom"),
+                        rs.getTimestamp("date_consultation").toLocalDateTime(),
+                        rs.getInt("nb_actes"),
+                        rs.getBigDecimal("total"),
+                        factureId,
+                        rs.getString("facture_numero"),
+                        rs.getString("facture_statut")
+                ));
+            }
+        }
+
+        if (tableExiste(cn, "consultation_module")) {
+            try (var ps = cn.prepareStatement("""
+                    SELECT cm.id, cm.dossier_id, cm.rdv_id, cm.date_consultation,
+                           CONCAT(p.prenom, ' ', p.nom) AS patient_nom,
+                           CONCAT('Dr. ', u.prenom, ' ', u.nom) AS medecin_nom,
+                           COUNT(cmi.id_intervention) AS nb_actes,
+                           COALESCE(SUM(cmi.quantite * cmi.prix_unitaire), 0.00) AS total
+                    FROM consultation_module cm
+                    JOIN dossier_medical d ON d.id = cm.dossier_id
+                    JOIN patient p ON p.id = d.patient_id
+                    JOIN utilisateurs u ON u.id_utilisateur = cm.medecin_id
+                    JOIN consultation_module_intervention cmi ON cmi.id_consultation = cm.id
+                    WHERE cm.statut = 'TERMINEE'
+                    GROUP BY cm.id, cm.dossier_id, cm.rdv_id, cm.date_consultation,
+                             p.prenom, p.nom, u.prenom, u.nom
+                    ORDER BY cm.date_consultation DESC, cm.id DESC
+                    """);
+                 var rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    long rdv = rs.getLong("rdv_id");
+                    if (!rs.wasNull() && rdvDejaInclus.contains(rdv)) {
+                        continue;
+                    }
+                    resultats.add(new ConsultationFacturableDTO(
+                            rs.getLong("id"),
+                            "MODULE_M5",
+                            rs.getLong("dossier_id"),
+                            rs.getString("patient_nom"),
+                            rs.getString("medecin_nom"),
+                            rs.getTimestamp("date_consultation").toLocalDateTime(),
+                            rs.getInt("nb_actes"),
+                            rs.getBigDecimal("total"),
+                            null,
+                            null,
+                            null
+                    ));
+                }
+            }
+        }
+
+        return resultats;
     }
 }

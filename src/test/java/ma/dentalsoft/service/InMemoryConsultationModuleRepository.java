@@ -12,6 +12,7 @@ import java.util.Optional;
 public final class InMemoryConsultationModuleRepository implements ConsultationModuleRepository {
     private final List<Consultation> consultations = new ArrayList<>();
     private final List<Intervention> interventions = new ArrayList<>();
+    private final java.util.Map<Long, String> statutsRdv = new java.util.HashMap<>();
     private long prochainId = 1L;
     private long prochaineInterventionId = 1L;
 
@@ -89,5 +90,14 @@ public final class InMemoryConsultationModuleRepository implements ConsultationM
         return listerInterventions(consultationId).stream()
                 .map(Intervention::getSousTotal)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    public void definirStatutRdv(long rdvId, String statut) {
+        statutsRdv.put(rdvId, statut);
+    }
+
+    @Override
+    public Optional<String> trouverStatutRdv(long rdvId) {
+        return Optional.ofNullable(statutsRdv.get(rdvId));
     }
 }

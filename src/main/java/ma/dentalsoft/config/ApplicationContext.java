@@ -40,6 +40,34 @@ import ma.dentalsoft.repository.api.RendezVousRepository;
 import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcRendezVousRepository;
 import ma.dentalsoft.service.api.RendezVousService;
 import ma.dentalsoft.service.impl.RendezVousServiceImpl;
+import ma.dentalsoft.repository.api.ActeCatalogueRepository;
+import ma.dentalsoft.repository.api.ChargeRepository;
+import ma.dentalsoft.repository.api.FactureRepository;
+import ma.dentalsoft.repository.api.NotificationRepository;
+import ma.dentalsoft.repository.api.PaiementRepository;
+import ma.dentalsoft.repository.api.SituationFinanciereRepository;
+import ma.dentalsoft.repository.api.StatistiqueRepository;
+import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcActeCatalogueRepository;
+import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcChargeRepository;
+import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcFactureRepository;
+import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcNotificationRepository;
+import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcPaiementRepository;
+import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcSituationFinanciereRepository;
+import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcStatistiqueRepository;
+import ma.dentalsoft.service.api.ChargeService;
+import ma.dentalsoft.service.api.ConsultationService;
+import ma.dentalsoft.service.api.FactureService;
+import ma.dentalsoft.service.api.NotificationService;
+import ma.dentalsoft.service.api.PaiementService;
+import ma.dentalsoft.service.api.SituationFinanciereService;
+import ma.dentalsoft.service.api.StatistiqueService;
+import ma.dentalsoft.service.impl.ChargeServiceImpl;
+import ma.dentalsoft.service.impl.ConsultationServiceImpl;
+import ma.dentalsoft.service.impl.FactureServiceImpl;
+import ma.dentalsoft.service.impl.NotificationServiceImpl;
+import ma.dentalsoft.service.impl.PaiementServiceImpl;
+import ma.dentalsoft.service.impl.SituationFinanciereServiceImpl;
+import ma.dentalsoft.service.impl.StatistiqueServiceImpl;
 
 /**
  * Factory + Singleton : crée les composants (repositories, services) à partir des noms de classes
@@ -134,6 +162,47 @@ public final class ApplicationContext {
             beans.put(JdbcRendezVousRepository.class, rendezVousRepository);
             beans.put(RendezVousService.class, rendezVousService);
             beans.put(RendezVousServiceImpl.class, rendezVousService);
+
+            var acteCatalogueRepository = new JdbcActeCatalogueRepository();
+            var consultationService = new ConsultationServiceImpl(consultationRepository, acteCatalogueRepository);
+            beans.put(ActeCatalogueRepository.class, acteCatalogueRepository);
+            beans.put(JdbcActeCatalogueRepository.class, acteCatalogueRepository);
+            beans.put(ConsultationService.class, consultationService);
+            beans.put(ConsultationServiceImpl.class, consultationService);
+
+            var factureRepository = new JdbcFactureRepository();
+            var paiementRepository = new JdbcPaiementRepository();
+            var statistiqueRepository = new JdbcStatistiqueRepository();
+            var chargeRepository = new JdbcChargeRepository();
+            var sfRepository = new JdbcSituationFinanciereRepository();
+            var notificationRepository = new JdbcNotificationRepository();
+
+            var factureService = new FactureServiceImpl(consultationService, factureRepository);
+            var paiementService = new PaiementServiceImpl(factureRepository, paiementRepository);
+            var statistiqueService = new StatistiqueServiceImpl(statistiqueRepository);
+            var chargeService = new ChargeServiceImpl(chargeRepository);
+            var sfService = new SituationFinanciereServiceImpl(sfRepository);
+            var notificationService = new NotificationServiceImpl(notificationRepository);
+
+            beans.put(FactureRepository.class, factureRepository);
+            beans.put(PaiementRepository.class, paiementRepository);
+            beans.put(StatistiqueRepository.class, statistiqueRepository);
+            beans.put(ChargeRepository.class, chargeRepository);
+            beans.put(SituationFinanciereRepository.class, sfRepository);
+            beans.put(NotificationRepository.class, notificationRepository);
+
+            beans.put(FactureService.class, factureService);
+            beans.put(FactureServiceImpl.class, factureService);
+            beans.put(PaiementService.class, paiementService);
+            beans.put(PaiementServiceImpl.class, paiementService);
+            beans.put(StatistiqueService.class, statistiqueService);
+            beans.put(StatistiqueServiceImpl.class, statistiqueService);
+            beans.put(ChargeService.class, chargeService);
+            beans.put(ChargeServiceImpl.class, chargeService);
+            beans.put(SituationFinanciereService.class, sfService);
+            beans.put(SituationFinanciereServiceImpl.class, sfService);
+            beans.put(NotificationService.class, notificationService);
+            beans.put(NotificationServiceImpl.class, notificationService);
         } catch (IllegalStateException e) {
             fermerConnexion();
             throw e;

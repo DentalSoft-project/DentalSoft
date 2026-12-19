@@ -52,6 +52,15 @@ public class ConsultationServiceImpl implements ConsultationService {
             if (consultations.trouverParRdv(rdvId).isPresent()) {
                 throw new IllegalStateException("Erreur RG-06 : Ce rendez-vous a déjà une consultation associée.");
             }
+            Optional<String> statutRdv = consultations.trouverStatutRdv(rdvId);
+            if (statutRdv.isPresent()) {
+                String code = statutRdv.get().trim().toUpperCase();
+                if (!"CONFIRME".equals(code) && !"EN_ATTENTE".equals(code)) {
+                    throw new IllegalStateException(
+                            "Le rendez-vous #" + rdvId + " n'est pas confirmé (statut actuel : "
+                                    + statutRdv.get() + "). Confirmez-le avant de démarrer la consultation.");
+                }
+            }
         }
 
         return consultations.inserer(new Consultation(dossierId, medecinId, rdvId));

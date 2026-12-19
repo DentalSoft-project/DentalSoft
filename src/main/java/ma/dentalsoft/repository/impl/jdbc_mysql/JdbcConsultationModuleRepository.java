@@ -227,6 +227,18 @@ public class JdbcConsultationModuleRepository implements ConsultationModuleRepos
         }
     }
 
+    @Override
+    public Optional<String> trouverStatutRdv(long rdvId) throws SQLException {
+        String sql = "SELECT statut FROM rdv WHERE id = ?";
+        try (Connection connection = JdbcConnectionFactory.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, rdvId);
+            try (ResultSet rs = statement.executeQuery()) {
+                return rs.next() ? Optional.ofNullable(rs.getString("statut")) : Optional.empty();
+            }
+        }
+    }
+
     private Optional<Consultation> trouver(String sql, long valeur) throws SQLException {
         try (Connection connection = JdbcConnectionFactory.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {

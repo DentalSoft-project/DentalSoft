@@ -1,6 +1,7 @@
 package ma.dentalsoft.service.api;
 
 import ma.dentalsoft.dto.ApercuFactureDTO;
+import ma.dentalsoft.dto.ConsultationFacturableDTO;
 import ma.dentalsoft.dto.ConsultationMontantsDTO;
 import ma.dentalsoft.dto.FactureDTO;
 import ma.dentalsoft.dto.LigneFactureDTO;
@@ -48,4 +49,9 @@ public interface FactureService {
 
     /** Retourne les lignes figées d'une facture ordonnées par position. */
     List<LigneFactureDTO> listerLignesFacture(Long factureId) throws DentalSoftException;
+
+    /** Liste les consultations TERMINEE disponibles pour la facturation (tables principale et module M5). */
+    default List<ConsultationFacturableDTO> listerConsultationsFacturables() throws DentalSoftException {
+        return List.of();
+    }
 }

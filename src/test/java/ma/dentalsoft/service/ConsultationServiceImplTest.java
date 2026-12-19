@@ -141,4 +141,23 @@ public class ConsultationServiceImplTest extends TestCase {
             assertTrue(true);
         }
     }
+
+    public void testRefuseDemarrageConsultationSurRdvNonConfirme() throws Exception {
+        InMemoryConsultationModuleRepository consultations = new InMemoryConsultationModuleRepository();
+        consultations.definirStatutRdv(90L, "PLANIFIE");
+        consultations.definirStatutRdv(91L, "CONFIRME");
+        ConsultationServiceImpl service = new ConsultationServiceImpl(
+                consultations, new InMemoryActeCatalogueRepository()
+        );
+
+        try {
+            service.demarrerConsultation(20L, 42L, 90L);
+            fail("Un rendez-vous non confirmé ne doit pas autoriser le démarrage d'une consultation.");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("n'est pas confirmé"));
+        }
+
+        Consultation autorisee = service.demarrerConsultation(20L, 42L, 91L);
+        assertNotNull(autorisee.getId());
+    }
 }

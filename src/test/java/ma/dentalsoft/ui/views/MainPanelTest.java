@@ -2,6 +2,7 @@ package ma.dentalsoft.ui.views;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -13,22 +14,37 @@ import ma.dentalsoft.domain.Patient;
 import ma.dentalsoft.domain.Permission;
 import ma.dentalsoft.domain.RendezVous;
 import ma.dentalsoft.domain.Role;
+import ma.dentalsoft.dto.ApercuFactureDTO;
 import ma.dentalsoft.dto.AssuranceDTO;
+import ma.dentalsoft.dto.ConsultationMontantsDTO;
 import ma.dentalsoft.dto.CreneauDisponibleDTO;
+import ma.dentalsoft.dto.FactureDTO;
 import ma.dentalsoft.dto.JourIndisponibleDTO;
+import ma.dentalsoft.dto.LigneFactureDTO;
 import ma.dentalsoft.dto.MedecinOptionDTO;
+import ma.dentalsoft.dto.NotificationDTO;
 import ma.dentalsoft.dto.PageResultatDTO;
+import ma.dentalsoft.dto.PaiementDTO;
 import ma.dentalsoft.dto.PatientDossierDTO;
 import ma.dentalsoft.dto.PatientRow;
 import ma.dentalsoft.dto.RendezVousRow;
+import ma.dentalsoft.dto.StatistiqueDTO;
 import ma.dentalsoft.session.SessionManager;
 import ma.dentalsoft.service.api.AssuranceService;
+import ma.dentalsoft.service.api.FactureService;
+import ma.dentalsoft.service.api.NotificationService;
+import ma.dentalsoft.service.api.PaiementService;
 import ma.dentalsoft.service.api.PatientService;
 import ma.dentalsoft.service.api.RendezVousService;
+import ma.dentalsoft.service.api.StatistiqueService;
 import ma.dentalsoft.ui.controllers.AgendaController;
+import ma.dentalsoft.ui.controllers.CaisseController;
+import ma.dentalsoft.ui.controllers.FactureController;
 import ma.dentalsoft.ui.controllers.IndisponibiliteController;
+import ma.dentalsoft.ui.controllers.NotificationController;
 import ma.dentalsoft.ui.controllers.PatientController;
 import ma.dentalsoft.ui.controllers.RendezVousController;
+import ma.dentalsoft.ui.controllers.StatistiqueController;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -60,11 +76,21 @@ class MainPanelTest {
         RendezVousController rdvController = new RendezVousController(rdvService);
         AgendaController agendaController = new AgendaController(rdvService);
         IndisponibiliteController indispoController = new IndisponibiliteController(rdvService);
+        FactureService factureService = creerFactureService();
+        PaiementService paiementService = creerPaiementService();
+        StatistiqueService statistiqueService = creerStatistiqueService();
+        NotificationService notificationService = creerNotificationService();
+        FactureController factureController = new FactureController(factureService);
+        CaisseController caisseController = new CaisseController(
+                factureService, paiementService, statistiqueService);
+        StatistiqueController statistiqueController = new StatistiqueController(statistiqueService);
+        NotificationController notificationController = new NotificationController(notificationService);
 
         SwingUtilities.invokeAndWait(() -> {
             MainPanel panel = new MainPanel(
                     session, () -> { }, null, null, null,
-                    patientController, rdvController, agendaController, indispoController);
+                    patientController, rdvController, agendaController, indispoController,
+                    factureController, caisseController, statistiqueController, notificationController);
             assertEquals("ACCUEIL", panel.getPageCourante());
 
             panel.naviguerVers("PATIENTS");
@@ -78,6 +104,14 @@ class MainPanelTest {
             panel.naviguerVers("AGENDA");
 
             assertEquals("AGENDA", panel.getPageCourante());
+
+            panel.naviguerVers("CAISSE");
+
+            assertEquals("CAISSE", panel.getPageCourante());
+
+            panel.naviguerVers("DOSSIER_CLINIQUE");
+
+            assertEquals("DOSSIER_CLINIQUE", panel.getPageCourante());
 
             panel.naviguerVers("CONSULTATIONS");
 
@@ -209,6 +243,108 @@ class MainPanelTest {
             @Override
             public List<PatientDossierDTO> listerPatientsAvecDossier() {
                 return List.of();
+            }
+        };
+    }
+
+    private FactureService creerFactureService() {
+        return new FactureService() {
+            @Override
+            public ApercuFactureDTO previsualiserFacture(Long consultationId) {
+                return new ApercuFactureDTO(consultationId, BigDecimal.ZERO);
+            }
+
+            @Override
+            public FactureDTO genererBrouillon(Long consultationId, String numero) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public FactureDTO genererBrouillonDepuisConsultation(
+                    ConsultationMontantsDTO consultation, String numero) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public FactureDTO validerFacture(Long factureId) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public FactureDTO annulerFacture(Long factureId, String motifAnnulation) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public FactureDTO obtenirFacture(Long factureId) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public FactureDTO obtenirFactureParConsultation(Long consultationId) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public List<FactureDTO> listerFactures() {
+                return List.of();
+            }
+
+            @Override
+            public List<LigneFactureDTO> listerLignesFacture(Long factureId) {
+                return List.of();
+            }
+        };
+    }
+
+    private PaiementService creerPaiementService() {
+        return new PaiementService() {
+            @Override
+            public PaiementDTO enregistrerPaiement(
+                    Long factureId, BigDecimal montant, String mode, String reference) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public PaiementDTO obtenirPaiement(Long paiementId) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public List<PaiementDTO> listerPaiementsFacture(Long factureId) {
+                return List.of();
+            }
+        };
+    }
+
+    private StatistiqueService creerStatistiqueService() {
+        return new StatistiqueService() {
+            @Override
+            public StatistiqueDTO obtenirStatistiques(LocalDate dateDebut, LocalDate dateFin) {
+                return new StatistiqueDTO(
+                        dateDebut, dateFin,
+                        BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+                        0L, BigDecimal.ZERO, 0L, 0L);
+            }
+
+            @Override
+            public StatistiqueDTO obtenirTableauDeBordDuJour() {
+                LocalDate today = LocalDate.now();
+                return obtenirStatistiques(today, today);
+            }
+        };
+    }
+
+    private NotificationService creerNotificationService() {
+        return new NotificationService() {
+            @Override
+            public List<NotificationDTO> listerMesNotifications(boolean nonLuesSeulement) {
+                return List.of();
+            }
+
+            @Override
+            public NotificationDTO marquerCommeLue(Long notificationId) {
+                throw new UnsupportedOperationException();
             }
         };
     }

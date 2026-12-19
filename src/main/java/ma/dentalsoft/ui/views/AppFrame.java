@@ -14,12 +14,20 @@ import javax.swing.Timer;
 import ma.dentalsoft.config.ApplicationContext;
 import ma.dentalsoft.session.SessionManager;
 import ma.dentalsoft.ui.controllers.AgendaController;
+import ma.dentalsoft.ui.controllers.CaisseController;
+import ma.dentalsoft.ui.controllers.FactureController;
 import ma.dentalsoft.ui.controllers.IndisponibiliteController;
 import ma.dentalsoft.ui.controllers.LoginController;
+import ma.dentalsoft.ui.controllers.NotificationController;
 import ma.dentalsoft.ui.controllers.PatientController;
 import ma.dentalsoft.ui.controllers.RendezVousController;
+import ma.dentalsoft.ui.controllers.StatistiqueController;
 import ma.dentalsoft.ui.controllers.UtilisateurController;
+import ma.dentalsoft.service.api.FactureService;
+import ma.dentalsoft.service.api.NotificationService;
+import ma.dentalsoft.service.api.PaiementService;
 import ma.dentalsoft.service.api.RendezVousService;
+import ma.dentalsoft.service.api.StatistiqueService;
 import ma.dentalsoft.service.api.UtilisateurService;
 import ma.dentalsoft.ui.controllers.RoleManagementController;
 import ma.dentalsoft.service.api.RoleManagementService;
@@ -78,10 +86,20 @@ public class AppFrame extends JFrame {
         var rendezVousController = new RendezVousController(rendezVousServiceProvider);
         var agendaController = new AgendaController(rendezVousServiceProvider);
         var indisponibiliteController = new IndisponibiliteController(rendezVousServiceProvider);
+        var ctx = ApplicationContext.getInstance();
+        var factureService = ctx.getBean(FactureService.class);
+        var paiementService = ctx.getBean(PaiementService.class);
+        var statistiqueService = ctx.getBean(StatistiqueService.class);
+        var notificationService = ctx.getBean(NotificationService.class);
+        var factureController = new FactureController(factureService);
+        var caisseController = new CaisseController(factureService, paiementService, statistiqueService);
+        var statistiqueController = new StatistiqueController(statistiqueService);
+        var notificationController = new NotificationController(notificationService);
         afficher(new MainPanel(controller.getSession(),
                 () -> terminerSession(false), utilisateurController,
                 roleManagementController, sessionAuditController, patientController,
-                rendezVousController, agendaController, indisponibiliteController));
+                rendezVousController, agendaController, indisponibiliteController,
+                factureController, caisseController, statistiqueController, notificationController));
     }
 
     private void activiteDetectee(AWTEvent evenement) {

@@ -1,6 +1,7 @@
 package ma.dentalsoft.ui.controllers;
 
 import ma.dentalsoft.dto.ApercuFactureDTO;
+import ma.dentalsoft.dto.ConsultationFacturableDTO;
 import ma.dentalsoft.dto.ConsultationMontantsDTO;
 import ma.dentalsoft.dto.FactureDTO;
 import ma.dentalsoft.dto.LigneFactureDTO;
@@ -54,5 +55,9 @@ public class FactureController {
 
     public List<LigneFactureDTO> listerLignesFacture(Long factureId) throws DentalSoftException {
         return factureService.listerLignesFacture(factureId);
+    }
+
+    public List<ConsultationFacturableDTO> listerConsultationsFacturables() throws DentalSoftException {
+        return factureService.listerConsultationsFacturables();
     }
 }

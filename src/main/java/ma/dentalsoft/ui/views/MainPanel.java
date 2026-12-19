@@ -35,11 +35,15 @@ import ma.dentalsoft.ui.components.badges.StatusBadge;
 import ma.dentalsoft.ui.components.buttons.ButtonFactory;
 import ma.dentalsoft.ui.components.buttons.ButtonStyles;
 import ma.dentalsoft.ui.controllers.AgendaController;
+import ma.dentalsoft.ui.controllers.CaisseController;
+import ma.dentalsoft.ui.controllers.FactureController;
 import ma.dentalsoft.ui.controllers.IndisponibiliteController;
+import ma.dentalsoft.ui.controllers.NotificationController;
 import ma.dentalsoft.ui.controllers.PatientController;
 import ma.dentalsoft.ui.controllers.RendezVousController;
 import ma.dentalsoft.ui.controllers.RoleManagementController;
 import ma.dentalsoft.ui.controllers.SessionAuditController;
+import ma.dentalsoft.ui.controllers.StatistiqueController;
 import ma.dentalsoft.ui.controllers.UtilisateurController;
 import ma.dentalsoft.ui.theme.UiColors;
 import ma.dentalsoft.ui.theme.UiTypography;
@@ -122,6 +126,26 @@ public final class MainPanel extends JPanel {
             RendezVousController rendezVousController,
             AgendaController agendaController,
             IndisponibiliteController indisponibiliteController) {
+        this(session, apresDeconnexion, utilisateurController,
+                roleManagementController, sessionAuditController, patientController,
+                rendezVousController, agendaController, indisponibiliteController,
+                null, null, null, null);
+    }
+
+    public MainPanel(
+            SessionManager session,
+            Runnable apresDeconnexion,
+            UtilisateurController utilisateurController,
+            RoleManagementController roleManagementController,
+            SessionAuditController sessionAuditController,
+            PatientController patientController,
+            RendezVousController rendezVousController,
+            AgendaController agendaController,
+            IndisponibiliteController indisponibiliteController,
+            FactureController factureController,
+            CaisseController caisseController,
+            StatistiqueController statistiqueController,
+            NotificationController notificationController) {
         this.session = session;
         setLayout(new BorderLayout());
         setBackground(UiColors.BACKGROUND);
@@ -138,7 +162,8 @@ public final class MainPanel extends JPanel {
             contenu.add(creerPage(
                     entree, session, utilisateurController,
                     roleManagementController, sessionAuditController, patientController,
-                    rendezVousController, agendaController, indisponibiliteController),
+                    rendezVousController, agendaController, indisponibiliteController,
+                    factureController, caisseController, statistiqueController, notificationController),
                     entree.cle());
             ajouterBoutonNavigation(entree);
         }
@@ -403,13 +428,17 @@ public final class MainPanel extends JPanel {
             PatientController patientController,
             RendezVousController rendezVousController,
             AgendaController agendaController,
-            IndisponibiliteController indisponibiliteController) {
+            IndisponibiliteController indisponibiliteController,
+            FactureController factureController,
+            CaisseController caisseController,
+            StatistiqueController statistiqueController,
+            NotificationController notificationController) {
         Long medecinId = session.aLeRole(Role.MEDECIN) && session.getUtilisateur() != null
                 ? session.getUtilisateur().getIdUtilisateur()
                 : null;
         return switch (entree.cle()) {
-            case "ACCUEIL" -> texteCentre("Bienvenue, "
-                    + session.getUtilisateur().getPrenom() + " !");
+            case "ACCUEIL" -> securise(() -> new DashboardPanel(
+                    session, statistiqueController, notificationController, this::naviguerVers));
             case "PROFIL" -> new ProfilPanel(session, utilisateurController);
             case "REFERENTIELS" -> securise(ReferentielsPanel::new);
             case "SAUVEGARDES" -> securise(SauvegardePanel::new);
@@ -430,6 +459,12 @@ public final class MainPanel extends JPanel {
                     ? texteCentre("Module « Agenda » indisponible.")
                     : securise(() -> new AgendaPanel(
                             agendaController, indisponibiliteController, session, medecinId));
+            case "CAISSE" -> (factureController == null || caisseController == null)
+                    ? texteCentre("Module « Caisse / Facturation » indisponible.")
+                    : securise(() -> new CaissePanel(factureController, caisseController, session));
+            case "DOSSIER_CLINIQUE" -> patientController == null
+                    ? texteCentre("Module « Dossier clinique » indisponible.")
+                    : securise(() -> new DossierCliniquePanel(session, patientController));
             case "CONSULTATIONS" -> patientController == null
                     ? texteCentre("Module « Consultations » indisponible.")
                     : new EspaceCliniquePanel(

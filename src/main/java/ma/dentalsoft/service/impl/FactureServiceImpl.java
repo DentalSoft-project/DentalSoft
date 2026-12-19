@@ -6,6 +6,7 @@ import ma.dentalsoft.domain.LigneFacture;
 import ma.dentalsoft.domain.Permission;
 import ma.dentalsoft.domain.Utilisateur;
 import ma.dentalsoft.dto.ApercuFactureDTO;
+import ma.dentalsoft.dto.ConsultationFacturableDTO;
 import ma.dentalsoft.dto.ConsultationMontantsDTO;
 import ma.dentalsoft.dto.FactureDTO;
 import ma.dentalsoft.dto.LigneFactureDTO;
@@ -109,7 +110,8 @@ public class FactureServiceImpl implements FactureService {
                 if (consultation.interventions().isEmpty()) {
                     throw new ValidationException("La consultation ne contient aucune intervention.");
                 }
-                if (factureRepository.trouverParConsultation(cn, consultationId).isPresent()) {
+                long cibleConsultationId = consultation.consultationId();
+                if (factureRepository.trouverParConsultation(cn, cibleConsultationId).isPresent()) {
                     throw new ValidationException("Une facture existe déjà pour cette consultation.");
                 }
 
@@ -133,7 +135,7 @@ public class FactureServiceImpl implements FactureService {
                 total = verifierMontant(total);
                 long sfId = factureRepository.obtenirSituationFinanciere(
                         cn, consultation.dossierId(), auteur.getIdUtilisateur());
-                var facture = new Facture(consultationId, sfId, numero.trim(),
+                var facture = new Facture(cibleConsultationId, sfId, numero.trim(),
                         LocalDateTime.now(), total, "BROUILLON");
                 facture.setCreePar(auteur.getIdUtilisateur());
                 factureRepository.inserer(cn, facture);
@@ -299,6 +301,16 @@ public class FactureServiceImpl implements FactureService {
             return dtos;
         } catch (SQLException e) {
             throw new DatabaseException("Échec du chargement des lignes de facture.", e);
+        }
+    }
+
+    @Override
+    public List<ConsultationFacturableDTO> listerConsultationsFacturables() throws DentalSoftException {
+        verifierAcces();
+        try (Connection cn = ouvrirConnexion()) {
+            return factureRepository.listerConsultationsFacturables(cn);
+        } catch (SQLException e) {
+            throw new DatabaseException("Échec du chargement des consultations facturables.", e);
         }
     }
 

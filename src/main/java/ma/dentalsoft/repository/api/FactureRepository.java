@@ -2,6 +2,7 @@ package ma.dentalsoft.repository.api;
 
 import ma.dentalsoft.domain.Facture;
 import ma.dentalsoft.domain.LigneFacture;
+import ma.dentalsoft.dto.ConsultationFacturableDTO;
 import ma.dentalsoft.dto.ConsultationMontantsDTO;
 
 import java.math.BigDecimal;
@@ -39,4 +40,8 @@ public interface FactureRepository {
 
     void ajusterSituationFinanciere(Connection cn, long sfId, BigDecimal deltaTotalActes, long modifiePar)
             throws SQLException;
+
+    default List<ConsultationFacturableDTO> listerConsultationsFacturables(Connection cn) throws SQLException {
+        return List.of();
+    }
 }
