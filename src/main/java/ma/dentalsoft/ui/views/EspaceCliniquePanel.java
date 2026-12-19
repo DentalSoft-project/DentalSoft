@@ -1,7 +1,10 @@
 package ma.dentalsoft.ui.views;
 
+import javax.swing.table.TableCellRenderer;
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.FlowLayout;
+import java.awt.GridLayout;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Objects;
@@ -22,9 +25,11 @@ import ma.dentalsoft.dto.PatientRow;
 import ma.dentalsoft.service.api.ConsultationService;
 import ma.dentalsoft.service.impl.ConsultationServiceImpl;
 import ma.dentalsoft.session.SessionManager;
+import ma.dentalsoft.ui.components.AvatarBadge;
 import ma.dentalsoft.ui.components.CardPanel;
 import ma.dentalsoft.ui.components.buttons.ButtonFactory;
 import ma.dentalsoft.ui.components.buttons.ButtonStyles;
+import ma.dentalsoft.ui.components.tables.TableStyler;
 import ma.dentalsoft.ui.controllers.PatientController;
 import ma.dentalsoft.ui.models.PatientTableModel;
 import ma.dentalsoft.ui.theme.UiColors;
@@ -94,6 +99,39 @@ final class EspaceCliniquePanel extends JPanel {
         barreRecherche.add(recherche, BorderLayout.CENTER);
         barreRecherche.add(rechercher, BorderLayout.EAST);
 
+        TableStyler.applyTo(tableauPatients);
+        tableauPatients.setRowHeight(46);
+        tableauPatients.getColumnModel().getColumn(0).setPreferredWidth(210);
+        tableauPatients.getColumnModel().getColumn(0).setCellRenderer(new TableCellRenderer() {
+            private final JPanel cell = new JPanel(new BorderLayout(10, 0));
+            private final AvatarBadge avatar = new AvatarBadge(32, false);
+            private final JLabel nom = new JLabel();
+            private final JLabel meta = new JLabel();
+            {
+                cell.setBorder(BorderFactory.createEmptyBorder(4, 10, 4, 8));
+                JPanel txt = new JPanel(new GridLayout(2, 1));
+                txt.setOpaque(false);
+                nom.setFont(UiTypography.bold(13));
+                meta.setFont(UiTypography.caption());
+                meta.setForeground(UiColors.SECONDARY);
+                txt.add(nom);
+                txt.add(meta);
+                cell.add(avatar, BorderLayout.WEST);
+                cell.add(txt, BorderLayout.CENTER);
+            }
+
+            @Override
+            public Component getTableCellRendererComponent(
+                    JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int col) {
+                PatientRow p = modelePatients.getRow(table.convertRowIndexToModel(row));
+                avatar.setIdentity("patient_" + p.id(), p.prenom(), p.nom(), !p.archive());
+                nom.setText(p.nomComplet());
+                meta.setText(p.age() + " ans · " + (p.cin() == null || p.cin().isBlank() ? "Sans CIN" : p.cin()));
+                cell.setBackground(isSelected ? table.getSelectionBackground() : table.getBackground());
+                cell.setOpaque(true);
+                return cell;
+            }
+        });
         JScrollPane defilement = new JScrollPane(tableauPatients);
         defilement.setBorder(BorderFactory.createLineBorder(UiColors.BORDER));
 

@@ -4,6 +4,8 @@ import com.formdev.flatlaf.FlatClientProperties;
 import ma.dentalsoft.domain.Patient;
 import ma.dentalsoft.domain.Sexe;
 import ma.dentalsoft.dto.AssuranceDTO;
+import ma.dentalsoft.dto.PatientRow;
+import ma.dentalsoft.ui.components.AvatarBadge;
 import ma.dentalsoft.ui.components.CardPanel;
 import ma.dentalsoft.ui.components.buttons.ButtonFactory;
 import ma.dentalsoft.ui.components.buttons.ButtonStyles;
@@ -24,8 +26,10 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.border.EmptyBorder;
+import javax.swing.table.TableCellRenderer;
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.time.LocalDate;
@@ -88,16 +92,17 @@ public class PatientPanel extends JPanel {
     private final JButton boutonEffacer = ButtonFactory.create("Effacer", ButtonStyles.OUTLINED);
     private final JButton boutonValider = ButtonFactory.create("Valider", ButtonStyles.PRIMARY);
     private final JLabel message = new JLabel(" ");
+    private final JLabel kpiTotalActifs = new JLabel("0");
+    private final JLabel kpiSurPage = new JLabel("0");
+    private final JLabel kpiAssures = new JLabel("0");
 
     public PatientPanel(PatientController controller) {
         this.controller = controller;
-        setLayout(new BorderLayout(0, 16));
-        setBorder(new EmptyBorder(20, 24, 20, 24));
+        setLayout(new BorderLayout(0, 14));
+        setBorder(new EmptyBorder(18, 24, 18, 24));
+        setBackground(UiColors.BACKGROUND);
 
-        var titre = new JLabel("Liste des patients");
-        titre.setFont(UiTypography.pageTitle());
-        titre.setForeground(UiColors.PRIMARY);
-        add(titre, BorderLayout.NORTH);
+        add(creerEnTeteMaquette(), BorderLayout.NORTH);
         add(creerCarteListe(), BorderLayout.CENTER);
         add(creerCarteFormulaire(), BorderLayout.SOUTH);
 
@@ -126,6 +131,48 @@ public class PatientPanel extends JPanel {
     // Construction de l'interface
     // =====================================================================
 
+    private JPanel creerEnTeteMaquette() {
+        JPanel entete = new JPanel(new BorderLayout(0, 12));
+        entete.setOpaque(false);
+
+        JPanel titres = new JPanel(new GridLayout(2, 1, 0, 2));
+        titres.setOpaque(false);
+        var titre = new JLabel("Répertoire des Patients");
+        titre.setFont(UiTypography.pageTitle());
+        titre.setForeground(UiColors.PRIMARY);
+        var sousTitre = new JLabel("Patients suivis au cabinet · Vue administrative & création de dossier médical");
+        sousTitre.setFont(UiTypography.body());
+        sousTitre.setForeground(UiColors.SECONDARY);
+        titres.add(titre);
+        titres.add(sousTitre);
+
+        JPanel kpis = new JPanel(new GridLayout(1, 3, 12, 0));
+        kpis.setOpaque(false);
+        kpis.add(creerCarteKpi("PATIENTS ACTIFS", kpiTotalActifs, "Dossiers médicaux ouverts"));
+        kpis.add(creerCarteKpi("AFFICHÉS SUR LA PAGE", kpiSurPage, "Résultats paginés"));
+        kpis.add(creerCarteKpi("AVEC COUVERTURE / ASSURANCE", kpiAssures, "Sur la page courante"));
+
+        entete.add(titres, BorderLayout.NORTH);
+        entete.add(kpis, BorderLayout.CENTER);
+        return entete;
+    }
+
+    private CardPanel creerCarteKpi(String libelle, JLabel valeur, String sousTexte) {
+        CardPanel c = new CardPanel(new BorderLayout(0, 3));
+        JLabel l1 = new JLabel(libelle);
+        l1.setFont(UiTypography.bold(10));
+        l1.setForeground(UiColors.SECONDARY);
+        valeur.setFont(UiTypography.pageTitle());
+        valeur.setForeground(UiColors.PRIMARY);
+        JLabel l3 = new JLabel(sousTexte);
+        l3.setFont(UiTypography.caption());
+        l3.setForeground(UiColors.ACCENT);
+        c.add(l1, BorderLayout.NORTH);
+        c.add(valeur, BorderLayout.CENTER);
+        c.add(l3, BorderLayout.SOUTH);
+        return c;
+    }
+
     private JPanel creerCarteListe() {
         var carte = new CardPanel(new BorderLayout(0, 10));
 
@@ -135,6 +182,9 @@ public class PatientPanel extends JPanel {
         barre.add(boutonRechercher, BorderLayout.EAST);
 
         TableStyler.applyTo(tableau);
+        tableau.setRowHeight(48);
+        tableau.getColumnModel().getColumn(0).setPreferredWidth(210);
+        tableau.getColumnModel().getColumn(0).setCellRenderer(new PatientIdentiteRenderer());
         var defilement = new JScrollPane(tableau);
         defilement.setBorder(BorderFactory.createLineBorder(UiColors.BORDER));
         defilement.getViewport().setBackground(UiColors.SURFACE);
@@ -217,6 +267,12 @@ public class PatientPanel extends JPanel {
             totalPages = Math.max(1, resultat.getTotalPages());
             modele.setRows(resultat.getElements());
             int total = resultat.getTotalElements();
+            long nbAssures = resultat.getElements().stream()
+                    .filter(p -> p.assurance() != null && !p.assurance().isBlank())
+                    .count();
+            kpiTotalActifs.setText(String.valueOf(total));
+            kpiSurPage.setText(String.valueOf(resultat.getElements().size()));
+            kpiAssures.setText(String.valueOf(nbAssures));
             libelleTotal.setText(total == 0 ? "Aucun patient trouvé."
                     : total + (total == 1 ? " patient" : " patients"));
             libellePage.setText("Page " + pageCourante + " / " + totalPages);
@@ -376,5 +432,40 @@ public class PatientPanel extends JPanel {
     private void afficherMessage(String texte, Color couleur) {
         message.setText(texte == null || texte.isBlank() ? " " : texte);
         message.setForeground(couleur);
+    }
+
+    private final class PatientIdentiteRenderer extends JPanel implements TableCellRenderer {
+        private final AvatarBadge badge = new AvatarBadge(34, false);
+        private final JLabel lblNom = new JLabel();
+        private final JLabel lblMeta = new JLabel();
+
+        private PatientIdentiteRenderer() {
+            super(new BorderLayout(10, 0));
+            setBorder(BorderFactory.createEmptyBorder(4, 10, 4, 8));
+            JPanel textes = new JPanel(new GridLayout(2, 1, 0, 1));
+            textes.setOpaque(false);
+            lblNom.setFont(UiTypography.bold(13));
+            lblNom.setForeground(UiColors.TEXT);
+            lblMeta.setFont(UiTypography.caption());
+            lblMeta.setForeground(UiColors.SECONDARY);
+            textes.add(lblNom);
+            textes.add(lblMeta);
+            add(badge, BorderLayout.WEST);
+            add(textes, BorderLayout.CENTER);
+        }
+
+        @Override
+        public Component getTableCellRendererComponent(
+                JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
+            int modelRow = table.convertRowIndexToModel(row);
+            PatientRow p = modele.getRow(modelRow);
+            badge.setIdentity("patient_" + p.id(), p.prenom(), p.nom(), !p.archive());
+            lblNom.setText(p.nomComplet());
+            String cin = p.cin() == null || p.cin().isBlank() ? "Sans CIN" : "CIN : " + p.cin();
+            lblMeta.setText(p.age() + " ans · " + cin);
+            setBackground(isSelected ? table.getSelectionBackground() : table.getBackground());
+            setOpaque(true);
+            return this;
+        }
     }
 }

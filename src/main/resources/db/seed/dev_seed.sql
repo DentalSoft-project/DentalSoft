@@ -9,6 +9,14 @@ USE dentalsoftbd;
 SET NAMES utf8mb4;
 
 -- ----------------------------------------------------------------------------
+-- Cabinet médical par défaut (requis par les comptes ci-dessous)
+-- ----------------------------------------------------------------------------
+INSERT INTO cabinet_medical (nom, email, adresse, telephone1, description)
+SELECT 'YOU SMILE', 'contact@yousmile-dentalsoft.ma', 'Casablanca, Maroc', '+212 522 98 44 10',
+       'Cabinet dentaire DentalSoft'
+WHERE NOT EXISTS (SELECT 1 FROM cabinet_medical WHERE nom = 'YOU SMILE');
+
+-- ----------------------------------------------------------------------------
 -- Rôles
 -- ----------------------------------------------------------------------------
 INSERT INTO roles (code, libelle) VALUES

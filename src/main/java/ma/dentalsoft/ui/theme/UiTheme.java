@@ -1,8 +1,11 @@
 
 package ma.dentalsoft.ui.theme;
 
+import com.formdev.flatlaf.FlatDarkLaf;
+import com.formdev.flatlaf.FlatLaf;
 import com.formdev.flatlaf.FlatLightLaf;
 
+import java.awt.Font;
 import javax.swing.UIManager;
 import javax.swing.plaf.FontUIResource;
 
@@ -89,5 +92,30 @@ public final class UiTheme {
                 "Table.rowHeight",
                 TABLE_ROW_HEIGHT
         );
+    }
+
+    /**
+     * Applique dynamiquement le mode clair/sombre, la densité des tableaux et l'échelle typographique.
+     */
+    public static void applyAppearance(
+            UserAppearancePrefs.ThemeMode mode,
+            UserAppearancePrefs.Densite densite,
+            int fontScalePercent) {
+        if (mode == UserAppearancePrefs.ThemeMode.SOMBRE) {
+            FlatDarkLaf.setup();
+        } else {
+            FlatLightLaf.setup();
+            UIManager.put("Panel.background", UiColors.BACKGROUND);
+        }
+        Font base = UiTypography.body();
+        float scaledSize = Math.max(11f, base.getSize2D() * (fontScalePercent / 100f));
+        UIManager.put("defaultFont", new FontUIResource(base.deriveFont(scaledSize)));
+        UIManager.put("Component.arc", COMPONENT_ARC);
+        UIManager.put("Button.arc", BUTTON_ARC);
+        UIManager.put("TextComponent.arc", TEXT_FIELD_ARC);
+        UIManager.put("Component.focusWidth", FOCUS_WIDTH);
+        UIManager.put("Table.rowHeight",
+                densite == null ? TABLE_ROW_HEIGHT : densite.hauteurLigne());
+        FlatLaf.updateUI();
     }
 }

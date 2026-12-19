@@ -60,6 +60,7 @@ import ma.dentalsoft.domain.Secretaire;
 import ma.dentalsoft.domain.Sexe;
 import ma.dentalsoft.domain.Utilisateur;
 import ma.dentalsoft.service.dto.UtilisateurDonnees;
+import ma.dentalsoft.ui.components.AvatarBadge;
 import ma.dentalsoft.ui.components.CardPanel;
 import ma.dentalsoft.ui.components.badges.BadgeStyles;
 import ma.dentalsoft.ui.components.badges.StatusBadge;
@@ -464,17 +465,13 @@ public final class UtilisateursPanel extends JPanel {
     }
 
     private final class IdentiteRenderer extends JPanel implements TableCellRenderer {
-        private final JLabel avatar = new JLabel("", SwingConstants.CENTER);
+        private final AvatarBadge avatar = new AvatarBadge(38, false);
         private final JLabel nom = new JLabel();
         private final JLabel detail = new JLabel();
 
         private IdentiteRenderer() {
             super(new BorderLayout(10, 0));
-            setBorder(BorderFactory.createEmptyBorder(2, 8, 2, 8));
-            avatar.setOpaque(true);
-            avatar.setForeground(Color.WHITE);
-            avatar.setBackground(UiColors.ACCENT);
-            avatar.setPreferredSize(new Dimension(38, 38));
+            setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
             JPanel texts = new JPanel();
             texts.setOpaque(false);
             texts.setLayout(new BoxLayout(texts, BoxLayout.Y_AXIS));
@@ -491,9 +488,7 @@ public final class UtilisateursPanel extends JPanel {
         public Component getTableCellRendererComponent(
                 JTable source, Object value, boolean selected, boolean focus, int row, int column) {
             Utilisateur u = (Utilisateur) value;
-            String initials = (u.getPrenom().isEmpty() ? "" : u.getPrenom().substring(0, 1))
-                    + (u.getNom().isEmpty() ? "" : u.getNom().substring(0, 1));
-            avatar.setText(initials.toUpperCase(Locale.ROOT));
+            avatar.setUtilisateur(u);
             nom.setText(u.getNomComplet());
             String spec = u instanceof Medecin m && m.getSpecialite() != null
                     ? " · " + m.getSpecialite() : "";

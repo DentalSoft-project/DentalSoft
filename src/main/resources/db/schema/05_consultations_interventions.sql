@@ -23,7 +23,7 @@ CREATE TABLE consultation (
     rdv_id                      BIGINT         NULL,
     date_consultation           DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
     observation                 TEXT           NULL,
-    statut                      ENUM('EN_COURS','TERMINEE','ANNULEE') NOT NULL DEFAULT 'EN_COURS',
+    statut                      ENUM('EN_COURS','SUSPENDUE','TERMINEE','ANNULEE') NOT NULL DEFAULT 'EN_COURS',
     date_creation               DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
     date_derniere_modification  DATETIME       NULL DEFAULT NULL,
     cree_par                    BIGINT         NULL,

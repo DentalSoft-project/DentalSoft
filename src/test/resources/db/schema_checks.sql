@@ -45,7 +45,7 @@ BEGIN
 END$$
 DELIMITER ;
 
-CALL test_assert((SELECT COUNT(*) = 30 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'), 'Expected 30 tables');
+CALL test_assert((SELECT COUNT(*) = 37 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'), 'Expected 37 tables');
 CALL test_assert((SELECT COUNT(*) = 3 FROM utilisateurs u JOIN roles r ON r.id_role = u.id_role), 'Expected three seed users with valid roles');
 SET @medecin = (SELECT id_utilisateur FROM utilisateurs WHERE login = 'dr.alami');
 SET @auteur = (SELECT id_utilisateur FROM utilisateurs WHERE login = 'secretaire');

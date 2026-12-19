@@ -9,6 +9,11 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Insets;
 import java.awt.RenderingHints;
+import com.formdev.flatlaf.FlatClientProperties;
+import java.awt.Cursor;
+import java.awt.FlowLayout;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -25,10 +30,14 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JTextField;
 import javax.swing.SwingConstants;
+import ma.dentalsoft.domain.Medecin;
 import ma.dentalsoft.domain.Permission;
 import ma.dentalsoft.domain.Role;
+import ma.dentalsoft.domain.Utilisateur;
 import ma.dentalsoft.session.SessionManager;
+import ma.dentalsoft.ui.components.AvatarBadge;
 import ma.dentalsoft.ui.components.CardPanel;
 import ma.dentalsoft.ui.components.badges.BadgeStyles;
 import ma.dentalsoft.ui.components.badges.StatusBadge;
@@ -47,6 +56,7 @@ import ma.dentalsoft.ui.controllers.StatistiqueController;
 import ma.dentalsoft.ui.controllers.UtilisateurController;
 import ma.dentalsoft.ui.theme.UiColors;
 import ma.dentalsoft.ui.theme.UiTypography;
+import ma.dentalsoft.ui.theme.UserAppearancePrefs;
 
 /** Fenêtre principale après connexion, avec navigation filtrée par rôle. */
 public final class MainPanel extends JPanel {
@@ -92,6 +102,9 @@ public final class MainPanel extends JPanel {
     private final List<Entree> entreesVisibles = new ArrayList<>();
     private final Map<String, JButton> boutonsNavigation = new LinkedHashMap<>();
     private final SessionManager session;
+    private final AvatarBadge avatarEntete = new AvatarBadge(36, true);
+    private final AvatarBadge avatarPied = new AvatarBadge(38, true);
+    private final Runnable ecouteurApparence;
     private String pageCourante;
 
     public MainPanel(
@@ -147,16 +160,36 @@ public final class MainPanel extends JPanel {
             StatistiqueController statistiqueController,
             NotificationController notificationController) {
         this.session = session;
+        if (session.getUtilisateur() != null) {
+            UserAppearancePrefs.appliquerPreferencesUtilisateur(session.getUtilisateur().getLogin());
+        }
+        this.ecouteurApparence = () -> {
+            avatarEntete.setUtilisateur(session.getUtilisateur());
+            avatarPied.setUtilisateur(session.getUtilisateur());
+            revalidate();
+            repaint();
+        };
+        UserAppearancePrefs.addListener(this.ecouteurApparence);
         setLayout(new BorderLayout());
         setBackground(UiColors.BACKGROUND);
         add(creerEntete(session, apresDeconnexion), BorderLayout.NORTH);
 
         menuActions.setLayout(new BoxLayout(menuActions, BoxLayout.Y_AXIS));
         menuActions.setBackground(NAV_BACKGROUND);
-        menuActions.setBorder(BorderFactory.createEmptyBorder(8, 12, 12, 12));
+        menuActions.setBorder(BorderFactory.createEmptyBorder(6, 12, 12, 12));
+        menuActions.add(creerEnteteGroupe(
+                session.aLeRole(Role.ADMIN) ? "ADMINISTRATION" : "CLINIQUE & MON ESPACE"));
+        boolean sectionGestionAjoutee = false;
         for (var entree : entreesPour(session)) {
             if (!session.peut(entree.requise())) {
                 continue;
+            }
+            if (!sectionGestionAjoutee
+                    && !session.aLeRole(Role.ADMIN)
+                    && "CAISSE".equals(entree.cle())) {
+                menuActions.add(Box.createVerticalStrut(6));
+                menuActions.add(creerEnteteGroupe("GESTION DU CABINET"));
+                sectionGestionAjoutee = true;
             }
             entreesVisibles.add(entree);
             contenu.add(creerPage(
@@ -175,38 +208,78 @@ public final class MainPanel extends JPanel {
         naviguerVers(entreesVisibles.isEmpty() ? "PROFIL" : entreesVisibles.get(0).cle());
     }
 
+    private JLabel creerEnteteGroupe(String texte) {
+        JLabel groupe = new JLabel(texte);
+        groupe.setForeground(new Color(0xBFD3E6));
+        groupe.setFont(UiTypography.bold(10));
+        groupe.setAlignmentX(LEFT_ALIGNMENT);
+        groupe.setBorder(BorderFactory.createEmptyBorder(8, 10, 6, 8));
+        return groupe;
+    }
+
     private JPanel creerBarreLaterale(SessionManager session) {
-        JPanel barre = new JPanel(new BorderLayout(0, 12));
+        JPanel barre = new JPanel(new BorderLayout(0, 8));
         barre.setBackground(NAV_BACKGROUND);
-        barre.setPreferredSize(new Dimension(240, 0));
+        barre.setPreferredSize(new Dimension(248, 0));
+
+        JPanel hautBarre = new JPanel();
+        hautBarre.setOpaque(false);
+        hautBarre.setLayout(new BoxLayout(hautBarre, BoxLayout.Y_AXIS));
 
         JPanel marque = new JPanel(new BorderLayout(10, 0));
         marque.setOpaque(false);
-        marque.setBorder(BorderFactory.createEmptyBorder(18, 18, 16, 14));
+        marque.setBorder(BorderFactory.createEmptyBorder(16, 16, 10, 14));
         JLabel monogramme = new JLabel("DS", SwingConstants.CENTER);
         monogramme.setOpaque(true);
         monogramme.setForeground(Color.WHITE);
         monogramme.setBackground(UiColors.ACCENT);
         monogramme.setFont(UiTypography.bold(13));
-        monogramme.setPreferredSize(new Dimension(34, 34));
-        JLabel nomCabinet = new JLabel("<html><b>YOU SMILE</b><br>"
-                + "<font size='3'>DentalSoft · Cabinet dentaire</font></html>");
+        monogramme.setPreferredSize(new Dimension(36, 36));
+
+        JPanel marqueTexte = new JPanel(new BorderLayout(6, 0));
+        marqueTexte.setOpaque(false);
+        JLabel nomCabinet = new JLabel("<html><b>DentalSoft</b><br>"
+                + "<font size='2' color='#C4D5E3'>Cabinet Management Suite</font></html>");
         nomCabinet.setForeground(Color.WHITE);
         nomCabinet.setFont(UiTypography.body());
-        marque.add(monogramme, BorderLayout.WEST);
-        marque.add(nomCabinet, BorderLayout.CENTER);
+        StatusBadge badgePro = new StatusBadge("PRO", BadgeStyles.SUCCESS);
+        JPanel wrapPro = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 2));
+        wrapPro.setOpaque(false);
+        wrapPro.add(badgePro);
+        marqueTexte.add(nomCabinet, BorderLayout.CENTER);
+        marqueTexte.add(wrapPro, BorderLayout.EAST);
 
-        JLabel groupe = new JLabel(session.aLeRole(Role.ADMIN) ? "ADMINISTRATION" : "MON ESPACE");
-        groupe.setForeground(new Color(0xC4D5E3));
-        groupe.setFont(UiTypography.bold(11));
-        groupe.setBorder(BorderFactory.createEmptyBorder(8, 14, 5, 8));
-        menuActions.add(groupe);
+        marque.add(monogramme, BorderLayout.WEST);
+        marque.add(marqueTexte, BorderLayout.CENTER);
+
+        JPanel pillCabinet = new JPanel(new BorderLayout(8, 0));
+        pillCabinet.setBackground(new Color(0x285B86));
+        pillCabinet.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createEmptyBorder(0, 14, 8, 14),
+                BorderFactory.createCompoundBorder(
+                        BorderFactory.createLineBorder(new Color(0x3D6F99), 1, true),
+                        BorderFactory.createEmptyBorder(6, 10, 6, 10))));
+        pillCabinet.setOpaque(false);
+        JLabel lblCabinet = new JLabel("Cabinet YOU SMILE · Casa");
+        lblCabinet.setForeground(new Color(0xE8F1F8));
+        lblCabinet.setFont(UiTypography.bold(11));
+        lblCabinet.setOpaque(true);
+        lblCabinet.setBackground(new Color(0x285B86));
+        lblCabinet.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
+        JPanel wrapCabinet = new JPanel(new BorderLayout());
+        wrapCabinet.setOpaque(false);
+        wrapCabinet.setBorder(BorderFactory.createEmptyBorder(0, 14, 6, 14));
+        wrapCabinet.add(lblCabinet, BorderLayout.CENTER);
+
+        hautBarre.add(marque);
+        hautBarre.add(wrapCabinet);
+
         JScrollPane navigation = new JScrollPane(menuActions);
         navigation.setBorder(BorderFactory.createEmptyBorder());
         navigation.getViewport().setBackground(NAV_BACKGROUND);
         navigation.getVerticalScrollBar().setUnitIncrement(16);
 
-        barre.add(marque, BorderLayout.NORTH);
+        barre.add(hautBarre, BorderLayout.NORTH);
         barre.add(navigation, BorderLayout.CENTER);
         barre.add(creerPiedMenu(session), BorderLayout.SOUTH);
         return barre;
@@ -237,25 +310,47 @@ public final class MainPanel extends JPanel {
                 BorderFactory.createMatteBorder(1, 0, 0, 0, new Color(0x426B8D)),
                 BorderFactory.createEmptyBorder(12, 14, 14, 14)));
 
+        avatarPied.setUtilisateur(utilisateur);
+        JPanel carteUser = new JPanel(new BorderLayout(10, 0));
+        carteUser.setOpaque(false);
+        carteUser.setAlignmentX(LEFT_ALIGNMENT);
+        carteUser.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        carteUser.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                naviguerVers("PROFIL");
+            }
+        });
+
+        JPanel infos = new JPanel();
+        infos.setOpaque(false);
+        infos.setLayout(new BoxLayout(infos, BoxLayout.Y_AXIS));
         JLabel nom = new JLabel(utilisateur.getNomComplet());
         nom.setFont(UiTypography.bold(13));
         nom.setForeground(Color.WHITE);
-        StatusBadge statut = new StatusBadge(
-                utilisateur.isActif() ? "En ligne" : "Inactif",
-                utilisateur.isActif() ? BadgeStyles.SUCCESS : BadgeStyles.NEUTRAL);
-        JButton profil = ButtonFactory.create("Mon profil", ButtonStyles.OUTLINED);
+        JLabel sousRole = new JLabel((utilisateur.isActif() ? "● En ligne · " : "○ Inactif · ")
+                + utilisateur.getRole().getLibelle());
+        sousRole.setFont(UiTypography.caption());
+        sousRole.setForeground(new Color(0xA7F3D0));
+        infos.add(nom);
+        infos.add(Box.createVerticalStrut(2));
+        infos.add(sousRole);
+
+        carteUser.add(avatarPied, BorderLayout.WEST);
+        carteUser.add(infos, BorderLayout.CENTER);
+
+        JButton profil = ButtonFactory.create("Mon profil & Photo", ButtonStyles.OUTLINED);
         profil.setIcon(new NavigationIcon("PROFIL"));
         profil.setIconTextGap(12);
         profil.setMargin(new Insets(8, 12, 8, 12));
-        profil.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42));
+        profil.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
         styleBoutonNavigation(profil, false);
         profil.setAlignmentX(LEFT_ALIGNMENT);
         profil.addActionListener(e -> naviguerVers("PROFIL"));
         boutonsNavigation.put("PROFIL", profil);
-        pied.add(nom);
-        pied.add(Box.createVerticalStrut(5));
-        pied.add(statut);
-        pied.add(Box.createVerticalStrut(8));
+
+        pied.add(carteUser);
+        pied.add(Box.createVerticalStrut(10));
         pied.add(profil);
         return pied;
     }
@@ -290,31 +385,92 @@ public final class MainPanel extends JPanel {
     }
 
     private JPanel creerEntete(SessionManager session, Runnable apresDeconnexion) {
-        JPanel entete = new JPanel(new BorderLayout(18, 0));
+        Utilisateur utilisateur = session.getUtilisateur();
+        JPanel entete = new JPanel(new BorderLayout(16, 0));
         entete.setBackground(UiColors.SURFACE);
         entete.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 1, 0, UiColors.BORDER),
                 BorderFactory.createEmptyBorder(10, 20, 10, 18)));
 
-        JLabel titre = new JLabel("YOU SMILE");
-        titre.setForeground(UiColors.PRIMARY);
-        titre.setFont(UiTypography.bold(16));
-        entete.add(titre, BorderLayout.WEST);
-
+        // Gauche : fil d'Ariane + recherche rapide globale (style maquette)
+        JPanel gauche = new JPanel(new BorderLayout(16, 0));
+        gauche.setOpaque(false);
         filAriane.setForeground(UiColors.SECONDARY);
         filAriane.setFont(UiTypography.caption());
-        entete.add(filAriane, BorderLayout.CENTER);
+        gauche.add(filAriane, BorderLayout.WEST);
 
-        JPanel droite = new JPanel(new BorderLayout(12, 0));
+        JTextField rechercheGlobale = new JTextField(22);
+        rechercheGlobale.putClientProperty(
+                FlatClientProperties.PLACEHOLDER_TEXT,
+                "Rechercher un module (patient, agenda, caisse, profil)…");
+        rechercheGlobale.addActionListener(e -> naviguerDepuisRechercheRapide(rechercheGlobale.getText()));
+        JPanel wrapSearch = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        wrapSearch.setOpaque(false);
+        wrapSearch.add(rechercheGlobale);
+        gauche.add(wrapSearch, BorderLayout.CENTER);
+        entete.add(gauche, BorderLayout.CENTER);
+
+        // Droite : badge Vue métier + bloc Avatar cliquable + Déconnexion
+        JPanel droite = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
         droite.setOpaque(false);
-        StatusBadge role = new StatusBadge(session.getUtilisateur().getRole().getLibelle(),
-                BadgeStyles.INFO);
+        String libelleVue = switch (utilisateur.getRole().getCode()) {
+            case Role.MEDECIN -> "● Vue Praticien Dentaire";
+            case Role.SECRETAIRE -> "● Vue Secrétariat Médical";
+            default -> "● Vue Administration";
+        };
+        StatusBadge badgeVue = new StatusBadge(libelleVue, BadgeStyles.SUCCESS);
+
+        avatarEntete.setUtilisateur(utilisateur);
+        JPanel blocProfil = new JPanel(new BorderLayout(8, 0));
+        blocProfil.setOpaque(false);
+        blocProfil.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        blocProfil.setToolTipText("Ouvrir mon profil et changer ma photo");
+        blocProfil.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                naviguerVers("PROFIL");
+            }
+        });
+        String titreNom = utilisateur instanceof Medecin
+                ? "Dr. " + utilisateur.getNomComplet()
+                : utilisateur.getNomComplet();
+        String sousTitre = utilisateur instanceof Medecin med && med.getSpecialite() != null
+                ? med.getSpecialite()
+                : utilisateur.getRole().getLibelle();
+        JLabel identite = new JLabel("<html><b>" + titreNom + "</b><br>"
+                + "<font size='2' color='#64748B'>" + sousTitre + "</font></html>");
+        identite.setFont(UiTypography.caption());
+        identite.setForeground(UiColors.TEXT);
+        blocProfil.add(avatarEntete, BorderLayout.WEST);
+        blocProfil.add(identite, BorderLayout.CENTER);
+
         JButton deconnexion = ButtonFactory.create("Déconnexion", ButtonStyles.OUTLINED);
-        deconnexion.addActionListener(e -> apresDeconnexion.run());
-        droite.add(role, BorderLayout.CENTER);
-        droite.add(deconnexion, BorderLayout.EAST);
+        deconnexion.addActionListener(e -> {
+            UserAppearancePrefs.removeListener(ecouteurApparence);
+            apresDeconnexion.run();
+        });
+        droite.add(badgeVue);
+        droite.add(blocProfil);
+        droite.add(deconnexion);
         entete.add(droite, BorderLayout.EAST);
         return entete;
+    }
+
+    private void naviguerDepuisRechercheRapide(String saisie) {
+        if (saisie == null || saisie.isBlank()) {
+            return;
+        }
+        String q = saisie.trim().toLowerCase();
+        if (q.contains("profil") || q.contains("photo") || q.contains("theme")) {
+            naviguerVers("PROFIL");
+            return;
+        }
+        for (Entree e : entreesVisibles) {
+            if (e.libelle().toLowerCase().contains(q) || e.cle().toLowerCase().contains(q)) {
+                naviguerVers(e.cle());
+                return;
+            }
+        }
     }
 
     private void styleBoutonNavigation(JButton bouton, boolean actif) {

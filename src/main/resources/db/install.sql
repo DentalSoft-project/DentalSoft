@@ -25,3 +25,4 @@ SOURCE src/main/resources/db/schema/11_vues_financieres.sql;
 SOURCE src/main/resources/db/schema/12_audit_sessions.sql;
 SOURCE src/main/resources/db/schema/12_audit_sauvegarde.sql;
 SOURCE src/main/resources/db/schema/12_lignes_facture.sql;
+SOURCE src/main/resources/db/schema/13_modules_cliniques.sql;
