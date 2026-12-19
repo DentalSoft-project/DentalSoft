@@ -36,6 +36,10 @@ import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcOrdonnanceRepository;
 import ma.dentalsoft.service.CertificatMedicalService;
 import ma.dentalsoft.service.MedicamentService;
 import ma.dentalsoft.service.OrdonnanceService;
+import ma.dentalsoft.repository.api.RendezVousRepository;
+import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcRendezVousRepository;
+import ma.dentalsoft.service.api.RendezVousService;
+import ma.dentalsoft.service.impl.RendezVousServiceImpl;
 
 /**
  * Factory + Singleton : crée les composants (repositories, services) à partir des noms de classes
@@ -123,6 +127,13 @@ public final class ApplicationContext {
                     SessionManager.getInstance());
             beans.put(UtilisateurService.class, utilisateurService);
             beans.put(UtilisateurServiceImpl.class, utilisateurService);
+
+            var rendezVousRepository = new JdbcRendezVousRepository();
+            var rendezVousService = new RendezVousServiceImpl(rendezVousRepository);
+            beans.put(RendezVousRepository.class, rendezVousRepository);
+            beans.put(JdbcRendezVousRepository.class, rendezVousRepository);
+            beans.put(RendezVousService.class, rendezVousService);
+            beans.put(RendezVousServiceImpl.class, rendezVousService);
         } catch (IllegalStateException e) {
             fermerConnexion();
             throw e;
@@ -209,6 +220,10 @@ public final class ApplicationContext {
 
     public TransactionManager getTransactionManager() {
         return getBean(TransactionManager.class);
+    }
+
+    public RendezVousService getRendezVousService() {
+        return getBean(RendezVousService.class);
     }
 
     private Properties chargerProprietes() throws IOException {

@@ -34,7 +34,10 @@ import ma.dentalsoft.ui.components.badges.BadgeStyles;
 import ma.dentalsoft.ui.components.badges.StatusBadge;
 import ma.dentalsoft.ui.components.buttons.ButtonFactory;
 import ma.dentalsoft.ui.components.buttons.ButtonStyles;
+import ma.dentalsoft.ui.controllers.AgendaController;
+import ma.dentalsoft.ui.controllers.IndisponibiliteController;
 import ma.dentalsoft.ui.controllers.PatientController;
+import ma.dentalsoft.ui.controllers.RendezVousController;
 import ma.dentalsoft.ui.controllers.RoleManagementController;
 import ma.dentalsoft.ui.controllers.SessionAuditController;
 import ma.dentalsoft.ui.controllers.UtilisateurController;
@@ -104,6 +107,21 @@ public final class MainPanel extends JPanel {
             RoleManagementController roleManagementController,
             SessionAuditController sessionAuditController,
             PatientController patientController) {
+        this(session, apresDeconnexion, utilisateurController,
+                roleManagementController, sessionAuditController, patientController,
+                null, null, null);
+    }
+
+    public MainPanel(
+            SessionManager session,
+            Runnable apresDeconnexion,
+            UtilisateurController utilisateurController,
+            RoleManagementController roleManagementController,
+            SessionAuditController sessionAuditController,
+            PatientController patientController,
+            RendezVousController rendezVousController,
+            AgendaController agendaController,
+            IndisponibiliteController indisponibiliteController) {
         this.session = session;
         setLayout(new BorderLayout());
         setBackground(UiColors.BACKGROUND);
@@ -119,7 +137,8 @@ public final class MainPanel extends JPanel {
             entreesVisibles.add(entree);
             contenu.add(creerPage(
                     entree, session, utilisateurController,
-                    roleManagementController, sessionAuditController, patientController),
+                    roleManagementController, sessionAuditController, patientController,
+                    rendezVousController, agendaController, indisponibiliteController),
                     entree.cle());
             ajouterBoutonNavigation(entree);
         }
@@ -381,7 +400,13 @@ public final class MainPanel extends JPanel {
             Entree entree, SessionManager session, UtilisateurController utilisateurController,
             RoleManagementController roleManagementController,
             SessionAuditController sessionAuditController,
-            PatientController patientController) {
+            PatientController patientController,
+            RendezVousController rendezVousController,
+            AgendaController agendaController,
+            IndisponibiliteController indisponibiliteController) {
+        Long medecinId = session.aLeRole(Role.MEDECIN) && session.getUtilisateur() != null
+                ? session.getUtilisateur().getIdUtilisateur()
+                : null;
         return switch (entree.cle()) {
             case "ACCUEIL" -> texteCentre("Bienvenue, "
                     + session.getUtilisateur().getPrenom() + " !");
@@ -397,6 +422,14 @@ public final class MainPanel extends JPanel {
             case "PATIENTS" -> patientController == null
                     ? texteCentre("Module « Patients » indisponible.")
                     : new PatientPanel(patientController);
+            case "RDV" -> rendezVousController == null
+                    ? texteCentre("Module « Rendez-vous » indisponible.")
+                    : securise(() -> new RendezVousPanel(
+                            rendezVousController, session, medecinId, () -> naviguerVers("AGENDA")));
+            case "AGENDA" -> agendaController == null
+                    ? texteCentre("Module « Agenda » indisponible.")
+                    : securise(() -> new AgendaPanel(
+                            agendaController, indisponibiliteController, session, medecinId));
             case "CONSULTATIONS" -> patientController == null
                     ? texteCentre("Module « Consultations » indisponible.")
                     : new EspaceCliniquePanel(

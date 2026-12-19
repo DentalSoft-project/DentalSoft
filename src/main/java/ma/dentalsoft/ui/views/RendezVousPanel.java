@@ -1,69 +1,163 @@
 package ma.dentalsoft.ui.views;
 
+import ma.dentalsoft.domain.Permission;
+import ma.dentalsoft.domain.Role;
+import ma.dentalsoft.domain.Utilisateur;
+import ma.dentalsoft.dto.MedecinOptionDTO;
 import ma.dentalsoft.dto.RendezVousRow;
-import ma.dentalsoft.service.api.RendezVousService;
+import ma.dentalsoft.session.SessionManager;
+import ma.dentalsoft.ui.components.CardPanel;
+import ma.dentalsoft.ui.components.buttons.ButtonFactory;
+import ma.dentalsoft.ui.components.buttons.ButtonStyles;
+import ma.dentalsoft.ui.components.tables.TableStyler;
 import ma.dentalsoft.ui.controllers.RendezVousController;
+import ma.dentalsoft.ui.theme.UiColors;
+import ma.dentalsoft.ui.theme.UiTypography;
 
-import javax.swing.*;
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.DefaultComboBoxModel;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
+import javax.swing.ListSelectionModel;
+import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
 import javax.swing.table.DefaultTableModel;
-import java.awt.*;
+import java.awt.BorderLayout;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.GridLayout;
+import java.sql.SQLException;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.TemporalAdjusters;
 import java.util.List;
+import java.util.Objects;
+import java.util.concurrent.ExecutionException;
 
 /**
- * Panneau de gestion des rendez-vous.
- * Affiche la liste des RDV dans un tableau et permet de changer les statuts.
+ * Panneau de gestion des rendez-vous : liste filtrée par médecin/période,
+ * planification, confirmation, arrivée, annulation, bascule vers AgendaFX et démarrage de consultation.
  */
 public class RendezVousPanel extends JPanel {
 
-    private final RendezVousController controller;
-    private final Long medecinId; // Pour l'instant, on filtre par médecin
+    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
-    // Composants
+    private final RendezVousController controller;
+    private final SessionManager session;
+    private final Long medecinInitial;
+    private final Runnable ouvrirAgendaAction;
+
+    private final DefaultComboBoxModel<MedecinOptionDTO> modeleMedecins = new DefaultComboBoxModel<>();
+    private final JComboBox<MedecinOptionDTO> cmbMedecin = new JComboBox<>(modeleMedecins);
+    private final JComboBox<String> cmbPeriode = new JComboBox<>(
+            new String[]{"Ce mois", "Cette semaine", "Aujourd'hui"});
+
     private JTable tableRdv;
     private DefaultTableModel tableModel;
-    private JButton btnNouveau; // <-- AJOUTÉ
+    private JButton btnNouveau;
     private JButton btnRafraichir;
     private JButton btnConfirmer;
     private JButton btnAnnuler;
     private JButton btnMarquerArrivee;
+    private JButton btnDemarrerConsultation;
+    private JButton btnVoirAgenda;
     private JLabel lblInfo;
 
-    // Données
-    private List<RendezVousRow> rdvList;
-    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+    private List<RendezVousRow> rdvList = List.of();
+    private boolean selectionMedecinActive;
 
     public RendezVousPanel(RendezVousController controller, Long medecinId) {
-        this.controller = controller;
-        this.medecinId = medecinId;
+        this(controller, SessionManager.getInstance(), medecinId, null);
+    }
+
+    public RendezVousPanel(
+            RendezVousController controller,
+            SessionManager session,
+            Long medecinId,
+            Runnable ouvrirAgendaAction) {
+        this.controller = Objects.requireNonNull(controller, "controller");
+        this.session = Objects.requireNonNull(session, "session");
+        this.medecinInitial = medecinId;
+        this.ouvrirAgendaAction = ouvrirAgendaAction;
         initComponents();
-        chargerDonnees();
+        chargerMedecins();
     }
 
     private void initComponents() {
-        setLayout(new BorderLayout(10, 10));
-        setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        setLayout(new BorderLayout(0, 14));
+        setBackground(UiColors.BACKGROUND);
+        setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
 
-        // --- Barre d'outils ---
-        JPanel panelHaut = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 5));
+        JLabel titre = new JLabel("Gestion des rendez-vous");
+        titre.setFont(UiTypography.pageTitle());
+        titre.setForeground(UiColors.PRIMARY);
+        JLabel sousTitre = new JLabel("Planification, confirmation, arrivée patient et suivi des créneaux.");
+        sousTitre.setFont(UiTypography.body());
+        sousTitre.setForeground(UiColors.SECONDARY);
+        JPanel titres = new JPanel(new GridLayout(2, 1, 0, 2));
+        titres.setOpaque(false);
+        titres.add(titre);
+        titres.add(sousTitre);
 
-        btnNouveau = new JButton("Nouveau RDV"); // <-- AJOUTÉ
-        btnRafraichir = new JButton("Rafraîchir");
-        btnConfirmer = new JButton("Confirmer");
-        btnAnnuler = new JButton("Annuler");
-        btnMarquerArrivee = new JButton("Marquer arrivée");
-        lblInfo = new JLabel("Chargement...");
+        CardPanel barreOutils = new CardPanel(new BorderLayout(0, 8));
+        JPanel filtres = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
+        filtres.setOpaque(false);
+        filtres.add(new JLabel("Médecin :"));
+        cmbMedecin.setPreferredSize(new Dimension(240, 32));
+        filtres.add(cmbMedecin);
+        filtres.add(new JLabel("Période :"));
+        filtres.add(cmbPeriode);
+        btnRafraichir = ButtonFactory.create("Rafraîchir", ButtonStyles.SECONDARY);
+        filtres.add(btnRafraichir);
 
-        panelHaut.add(btnNouveau); // <-- AJOUTÉ
-        panelHaut.add(btnRafraichir);
-        panelHaut.add(btnConfirmer);
-        panelHaut.add(btnAnnuler);
-        panelHaut.add(btnMarquerArrivee);
-        panelHaut.add(Box.createHorizontalStrut(20));
-        panelHaut.add(lblInfo);
+        lblInfo = new JLabel("Chargement…");
+        lblInfo.setFont(UiTypography.caption());
+        lblInfo.setForeground(UiColors.SECONDARY);
+        filtres.add(Box.createHorizontalStrut(12));
+        filtres.add(lblInfo);
 
-        // --- Tableau ---
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
+        actions.setOpaque(false);
+        btnNouveau = ButtonFactory.create("Nouveau RDV", ButtonStyles.PRIMARY);
+        btnConfirmer = ButtonFactory.create("Confirmer", ButtonStyles.OUTLINED);
+        btnMarquerArrivee = ButtonFactory.create("Marquer arrivée", ButtonStyles.OUTLINED);
+        btnAnnuler = ButtonFactory.create("Annuler", ButtonStyles.DANGER);
+        btnDemarrerConsultation = ButtonFactory.create("Démarrer consultation", ButtonStyles.PRIMARY);
+        btnVoirAgenda = ButtonFactory.create("AgendaFX", ButtonStyles.OUTLINED);
+
+        btnNouveau.setEnabled(session.peut(Permission.RDV_CREER));
+        btnConfirmer.setEnabled(false);
+        btnMarquerArrivee.setEnabled(false);
+        btnAnnuler.setEnabled(false);
+        btnDemarrerConsultation.setVisible(
+                session.peut(Permission.CONSULTATIONS_CREER) && session.aLeRole(Role.MEDECIN));
+        btnDemarrerConsultation.setEnabled(false);
+        btnVoirAgenda.setVisible(ouvrirAgendaAction != null && session.peut(Permission.AGENDA_CONSULTER));
+
+        actions.add(btnNouveau);
+        actions.add(btnConfirmer);
+        actions.add(btnMarquerArrivee);
+        actions.add(btnAnnuler);
+        actions.add(btnDemarrerConsultation);
+        actions.add(btnVoirAgenda);
+
+        barreOutils.add(filtres, BorderLayout.NORTH);
+        barreOutils.add(actions, BorderLayout.SOUTH);
+
+        JPanel nord = new JPanel(new BorderLayout(0, 10));
+        nord.setOpaque(false);
+        nord.add(titres, BorderLayout.NORTH);
+        nord.add(barreOutils, BorderLayout.CENTER);
+        add(nord, BorderLayout.NORTH);
+
         String[] colonnes = {"ID", "Patient", "Médecin", "Début", "Fin", "Motif", "Statut"};
         tableModel = new DefaultTableModel(colonnes, 0) {
             @Override
@@ -73,89 +167,211 @@ public class RendezVousPanel extends JPanel {
         };
         tableRdv = new JTable(tableModel);
         tableRdv.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        JScrollPane scrollPane = new JScrollPane(tableRdv);
+        TableStyler.applyTo(tableRdv);
 
-        // --- Ajout ---
-        add(panelHaut, BorderLayout.NORTH);
-        add(scrollPane, BorderLayout.CENTER);
+        CardPanel carteTableau = new CardPanel(new BorderLayout());
+        carteTableau.add(new JScrollPane(tableRdv), BorderLayout.CENTER);
+        add(carteTableau, BorderLayout.CENTER);
 
-        // --- Écouteurs ---
-
-        // Écouteur pour le bouton Nouveau RDV
-        btnNouveau.addActionListener(e -> {
-            // Récupérer le service depuis le contrôleur
-            RendezVousService service = controller.getService();
-
-            // Ouvrir le dialogue
-            // TODO: Remplacer 1L par le vrai ID du dossier patient sélectionné
-            RendezVousDialog dialog = new RendezVousDialog(
-                    (JFrame) SwingUtilities.getWindowAncestor(this),
-                    service,
-                    medecinId,
-                    1L
-            );
-            dialog.setVisible(true);
-
-            // Rafraîchir après la fermeture du dialogue
-            chargerDonnees();
-        });
-
-        btnRafraichir.addActionListener(e -> chargerDonnees());
-
-        btnConfirmer.addActionListener(e -> {
-            int row = tableRdv.getSelectedRow();
-            if (row == -1) {
-                JOptionPane.showMessageDialog(this, "Sélectionnez un RDV.", "Attention", JOptionPane.WARNING_MESSAGE);
-                return;
-            }
-            Long rdvId = (Long) tableModel.getValueAt(row, 0);
-            controller.changerStatut(rdvId, "CONFIRME");
-            chargerDonnees();
-        });
-
-        btnAnnuler.addActionListener(e -> {
-            int row = tableRdv.getSelectedRow();
-            if (row == -1) {
-                JOptionPane.showMessageDialog(this, "Sélectionnez un RDV.", "Attention", JOptionPane.WARNING_MESSAGE);
-                return;
-            }
-            Long rdvId = (Long) tableModel.getValueAt(row, 0);
-            int confirm = JOptionPane.showConfirmDialog(this,
-                    "Voulez-vous vraiment annuler ce RDV ?", "Confirmation", JOptionPane.YES_NO_OPTION);
-            if (confirm == JOptionPane.YES_OPTION) {
-                controller.changerStatut(rdvId, "ANNULE");
+        cmbMedecin.addActionListener(e -> {
+            if (selectionMedecinActive) {
                 chargerDonnees();
             }
         });
-
-        btnMarquerArrivee.addActionListener(e -> {
-            int row = tableRdv.getSelectedRow();
-            if (row == -1) {
-                JOptionPane.showMessageDialog(this, "Sélectionnez un RDV.", "Attention", JOptionPane.WARNING_MESSAGE);
-                return;
+        cmbPeriode.addActionListener(e -> chargerDonnees());
+        tableRdv.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                actualiserBoutonsSelection();
             }
-            Long rdvId = (Long) tableModel.getValueAt(row, 0);
-            controller.marquerArrivee(rdvId);
-            chargerDonnees();
         });
+
+        btnNouveau.addActionListener(e -> ouvrirNouveauRdv());
+        btnRafraichir.addActionListener(e -> chargerDonnees());
+        btnConfirmer.addActionListener(e -> executerSurSelection("CONFIRME", false));
+        btnMarquerArrivee.addActionListener(e -> executerSurSelection(null, true));
+        btnAnnuler.addActionListener(e -> annulerSelection());
+        btnDemarrerConsultation.addActionListener(e -> demarrerConsultationSelectionnee());
+        if (ouvrirAgendaAction != null) {
+            btnVoirAgenda.addActionListener(e -> ouvrirAgendaAction.run());
+        }
+    }
+
+    private void chargerMedecins() {
+        new SwingWorker<List<MedecinOptionDTO>, Void>() {
+            @Override
+            protected List<MedecinOptionDTO> doInBackground() throws Exception {
+                return controller.listerMedecinsActifs();
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    List<MedecinOptionDTO> medecins = get();
+                    selectionMedecinActive = false;
+                    modeleMedecins.removeAllElements();
+                    Long cibleId = medecinInitial;
+                    if (cibleId == null && session.aLeRole(Role.MEDECIN) && session.getUtilisateur() != null) {
+                        cibleId = session.getUtilisateur().getIdUtilisateur();
+                    }
+                    for (MedecinOptionDTO m : medecins) {
+                        modeleMedecins.addElement(m);
+                        if (cibleId != null && cibleId.equals(m.id())) {
+                            modeleMedecins.setSelectedItem(m);
+                        }
+                    }
+                    selectionMedecinActive = true;
+                    chargerDonnees();
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                } catch (ExecutionException ex) {
+                    lblInfo.setText("Impossible de charger les médecins.");
+                    afficherErreur(ex.getCause());
+                }
+            }
+        }.execute();
+    }
+
+    private RendezVousRow rdvSelectionne() {
+        int row = tableRdv.getSelectedRow();
+        if (row < 0) {
+            return null;
+        }
+        int modelRow = tableRdv.convertRowIndexToModel(row);
+        return modelRow >= 0 && modelRow < rdvList.size() ? rdvList.get(modelRow) : null;
+    }
+
+    private void actualiserBoutonsSelection() {
+        RendezVousRow rdv = rdvSelectionne();
+        boolean selection = rdv != null;
+        boolean modifiable = selection && session.peut(Permission.RDV_MODIFIER) && !"ANNULE".equals(rdv.getStatut());
+        btnConfirmer.setEnabled(modifiable && !"CONFIRME".equals(rdv.getStatut()));
+        btnMarquerArrivee.setEnabled(modifiable);
+        btnAnnuler.setEnabled(modifiable);
+        btnDemarrerConsultation.setEnabled(
+                selection
+                        && session.peut(Permission.CONSULTATIONS_CREER)
+                        && session.aLeRole(Role.MEDECIN)
+                        && rdv.getDossierId() != null
+                        && !"ANNULE".equals(rdv.getStatut()));
+    }
+
+    private void ouvrirNouveauRdv() {
+        MedecinOptionDTO medecin = (MedecinOptionDTO) cmbMedecin.getSelectedItem();
+        Long medecinId = medecin != null ? medecin.id() : medecinInitial;
+        RendezVousDialog dialog = new RendezVousDialog(
+                SwingUtilities.getWindowAncestor(this),
+                controller.getService(),
+                medecinId,
+                null,
+                null,
+                null);
+        dialog.setVisible(true);
+        if (dialog.isEnregistre()) {
+            chargerDonnees();
+        }
+    }
+
+    private void annulerSelection() {
+        RendezVousRow rdv = rdvSelectionne();
+        if (rdv == null) {
+            return;
+        }
+        int confirm = JOptionPane.showConfirmDialog(this,
+                "Voulez-vous vraiment annuler ce RDV ?", "Confirmation", JOptionPane.YES_NO_OPTION);
+        if (confirm == JOptionPane.YES_OPTION) {
+            executerSurSelection("ANNULE", false);
+        }
+    }
+
+    private void executerSurSelection(String nouveauStatut, boolean marquerArrivee) {
+        RendezVousRow rdv = rdvSelectionne();
+        if (rdv == null) {
+            JOptionPane.showMessageDialog(this, "Sélectionnez un RDV.", "Attention", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        new SwingWorker<Void, Void>() {
+            @Override
+            protected Void doInBackground() throws Exception {
+                if (marquerArrivee) {
+                    controller.marquerArrivee(rdv.getId());
+                } else {
+                    controller.changerStatut(rdv.getId(), nouveauStatut);
+                }
+                return null;
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    get();
+                    chargerDonnees();
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                } catch (ExecutionException ex) {
+                    afficherErreur(ex.getCause());
+                }
+            }
+        }.execute();
+    }
+
+    private void demarrerConsultationSelectionnee() {
+        RendezVousRow rdv = rdvSelectionne();
+        Utilisateur utilisateur = session.getUtilisateur();
+        if (rdv == null || utilisateur == null || rdv.getDossierId() == null) {
+            return;
+        }
+        try {
+            ConsultationPanel panel = new ConsultationPanel(
+                    rdv.getDossierId(), utilisateur.getIdUtilisateur(), rdv.getId());
+            JFrame fenetre = new JFrame("DentalSoft — Consultation (RDV #" + rdv.getId() + ")");
+            fenetre.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+            fenetre.setSize(1050, 760);
+            fenetre.setLocationRelativeTo(this);
+            fenetre.setContentPane(panel);
+            fenetre.setVisible(true);
+        } catch (SQLException | RuntimeException ex) {
+            afficherErreur(ex);
+        }
     }
 
     private void chargerDonnees() {
-        lblInfo.setText("Chargement...");
+        MedecinOptionDTO medecin = (MedecinOptionDTO) cmbMedecin.getSelectedItem();
+        if (medecin == null) {
+            tableModel.setRowCount(0);
+            rdvList = List.of();
+            lblInfo.setText("Aucun médecin sélectionné.");
+            actualiserBoutonsSelection();
+            return;
+        }
+
+        LocalDate aujourdHui = LocalDate.now();
+        String filtre = (String) cmbPeriode.getSelectedItem();
+        LocalDate debut;
+        LocalDate fin;
+        if ("Aujourd'hui".equals(filtre)) {
+            debut = aujourdHui;
+            fin = aujourdHui;
+        } else if ("Cette semaine".equals(filtre)) {
+            debut = aujourdHui.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+            fin = debut.plusDays(6);
+        } else {
+            debut = aujourdHui.withDayOfMonth(1);
+            fin = debut.plusMonths(1).minusDays(1);
+        }
+
+        lblInfo.setText("Chargement…");
         btnRafraichir.setEnabled(false);
+        Long medecinId = medecin.id();
 
-        // Pour l'instant, on charge les RDV du mois en cours
-        LocalDate debut = LocalDate.now().withDayOfMonth(1);
-        LocalDate fin = debut.plusMonths(1).minusDays(1);
-
-        SwingWorker<List<RendezVousRow>, Void> worker = new SwingWorker<>() {
+        new SwingWorker<List<RendezVousRow>, Void>() {
             @Override
-            protected List<RendezVousRow> doInBackground() {
+            protected List<RendezVousRow> doInBackground() throws Exception {
                 return controller.chargerRendezVous(medecinId, debut, fin);
             }
 
             @Override
             protected void done() {
+                btnRafraichir.setEnabled(true);
                 try {
                     rdvList = get();
                     tableModel.setRowCount(0);
@@ -166,20 +382,26 @@ public class RendezVousPanel extends JPanel {
                                 r.getNomMedecin(),
                                 r.getDebut().format(DATE_FORMAT),
                                 r.getFin().format(DATE_FORMAT),
-                                r.getMotif(),
+                                r.getMotif() == null ? "—" : r.getMotif(),
                                 r.getStatut()
                         });
                     }
                     lblInfo.setText(rdvList.size() + " RDV(s) trouvé(s).");
-                } catch (Exception e) {
+                    actualiserBoutonsSelection();
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                } catch (ExecutionException ex) {
                     lblInfo.setText("Erreur de chargement.");
-                    JOptionPane.showMessageDialog(RendezVousPanel.this,
-                            "Erreur : " + e.getMessage(), "Erreur", JOptionPane.ERROR_MESSAGE);
-                } finally {
-                    btnRafraichir.setEnabled(true);
+                    afficherErreur(ex.getCause());
                 }
             }
-        };
-        worker.execute();
+        }.execute();
+    }
+
+    private void afficherErreur(Throwable cause) {
+        String message = cause == null || cause.getMessage() == null || cause.getMessage().isBlank()
+                ? "Une erreur est survenue."
+                : cause.getMessage();
+        JOptionPane.showMessageDialog(this, message, "Erreur RDV", JOptionPane.ERROR_MESSAGE);
     }
 }

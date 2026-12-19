@@ -18,6 +18,8 @@
     <oracle.version>23.5.0.24.07</oracle.version>
     <flatlaf.version>3.7.2</flatlaf.version>
     <junit.version>5.10.2</junit.version>
+    <javafx.version>17.0.13</javafx.version>
+    <jfxtras.agenda.version>17-r1</jfxtras.agenda.version>
   </properties>
 
   <dependencies>
@@ -25,6 +27,21 @@
       <groupId>com.formdev</groupId>
       <artifactId>flatlaf</artifactId>
       <version>${flatlaf.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.openjfx</groupId>
+      <artifactId>javafx-controls</artifactId>
+      <version>${javafx.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.openjfx</groupId>
+      <artifactId>javafx-swing</artifactId>
+      <version>${javafx.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.jfxtras</groupId>
+      <artifactId>jfxtras-agenda</artifactId>
+      <version>${jfxtras.agenda.version}</version>
     </dependency>
     <dependency>
       <groupId>org.projectlombok</groupId>

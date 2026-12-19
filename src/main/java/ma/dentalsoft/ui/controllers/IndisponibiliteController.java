@@ -1,38 +1,39 @@
 package ma.dentalsoft.ui.controllers;
 
+import ma.dentalsoft.dto.JourIndisponibleDTO;
+import ma.dentalsoft.exceptions.DentalSoftException;
 import ma.dentalsoft.service.api.RendezVousService;
+
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Objects;
+import java.util.function.Supplier;
 
 /**
  * Contrôleur pour la gestion des indisponibilités (jours bloqués).
  */
 public class IndisponibiliteController {
 
-    private final RendezVousService service;
+    private final Supplier<RendezVousService> serviceProvider;
 
     public IndisponibiliteController(RendezVousService service) {
-        this.service = service;
+        this(() -> Objects.requireNonNull(service, "service"));
     }
 
-    /**
-     * Ajoute un jour d'indisponibilité pour un médecin.
-     */
-    public void ajouter(Long medecinId, LocalDate date, String motif) {
-        try {
-            service.ajouterJourIndisponible(medecinId, date, motif);
-        } catch (Exception e) {
-            throw new RuntimeException(e.getMessage(), e);
-        }
+    public IndisponibiliteController(Supplier<RendezVousService> serviceProvider) {
+        this.serviceProvider = Objects.requireNonNull(serviceProvider, "serviceProvider");
     }
 
-    /**
-     * Supprime un jour d'indisponibilité par son ID.
-     */
-    public void supprimer(Long jourIndisponibleId) {
-        try {
-            service.supprimerJourIndisponible(jourIndisponibleId);
-        } catch (Exception e) {
-            throw new RuntimeException(e.getMessage(), e);
-        }
+    public List<JourIndisponibleDTO> listerParMois(Long medecinId, int annee, int mois)
+            throws DentalSoftException {
+        return serviceProvider.get().getJoursIndisponiblesDetails(medecinId, annee, mois);
+    }
+
+    public void ajouter(Long medecinId, LocalDate date, String motif) throws DentalSoftException {
+        serviceProvider.get().ajouterJourIndisponible(medecinId, date, motif);
+    }
+
+    public void supprimer(Long jourIndisponibleId) throws DentalSoftException {
+        serviceProvider.get().supprimerJourIndisponible(jourIndisponibleId);
     }
 }

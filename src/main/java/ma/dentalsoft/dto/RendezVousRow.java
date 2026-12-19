@@ -3,12 +3,14 @@ package ma.dentalsoft.dto;
 import java.time.LocalDateTime;
 
 /**
- * DTO pour l'affichage d'un RDV dans la liste.
+ * DTO pour l'affichage d'un RDV dans la liste et l'agenda.
  * Contient les infos nécessaires à l'écran, sans les données médicales sensibles.
  */
 public class RendezVousRow {
 
     private final Long id;
+    private final Long dossierId;
+    private final Long medecinId;
     private final String nomPatient;
     private final String prenomPatient;
     private final String nomMedecin;
@@ -19,7 +21,15 @@ public class RendezVousRow {
 
     public RendezVousRow(Long id, String nomPatient, String prenomPatient, String nomMedecin,
                          LocalDateTime debut, LocalDateTime fin, String motif, String statut) {
+        this(id, null, null, nomPatient, prenomPatient, nomMedecin, debut, fin, motif, statut);
+    }
+
+    public RendezVousRow(Long id, Long dossierId, Long medecinId,
+                         String nomPatient, String prenomPatient, String nomMedecin,
+                         LocalDateTime debut, LocalDateTime fin, String motif, String statut) {
         this.id = id;
+        this.dossierId = dossierId;
+        this.medecinId = medecinId;
         this.nomPatient = nomPatient;
         this.prenomPatient = prenomPatient;
         this.nomMedecin = nomMedecin;
@@ -30,6 +40,8 @@ public class RendezVousRow {
     }
 
     public Long getId() { return id; }
+    public Long getDossierId() { return dossierId; }
+    public Long getMedecinId() { return medecinId; }
     public String getNomPatient() { return nomPatient; }
     public String getPrenomPatient() { return prenomPatient; }
     public String getNomMedecin() { return nomMedecin; }

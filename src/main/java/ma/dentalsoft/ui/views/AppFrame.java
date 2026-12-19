@@ -13,9 +13,13 @@ import javax.swing.JFrame;
 import javax.swing.Timer;
 import ma.dentalsoft.config.ApplicationContext;
 import ma.dentalsoft.session.SessionManager;
+import ma.dentalsoft.ui.controllers.AgendaController;
+import ma.dentalsoft.ui.controllers.IndisponibiliteController;
 import ma.dentalsoft.ui.controllers.LoginController;
 import ma.dentalsoft.ui.controllers.PatientController;
+import ma.dentalsoft.ui.controllers.RendezVousController;
 import ma.dentalsoft.ui.controllers.UtilisateurController;
+import ma.dentalsoft.service.api.RendezVousService;
 import ma.dentalsoft.service.api.UtilisateurService;
 import ma.dentalsoft.ui.controllers.RoleManagementController;
 import ma.dentalsoft.service.api.RoleManagementService;
@@ -69,9 +73,15 @@ public class AppFrame extends JFrame {
         var sessionAuditController = new SessionAuditController(
                 () -> ApplicationContext.getInstance().getBean(SessionAuditService.class));
         var patientController = patientControllerProvider.get();
+        Supplier<RendezVousService> rendezVousServiceProvider =
+                () -> ApplicationContext.getInstance().getBean(RendezVousService.class);
+        var rendezVousController = new RendezVousController(rendezVousServiceProvider);
+        var agendaController = new AgendaController(rendezVousServiceProvider);
+        var indisponibiliteController = new IndisponibiliteController(rendezVousServiceProvider);
         afficher(new MainPanel(controller.getSession(),
                 () -> terminerSession(false), utilisateurController,
-                roleManagementController, sessionAuditController, patientController));
+                roleManagementController, sessionAuditController, patientController,
+                rendezVousController, agendaController, indisponibiliteController));
     }
 
     private void activiteDetectee(AWTEvent evenement) {

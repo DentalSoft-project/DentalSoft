@@ -1,72 +1,65 @@
 package ma.dentalsoft.ui.controllers;
 
+import ma.dentalsoft.domain.RendezVous;
+import ma.dentalsoft.dto.MedecinOptionDTO;
+import ma.dentalsoft.dto.PatientDossierDTO;
 import ma.dentalsoft.dto.RendezVousRow;
+import ma.dentalsoft.exceptions.DentalSoftException;
 import ma.dentalsoft.service.api.RendezVousService;
 
-import javax.swing.*;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
+import java.util.function.Supplier;
 
 /**
  * Contrôleur pour la gestion des rendez-vous.
- * Fait le lien entre la vue (RendezVousPanel) et le service.
+ * Fait le lien entre les vues (RendezVousPanel, RendezVousDialog) et le service métier.
  */
 public class RendezVousController {
 
-    private final RendezVousService rendezVousService;
+    private final Supplier<RendezVousService> serviceProvider;
 
     public RendezVousController(RendezVousService rendezVousService) {
-        this.rendezVousService = rendezVousService;
+        this(() -> Objects.requireNonNull(rendezVousService, "rendezVousService"));
     }
 
-    /**
-     * Permet de récupérer le service (utile pour ouvrir le dialogue de création).
-     */
+    public RendezVousController(Supplier<RendezVousService> serviceProvider) {
+        this.serviceProvider = Objects.requireNonNull(serviceProvider, "serviceProvider");
+    }
+
     public RendezVousService getService() {
-        return rendezVousService;
+        return serviceProvider.get();
     }
 
-    /**
-     * Charge les RDV d'un médecin pour une période donnée.
-     */
-    public List<RendezVousRow> chargerRendezVous(Long medecinId, LocalDate dateDebut, LocalDate dateFin) {
-        try {
-            return rendezVousService.getRendezVousParPeriode(medecinId, dateDebut, dateFin);
-        } catch (Exception e) {
-            JOptionPane.showMessageDialog(null,
-                    "Erreur lors du chargement des RDV : " + e.getMessage(),
-                    "Erreur", JOptionPane.ERROR_MESSAGE);
-            return List.of();
-        }
+    public List<MedecinOptionDTO> listerMedecinsActifs() throws DentalSoftException {
+        return getService().listerMedecinsActifs();
     }
 
-    /**
-     * Change le statut d'un RDV.
-     */
-    public void changerStatut(Long rdvId, String nouveauStatut) {
-        try {
-            rendezVousService.changerStatut(rdvId, nouveauStatut);
-            JOptionPane.showMessageDialog(null, "Statut mis à jour avec succès.",
-                    "Succès", JOptionPane.INFORMATION_MESSAGE);
-        } catch (Exception e) {
-            JOptionPane.showMessageDialog(null,
-                    "Erreur lors du changement de statut : " + e.getMessage(),
-                    "Erreur", JOptionPane.ERROR_MESSAGE);
-        }
+    public List<PatientDossierDTO> listerPatientsAvecDossier() throws DentalSoftException {
+        return getService().listerPatientsAvecDossier();
     }
 
-    /**
-     * Marque l'arrivée d'un patient.
-     */
-    public void marquerArrivee(Long rdvId) {
-        try {
-            rendezVousService.marquerArrivee(rdvId);
-            JOptionPane.showMessageDialog(null, "Arrivée enregistrée.",
-                    "Succès", JOptionPane.INFORMATION_MESSAGE);
-        } catch (Exception e) {
-            JOptionPane.showMessageDialog(null,
-                    "Erreur lors du marquage d'arrivée : " + e.getMessage(),
-                    "Erreur", JOptionPane.ERROR_MESSAGE);
-        }
+    public List<RendezVousRow> chargerRendezVous(Long medecinId, LocalDate dateDebut, LocalDate dateFin)
+            throws DentalSoftException {
+        return getService().getRendezVousParPeriode(medecinId, dateDebut, dateFin);
+    }
+
+    public RendezVous planifier(RendezVous rdv, Long utilisateurId) throws DentalSoftException {
+        return getService().planifier(rdv, utilisateurId);
+    }
+
+    public RendezVous deplacer(Long rdvId, LocalDateTime nouveauDebut, LocalDateTime nouvelleFin)
+            throws DentalSoftException {
+        return getService().deplacerRendezVous(rdvId, nouveauDebut, nouvelleFin);
+    }
+
+    public void changerStatut(Long rdvId, String nouveauStatut) throws DentalSoftException {
+        getService().changerStatut(rdvId, nouveauStatut);
+    }
+
+    public void marquerArrivee(Long rdvId) throws DentalSoftException {
+        getService().marquerArrivee(rdvId);
     }
 }

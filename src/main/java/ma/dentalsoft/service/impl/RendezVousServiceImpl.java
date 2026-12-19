@@ -1,60 +1,72 @@
 package ma.dentalsoft.service.impl;
 
 import ma.dentalsoft.config.JdbcConnectionFactory;
+import ma.dentalsoft.domain.Permission;
 import ma.dentalsoft.domain.RendezVous;
+import ma.dentalsoft.domain.Utilisateur;
 import ma.dentalsoft.dto.CreneauDisponibleDTO;
+import ma.dentalsoft.dto.JourIndisponibleDTO;
+import ma.dentalsoft.dto.MedecinOptionDTO;
+import ma.dentalsoft.dto.PatientDossierDTO;
 import ma.dentalsoft.dto.RendezVousRow;
 import ma.dentalsoft.exceptions.DatabaseException;
 import ma.dentalsoft.exceptions.DentalSoftException;
 import ma.dentalsoft.exceptions.ValidationException;
 import ma.dentalsoft.repository.api.RendezVousRepository;
+import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcRendezVousRepository;
 import ma.dentalsoft.service.api.RendezVousService;
+import ma.dentalsoft.session.SessionManager;
+import ma.dentalsoft.shared.AccesRefuseException;
 
 import java.sql.Connection;
-import java.sql.PreparedStatement;
 import java.sql.SQLException;
-import java.sql.Timestamp;
+import java.sql.SQLIntegrityConstraintViolationException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 
 public class RendezVousServiceImpl implements RendezVousService {
 
+    private static final Set<String> STATUTS_AUTORISES = Set.of(
+            "PLANIFIE", "CONFIRME", "EN_ATTENTE", "ANNULE", "TERMINE");
+
     private final RendezVousRepository repository;
 
+    public RendezVousServiceImpl() {
+        this(new JdbcRendezVousRepository());
+    }
+
     public RendezVousServiceImpl(RendezVousRepository repository) {
-        this.repository = repository;
+        this.repository = Objects.requireNonNull(repository, "repository");
     }
 
     @Override
     public RendezVous planifier(RendezVous rdv, Long utilisateurId) throws DentalSoftException {
+        exigerPermission(Permission.RDV_CREER);
         valider(rdv);
 
-        try (Connection cn = JdbcConnectionFactory.getConnection()) {
+        try (Connection cn = ouvrirConnexion()) {
             cn.setAutoCommit(false);
             try {
-                // 1. Vérifier que le jour n'est pas indisponible
                 if (repository.estJourIndisponible(cn, rdv.getMedecinId(), rdv.getDebut().toLocalDate())) {
                     throw new ValidationException("Le médecin est indisponible ce jour-là.");
                 }
-
-                // 2. Vérifier qu'il n'y a pas de conflit de créneau
                 if (repository.existeConflit(cn, rdv.getMedecinId(), rdv.getDebut(), rdv.getFin())) {
                     throw new ValidationException("Ce créneau est déjà occupé pour ce médecin.");
                 }
 
-                // 3. Définir le statut par défaut et insérer
-                if (rdv.getStatut() == null) {
+                if (rdv.getStatut() == null || rdv.getStatut().isBlank()) {
                     rdv.setStatut("PLANIFIE");
                 }
-                rdv.setCreePar(utilisateurId);
+                rdv.setCreePar(utilisateurId != null ? utilisateurId : utilisateurConnecteId());
                 repository.inserer(cn, rdv);
 
                 cn.commit();
                 return rdv;
-
             } catch (SQLException e) {
                 annuler(cn);
                 throw new DatabaseException("Erreur lors de la planification du RDV.", e);
@@ -70,8 +82,14 @@ public class RendezVousServiceImpl implements RendezVousService {
     }
 
     @Override
-    public List<RendezVousRow> getRendezVousParPeriode(Long medecinId, LocalDate dateDebut, LocalDate dateFin) throws DentalSoftException {
-        try (Connection cn = JdbcConnectionFactory.getConnection()) {
+    public List<RendezVousRow> getRendezVousParPeriode(
+            Long medecinId, LocalDate dateDebut, LocalDate dateFin) throws DentalSoftException {
+        exigerUnePermission(Permission.RDV_CONSULTER, Permission.AGENDA_CONSULTER);
+        validerId(medecinId, "médecin");
+        if (dateDebut == null || dateFin == null || dateFin.isBefore(dateDebut)) {
+            throw new ValidationException("La période de recherche est invalide.");
+        }
+        try (Connection cn = ouvrirConnexion()) {
             return repository.rechercherParPeriode(cn, medecinId, dateDebut, dateFin);
         } catch (SQLException e) {
             throw new DatabaseException("Erreur lors de la recherche des RDV.", e);
@@ -80,7 +98,9 @@ public class RendezVousServiceImpl implements RendezVousService {
 
     @Override
     public List<RendezVousRow> getRendezVousParPatient(Long dossierId) throws DentalSoftException {
-        try (Connection cn = JdbcConnectionFactory.getConnection()) {
+        exigerPermission(Permission.RDV_CONSULTER);
+        validerId(dossierId, "dossier médical");
+        try (Connection cn = ouvrirConnexion()) {
             return repository.rechercherParPatient(cn, dossierId);
         } catch (SQLException e) {
             throw new DatabaseException("Erreur lors de la recherche des RDV du patient.", e);
@@ -89,11 +109,17 @@ public class RendezVousServiceImpl implements RendezVousService {
 
     @Override
     public void changerStatut(Long rdvId, String nouveauStatut) throws DentalSoftException {
+        exigerPermission(Permission.RDV_MODIFIER);
+        validerId(rdvId, "rendez-vous");
         if (nouveauStatut == null || nouveauStatut.isBlank()) {
             throw new ValidationException("Le statut est obligatoire.");
         }
-        try (Connection cn = JdbcConnectionFactory.getConnection()) {
-            repository.mettreAJourStatut(cn, rdvId, nouveauStatut);
+        String statutNormalise = nouveauStatut.trim().toUpperCase();
+        if (!STATUTS_AUTORISES.contains(statutNormalise)) {
+            throw new ValidationException("Statut de rendez-vous non autorisé : " + statutNormalise);
+        }
+        try (Connection cn = ouvrirConnexion()) {
+            repository.mettreAJourStatut(cn, rdvId, statutNormalise);
         } catch (SQLException e) {
             throw new DatabaseException("Erreur lors du changement de statut.", e);
         }
@@ -101,7 +127,9 @@ public class RendezVousServiceImpl implements RendezVousService {
 
     @Override
     public void marquerArrivee(Long rdvId) throws DentalSoftException {
-        try (Connection cn = JdbcConnectionFactory.getConnection()) {
+        exigerPermission(Permission.RDV_MODIFIER);
+        validerId(rdvId, "rendez-vous");
+        try (Connection cn = ouvrirConnexion()) {
             repository.marquerArrivee(cn, rdvId, LocalDateTime.now());
         } catch (SQLException e) {
             throw new DatabaseException("Erreur lors du marquage d'arrivée.", e);
@@ -110,7 +138,12 @@ public class RendezVousServiceImpl implements RendezVousService {
 
     @Override
     public boolean estJourIndisponible(Long medecinId, LocalDate dateJour) throws DentalSoftException {
-        try (Connection cn = JdbcConnectionFactory.getConnection()) {
+        exigerUnePermission(Permission.AGENDA_CONSULTER, Permission.RDV_CONSULTER);
+        validerId(medecinId, "médecin");
+        if (dateJour == null) {
+            throw new ValidationException("La date est obligatoire.");
+        }
+        try (Connection cn = ouvrirConnexion()) {
             return repository.estJourIndisponible(cn, medecinId, dateJour);
         } catch (SQLException e) {
             throw new DatabaseException("Erreur lors de la vérification d'indisponibilité.", e);
@@ -118,18 +151,34 @@ public class RendezVousServiceImpl implements RendezVousService {
     }
 
     @Override
-    public List<LocalDate> getJoursIndisponibles(Long medecinId, int annee, int mois) throws DentalSoftException {
-        try (Connection cn = JdbcConnectionFactory.getConnection()) {
+    public List<LocalDate> getJoursIndisponibles(Long medecinId, int annee, int mois)
+            throws DentalSoftException {
+        exigerUnePermission(Permission.AGENDA_CONSULTER, Permission.RDV_CONSULTER);
+        validerId(medecinId, "médecin");
+        try (Connection cn = ouvrirConnexion()) {
             return repository.getJoursIndisponibles(cn, medecinId, annee, mois);
         } catch (SQLException e) {
             throw new DatabaseException("Erreur lors de la récupération des jours indisponibles.", e);
         }
     }
 
-    // --- NOUVELLES MÉTHODES (M4) ---
+    @Override
+    public List<JourIndisponibleDTO> getJoursIndisponiblesDetails(Long medecinId, int annee, int mois)
+            throws DentalSoftException {
+        exigerUnePermission(Permission.AGENDA_CONSULTER, Permission.RDV_CONSULTER);
+        validerId(medecinId, "médecin");
+        try (Connection cn = ouvrirConnexion()) {
+            return repository.getJoursIndisponiblesDetails(cn, medecinId, annee, mois);
+        } catch (SQLException e) {
+            throw new DatabaseException("Erreur lors du chargement des indisponibilités.", e);
+        }
+    }
 
     @Override
-    public RendezVous deplacerRendezVous(Long rdvId, LocalDateTime nouveauDebut, LocalDateTime nouvelleFin) throws DentalSoftException {
+    public RendezVous deplacerRendezVous(Long rdvId, LocalDateTime nouveauDebut, LocalDateTime nouvelleFin)
+            throws DentalSoftException {
+        exigerPermission(Permission.RDV_MODIFIER);
+        validerId(rdvId, "rendez-vous");
         if (nouveauDebut == null || nouvelleFin == null) {
             throw new ValidationException("Les dates de début et de fin sont obligatoires.");
         }
@@ -140,34 +189,34 @@ public class RendezVousServiceImpl implements RendezVousService {
             throw new ValidationException("Impossible de déplacer un RDV dans le passé.");
         }
 
-        try (Connection cn = JdbcConnectionFactory.getConnection()) {
+        try (Connection cn = ouvrirConnexion()) {
             cn.setAutoCommit(false);
             try {
-                // Pour être propre, il faudrait récupérer le RDV existant pour connaître le medecinId
-                // On suppose que le contrôleur a déjà vérifié les conflits, mais on peut quand même vérifier
-                // TODO: Ajouter une méthode findById dans RendezVousRepository
-
-                String sql = "UPDATE rdv SET debut = ?, fin = ?, date_derniere_modification = CURRENT_TIMESTAMP WHERE id = ?";
-                try (PreparedStatement ps = cn.prepareStatement(sql)) {
-                    ps.setTimestamp(1, Timestamp.valueOf(nouveauDebut));
-                    ps.setTimestamp(2, Timestamp.valueOf(nouvelleFin));
-                    ps.setLong(3, rdvId);
-                    int rows = ps.executeUpdate();
-                    if (rows != 1) {
-                        throw new SQLException("RDV non trouvé.");
-                    }
+                RendezVous existant = repository.trouverParId(cn, rdvId)
+                        .orElseThrow(() -> new ValidationException("Rendez-vous introuvable."));
+                if ("ANNULE".equals(existant.getStatut())) {
+                    throw new ValidationException("Un rendez-vous annulé ne peut pas être déplacé.");
                 }
+                if (repository.estJourIndisponible(cn, existant.getMedecinId(), nouveauDebut.toLocalDate())) {
+                    throw new ValidationException("Le médecin est indisponible ce jour-là.");
+                }
+                if (repository.existeConflitExcluantRdv(
+                        cn, existant.getMedecinId(), nouveauDebut, nouvelleFin, rdvId)) {
+                    throw new ValidationException("Ce créneau est déjà occupé pour ce médecin.");
+                }
+
+                repository.deplacer(cn, rdvId, nouveauDebut, nouvelleFin, utilisateurConnecteId());
                 cn.commit();
 
-                RendezVous rdv = new RendezVous();
-                rdv.setId(rdvId);
-                rdv.setDebut(nouveauDebut);
-                rdv.setFin(nouvelleFin);
-                return rdv;
-
+                existant.setDebut(nouveauDebut);
+                existant.setFin(nouvelleFin);
+                return existant;
             } catch (SQLException e) {
                 annuler(cn);
                 throw new DatabaseException("Erreur lors du déplacement du RDV.", e);
+            } catch (DentalSoftException e) {
+                annuler(cn);
+                throw e;
             } finally {
                 restaurerAutoCommit(cn);
             }
@@ -177,19 +226,21 @@ public class RendezVousServiceImpl implements RendezVousService {
     }
 
     @Override
-    public List<CreneauDisponibleDTO> getCreneauxDisponibles(Long medecinId, LocalDate date) throws DentalSoftException {
-        List<CreneauDisponibleDTO> creneaux = new ArrayList<>();
+    public List<CreneauDisponibleDTO> getCreneauxDisponibles(Long medecinId, LocalDate date)
+            throws DentalSoftException {
+        exigerUnePermission(Permission.AGENDA_CONSULTER, Permission.RDV_CONSULTER);
+        validerId(medecinId, "médecin");
+        if (date == null) {
+            throw new ValidationException("La date est obligatoire.");
+        }
 
-        try (Connection cn = JdbcConnectionFactory.getConnection()) {
-            // 1. Vérifier si le jour est indisponible
+        List<CreneauDisponibleDTO> creneaux = new ArrayList<>();
+        try (Connection cn = ouvrirConnexion()) {
             if (repository.estJourIndisponible(cn, medecinId, date)) {
-                return creneaux; // Jour bloqué, aucun créneau
+                return creneaux;
             }
 
-            // 2. Récupérer les RDV existants pour cette journée
             List<RendezVousRow> rdvExistants = repository.rechercherParPeriode(cn, medecinId, date, date);
-
-            // 3. Générer les créneaux de 08:00 à 18:00 par pas de 30 min
             LocalTime heureDebut = LocalTime.of(8, 0);
             LocalTime heureFin = LocalTime.of(18, 0);
 
@@ -197,15 +248,15 @@ public class RendezVousServiceImpl implements RendezVousService {
                 LocalDateTime debutCreneau = LocalDateTime.of(date, heureDebut);
                 LocalDateTime finCreneau = debutCreneau.plusMinutes(30);
 
-                // Vérifier si ce créneau chevauche un RDV existant
                 boolean estOccupe = false;
                 for (RendezVousRow rdv : rdvExistants) {
-                    if (debutCreneau.isBefore(rdv.getFin()) && finCreneau.isAfter(rdv.getDebut())) {
+                    if (!"ANNULE".equals(rdv.getStatut())
+                            && debutCreneau.isBefore(rdv.getFin())
+                            && finCreneau.isAfter(rdv.getDebut())) {
                         estOccupe = true;
                         break;
                     }
                 }
-
                 if (!estOccupe) {
                     creneaux.add(new CreneauDisponibleDTO(debutCreneau, finCreneau));
                 }
@@ -218,51 +269,112 @@ public class RendezVousServiceImpl implements RendezVousService {
     }
 
     @Override
-    public void ajouterJourIndisponible(Long medecinId, LocalDate dateJour, String motif) throws DentalSoftException {
-        try (Connection cn = JdbcConnectionFactory.getConnection()) {
-            int annee = dateJour.getYear();
-            int mois = dateJour.getMonthValue();
+    public void ajouterJourIndisponible(Long medecinId, LocalDate dateJour, String motif)
+            throws DentalSoftException {
+        exigerPermission(Permission.AGENDA_CREER);
+        validerId(medecinId, "médecin");
+        if (dateJour == null) {
+            throw new ValidationException("La date est obligatoire.");
+        }
 
-            String sql = "INSERT INTO jour_indisponible (agenda_id, date_jour, motif, cree_par) " +
-                    "SELECT a.id, ?, ?, 1 FROM agenda_mensuel a " +
-                    "WHERE a.medecin_id = ? AND a.annee = ? AND a.mois = ?";
-            try (PreparedStatement ps = cn.prepareStatement(sql)) {
-                ps.setDate(1, java.sql.Date.valueOf(dateJour));
-                ps.setString(2, motif);
-                ps.setLong(3, medecinId);
-                ps.setInt(4, annee);
-                ps.setInt(5, mois);
-                int rows = ps.executeUpdate();
-                if (rows == 0) {
-                    throw new ValidationException("Aucun agenda trouvé pour ce médecin à cette période. Créez l'agenda d'abord.");
-                }
+        Long auteurId = utilisateurConnecteId();
+        try (Connection cn = ouvrirConnexion()) {
+            cn.setAutoCommit(false);
+            try {
+                long agendaId = repository.assurerAgendaMensuel(
+                        cn, medecinId, dateJour.getYear(), dateJour.getMonthValue(), auteurId);
+                repository.insererJourIndisponible(cn, agendaId, dateJour, motif, auteurId);
+                cn.commit();
+            } catch (SQLIntegrityConstraintViolationException e) {
+                annuler(cn);
+                throw new ValidationException("Ce jour est déjà marqué comme indisponible.", e);
+            } catch (SQLException e) {
+                annuler(cn);
+                throw new DatabaseException("Erreur lors de l'ajout du jour indisponible.", e);
+            } finally {
+                restaurerAutoCommit(cn);
             }
         } catch (SQLException e) {
-            throw new DatabaseException("Erreur lors de l'ajout du jour indisponible.", e);
+            throw new DatabaseException("Connexion à la base impossible.", e);
         }
     }
 
     @Override
     public void supprimerJourIndisponible(Long jourIndisponibleId) throws DentalSoftException {
-        try (Connection cn = JdbcConnectionFactory.getConnection()) {
-            String sql = "DELETE FROM jour_indisponible WHERE id = ?";
-            try (PreparedStatement ps = cn.prepareStatement(sql)) {
-                ps.setLong(1, jourIndisponibleId);
-                ps.executeUpdate();
-            }
+        exigerPermission(Permission.AGENDA_SUPPRIMER);
+        validerId(jourIndisponibleId, "jour indisponible");
+        try (Connection cn = ouvrirConnexion()) {
+            repository.supprimerJourIndisponible(cn, jourIndisponibleId);
         } catch (SQLException e) {
             throw new DatabaseException("Erreur lors de la suppression du jour indisponible.", e);
         }
     }
 
-    // --- Validation métier ---
+    @Override
+    public List<MedecinOptionDTO> listerMedecinsActifs() throws DentalSoftException {
+        exigerUnePermission(Permission.RDV_CONSULTER, Permission.AGENDA_CONSULTER);
+        try (Connection cn = ouvrirConnexion()) {
+            return repository.listerMedecinsActifs(cn);
+        } catch (SQLException e) {
+            throw new DatabaseException("Erreur lors du chargement des médecins.", e);
+        }
+    }
+
+    @Override
+    public List<PatientDossierDTO> listerPatientsAvecDossier() throws DentalSoftException {
+        exigerUnePermission(Permission.RDV_CONSULTER, Permission.RDV_CREER, Permission.AGENDA_CONSULTER);
+        try (Connection cn = ouvrirConnexion()) {
+            return repository.listerPatientsAvecDossier(cn);
+        } catch (SQLException e) {
+            throw new DatabaseException("Erreur lors du chargement des patients.", e);
+        }
+    }
+
+    protected Connection ouvrirConnexion() throws SQLException {
+        return JdbcConnectionFactory.getConnection();
+    }
+
+    private void exigerPermission(Permission permission) {
+        SessionManager.getInstance().exiger(permission);
+    }
+
+    private void exigerUnePermission(Permission... permissions) {
+        SessionManager session = SessionManager.getInstance();
+        for (Permission permission : permissions) {
+            if (session.peut(permission)) {
+                return;
+            }
+        }
+        throw new AccesRefuseException("Accès refusé.");
+    }
+
+    private Long utilisateurConnecteId() {
+        Utilisateur utilisateur = SessionManager.getInstance().getUtilisateur();
+        return utilisateur == null ? null : utilisateur.getIdUtilisateur();
+    }
+
+    private void validerId(Long id, String nomEntite) throws ValidationException {
+        if (id == null || id <= 0) {
+            throw new ValidationException("L'identifiant de " + nomEntite + " doit être positif.");
+        }
+    }
 
     private void valider(RendezVous rdv) throws ValidationException {
-        if (rdv == null) throw new ValidationException("Le RDV est obligatoire.");
-        if (rdv.getDossierId() == null) throw new ValidationException("Le dossier patient est obligatoire.");
-        if (rdv.getMedecinId() == null) throw new ValidationException("Le médecin est obligatoire.");
-        if (rdv.getDebut() == null) throw new ValidationException("La date de début est obligatoire.");
-        if (rdv.getFin() == null) throw new ValidationException("La date de fin est obligatoire.");
+        if (rdv == null) {
+            throw new ValidationException("Le RDV est obligatoire.");
+        }
+        if (rdv.getDossierId() == null) {
+            throw new ValidationException("Le dossier patient est obligatoire.");
+        }
+        if (rdv.getMedecinId() == null) {
+            throw new ValidationException("Le médecin est obligatoire.");
+        }
+        if (rdv.getDebut() == null) {
+            throw new ValidationException("La date de début est obligatoire.");
+        }
+        if (rdv.getFin() == null) {
+            throw new ValidationException("La date de fin est obligatoire.");
+        }
         if (!rdv.getDebut().isBefore(rdv.getFin())) {
             throw new ValidationException("La date de début doit être avant la date de fin.");
         }
@@ -272,10 +384,16 @@ public class RendezVousServiceImpl implements RendezVousService {
     }
 
     private static void annuler(Connection cn) {
-        try { cn.rollback(); } catch (SQLException ignored) {}
+        try {
+            cn.rollback();
+        } catch (SQLException ignored) {
+        }
     }
 
     private static void restaurerAutoCommit(Connection cn) {
-        try { cn.setAutoCommit(true); } catch (SQLException ignored) {}
+        try {
+            cn.setAutoCommit(true);
+        } catch (SQLException ignored) {
+        }
     }
 }
