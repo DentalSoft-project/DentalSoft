@@ -64,6 +64,7 @@ public final class MainPanel extends JPanel {
     private record Entree(String cle, String libelle, Permission requise) {}
 
     private static final List<Entree> ADMIN_ENTREES = List.of(
+            new Entree("ACCUEIL", "Tableau de bord", Permission.UTILISATEURS_CONSULTER),
             new Entree("UTILISATEURS", "Utilisateurs", Permission.UTILISATEURS_CONSULTER),
             new Entree("ROLES", "Rôles et permissions", Permission.ROLES_CONSULTER),
             new Entree("REFERENTIELS", "Référentiels", Permission.REFERENTIELS_CONSULTER),
@@ -73,14 +74,14 @@ public final class MainPanel extends JPanel {
             new Entree("SESSIONS", "Sessions actives", Permission.LOGS_CONSULTER),
             new Entree("PROFIL", "Mon profil", null));
     private static final List<Entree> SECRETAIRE_ENTREES = List.of(
-            new Entree("ACCUEIL", "Dashboard", Permission.DASHBOARD_CONSULTER),
+            new Entree("ACCUEIL", "Tableau de bord", Permission.DASHBOARD_CONSULTER),
             new Entree("PATIENTS", "Patients", Permission.PATIENTS_CONSULTER),
             new Entree("RDV", "Rendez-vous", Permission.RDV_CONSULTER),
             new Entree("AGENDA", "Agenda", Permission.AGENDA_CONSULTER),
             new Entree("CAISSE", "Caisse / Facturation", Permission.CAISSE_CONSULTER),
             new Entree("PROFIL", "Mon profil", null));
     private static final List<Entree> MEDECIN_ENTREES = List.of(
-            new Entree("ACCUEIL", "Dashboard", Permission.DASHBOARD_CONSULTER),
+            new Entree("ACCUEIL", "Tableau de bord", Permission.DASHBOARD_CONSULTER),
             new Entree("PATIENTS", "Patients", Permission.PATIENTS_CONSULTER),
             new Entree("RDV", "Rendez-vous", Permission.RDV_CONSULTER),
             new Entree("AGENDA", "Agenda", Permission.AGENDA_CONSULTER),
