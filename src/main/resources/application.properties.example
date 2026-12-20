@@ -1,7 +1,7 @@
-dataSource.driver=com.mysql.cj.jdbc.Driver
-dataSource.url=jdbc:mysql://localhost:3306/dentalsoftbd?useSSL=false&serverTimezone=Africa/Casablanca&allowPublicKeyRetrieval=true&characterEncoding=UTF-8
+﻿dataSource.driver=com.mysql.cj.jdbc.Driver
+dataSource.url=jdbc:mysql://localhost:3307/dentalsoftbd?useSSL=false&serverTimezone=Africa/Casablanca&allowPublicKeyRetrieval=true&characterEncoding=UTF-8
 dataSource.user=root
-dataSource.pass=
+dataSource.pass=dentalsoft
 
 dao.roleRepo=ma.dentalsoft.repository.impl.jdbc_mysql.RoleRepoImpl
 dao.utilisateurRepo=ma.dentalsoft.repository.impl.jdbc_mysql.UtilisateurRepoImpl
@@ -13,5 +13,5 @@ dao.assuranceRepo=ma.dentalsoft.repository.impl.jdbc_mysql.JdbcAssuranceReposito
 service.assuranceService=ma.dentalsoft.service.impl.AssuranceServiceImpl
 # Optionnel : chemin complet de mysqldump s'il n'est pas dans le PATH
 # backup.mysqldump=C:/Program Files/MySQL/MySQL Server 8.0/bin/mysqldump.exe
-# Optionnel : dossier des sauvegardes (défaut : backups)
+# Optionnel : dossier des sauvegardes (dÃ©faut : backups)
 # backup.dir=backups
