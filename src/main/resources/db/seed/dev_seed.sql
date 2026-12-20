@@ -79,7 +79,7 @@ SELECT id_role, 'GERER_CAISSE'        FROM roles WHERE code = 'SECRETAIRE';
 -- ----------------------------------------------------------------------------
 INSERT INTO utilisateurs
     (nom, prenom, login, mot_de_passe, actif, id_role, cabinet_id, cin, specialite, num_cnss, commission)
-SELECT 'Admin', 'DentalSoft', 'admin', '$2a$12$LZfTfpprkbidkhaYjUHfAu4TR4zEz0B1ItpLtzgnvybLz1csRgQCa', TRUE, r.id_role, c.id, 'AD123456', NULL, NULL, NULL
+SELECT 'Admin', 'DentalSoft', 'admin', '$2a$12$LgN87SLDH10laJs0B.35jeUeDl22mk23ovI7vnruKKRhXjaFg9Jvi', TRUE, r.id_role, c.id, 'AD123456', NULL, NULL, NULL
 FROM cabinet_medical c CROSS JOIN roles r
 WHERE c.nom = 'YOU SMILE' AND r.code = 'ADMIN';
 
@@ -91,6 +91,6 @@ WHERE c.nom = 'YOU SMILE' AND r.code = 'MEDECIN';
 
 INSERT INTO utilisateurs
     (nom, prenom, login, mot_de_passe, actif, id_role, cabinet_id, cin, specialite, num_cnss, commission)
-SELECT 'Bennani', 'Imane', 'secretaire', '$2a$12$R3aHMszyKy49gQ.HM8tZAOFTC26H7sKI3nGRADdWkOCUGXybEZJOW', TRUE, r.id_role, c.id, 'SE123456', NULL, '1234567', '5.00'
+SELECT 'Bennani', 'Imane', 'secretaire', '$2a$12$BKOCKR2ZGZwlESr0CqzSfuUzyu/jcHRxrk1lqXwvI2uvM979vX/zO', TRUE, r.id_role, c.id, 'SE123456', NULL, '1234567', '5.00'
 FROM cabinet_medical c CROSS JOIN roles r
 WHERE c.nom = 'YOU SMILE' AND r.code = 'SECRETAIRE';
