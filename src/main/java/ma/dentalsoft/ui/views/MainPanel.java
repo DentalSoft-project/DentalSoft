@@ -65,13 +65,17 @@ public final class MainPanel extends JPanel {
 
     private static final List<Entree> ADMIN_ENTREES = List.of(
             new Entree("ACCUEIL", "Tableau de bord", Permission.UTILISATEURS_CONSULTER),
-            new Entree("UTILISATEURS", "Utilisateurs", Permission.UTILISATEURS_CONSULTER),
+            new Entree("UTILISATEURS", "Gestion des utilisateurs", Permission.UTILISATEURS_CONSULTER),
+            new Entree("MEDECINS", "Gestion des médecins", Permission.UTILISATEURS_CONSULTER),
             new Entree("ROLES", "Rôles et permissions", Permission.ROLES_CONSULTER),
             new Entree("REFERENTIELS", "Référentiels", Permission.REFERENTIELS_CONSULTER),
+            new Entree("RAPPORTS", "Rapports & Statistiques", Permission.UTILISATEURS_CONSULTER),
             new Entree("SAUVEGARDES", "Sauvegardes", Permission.SAUVEGARDES_CONSULTER),
             new Entree("LOGS", "Logs et audit", Permission.LOGS_CONSULTER),
             new Entree("JOURNAL", "Journal d'audit", Permission.LOGS_CONSULTER),
             new Entree("SESSIONS", "Sessions actives", Permission.LOGS_CONSULTER),
+            new Entree("MESSAGES", "Messages", Permission.UTILISATEURS_CONSULTER),
+            new Entree("PARAMETRES", "Paramètres", Permission.UTILISATEURS_CONSULTER),
             new Entree("PROFIL", "Mon profil", null));
     private static final List<Entree> SECRETAIRE_ENTREES = List.of(
             new Entree("ACCUEIL", "Tableau de bord", Permission.DASHBOARD_CONSULTER),
@@ -79,6 +83,9 @@ public final class MainPanel extends JPanel {
             new Entree("RDV", "Rendez-vous", Permission.RDV_CONSULTER),
             new Entree("AGENDA", "Agenda", Permission.AGENDA_CONSULTER),
             new Entree("CAISSE", "Caisse / Facturation", Permission.CAISSE_CONSULTER),
+            new Entree("RAPPORTS", "Rapports", Permission.DASHBOARD_CONSULTER),
+            new Entree("MESSAGES", "Messages", Permission.DASHBOARD_CONSULTER),
+            new Entree("PARAMETRES", "Paramètres", Permission.DASHBOARD_CONSULTER),
             new Entree("PROFIL", "Mon profil", null));
     private static final List<Entree> MEDECIN_ENTREES = List.of(
             new Entree("ACCUEIL", "Tableau de bord", Permission.DASHBOARD_CONSULTER),
@@ -91,6 +98,8 @@ public final class MainPanel extends JPanel {
             new Entree("CONSULTATIONS", "Consultations", Permission.CONSULTATIONS_CONSULTER),
             new Entree("ORDONNANCES", "Ordonnances", Permission.ORDONNANCES_CONSULTER),
             new Entree("CERTIFICATS", "Certificats", Permission.CERTIFICATS_CONSULTER),
+            new Entree("MESSAGES", "Messages", Permission.DASHBOARD_CONSULTER),
+            new Entree("PARAMETRES", "Paramètres", Permission.DASHBOARD_CONSULTER),
             new Entree("PROFIL", "Mon profil", null));
     private static final Color NAV_BACKGROUND = UiColors.PRIMARY;
     private static final Color NAV_ACTIVE = new Color(0x37658A);
@@ -206,6 +215,7 @@ public final class MainPanel extends JPanel {
         contenu.add(new ProfilPanel(session, utilisateurController), "PROFIL");
         add(creerBarreLaterale(session), BorderLayout.WEST);
         add(contenu, BorderLayout.CENTER);
+        rafraichirBadgeMessages();
         naviguerVers(entreesVisibles.isEmpty() ? "PROFIL" : entreesVisibles.get(0).cle());
     }
 
@@ -536,9 +546,23 @@ public final class MainPanel extends JPanel {
                         g2.drawRoundRect(x + 2, y + 3, 13, 11, 2, 2);
                         g2.drawOval(x + 6, y + 6, 5, 5);
                     }
-                    case "ROLES" -> {
+                    case "ROLES", "PARAMETRES" -> {
                         g2.drawOval(x + 3, y + 3, 11, 11);
                         g2.drawOval(x + 6, y + 6, 5, 5);
+                    }
+                    case "MESSAGES" -> {
+                        g2.drawRoundRect(x + 2, y + 4, 13, 10, 2, 2);
+                        g2.drawLine(x + 2, y + 5, x + 8, y + 10);
+                        g2.drawLine(x + 15, y + 5, x + 8, y + 10);
+                    }
+                    case "RAPPORTS" -> {
+                        g2.drawLine(x + 4, y + 13, x + 4, y + 9);
+                        g2.drawLine(x + 8, y + 13, x + 8, y + 5);
+                        g2.drawLine(x + 12, y + 13, x + 12, y + 7);
+                    }
+                    case "MEDECINS" -> {
+                        g2.drawOval(x + 5, y + 1, 7, 7);
+                        g2.drawArc(x + 2, y + 8, 13, 9, 0, 180);
                     }
                     case "LOGS" -> {
                         g2.drawLine(x + 3, y + 4, x + 14, y + 4);
@@ -596,6 +620,10 @@ public final class MainPanel extends JPanel {
         return switch (entree.cle()) {
             case "ACCUEIL" -> securise(() -> new DashboardPanel(
                     session, statistiqueController, notificationController, this::naviguerVers));
+            case "MEDECINS" -> securise(() -> new MedecinsPanel(() -> naviguerVers("UTILISATEURS")));
+            case "RAPPORTS" -> securise(RapportsPanel::new);
+            case "MESSAGES" -> securise(() -> new MessagesPanel(session, this::mettreAJourBadgeMessages));
+            case "PARAMETRES" -> securise(() -> new ParametresSystemePanel(session, () -> naviguerVers("PROFIL")));
             case "PROFIL" -> new ProfilPanel(session, utilisateurController);
             case "REFERENTIELS" -> securise(ReferentielsPanel::new);
             case "SAUVEGARDES" -> securise(SauvegardePanel::new);
@@ -636,6 +664,18 @@ public final class MainPanel extends JPanel {
                             session, patientController, EspaceCliniquePanel.Parcours.CERTIFICATS);
             default -> texteCentre("Module « " + entree.libelle() + " » : à venir.");
         };
+    }
+
+    private void rafraichirBadgeMessages() {
+        Long uid = session.getUtilisateur() == null ? null : session.getUtilisateur().getIdUtilisateur();
+        mettreAJourBadgeMessages(MessagesPanel.compterNonLus(uid));
+    }
+
+    private void mettreAJourBadgeMessages(int nonLus) {
+        JButton btn = boutonsNavigation.get("MESSAGES");
+        if (btn != null) {
+            btn.setText(nonLus > 0 ? "Messages  (" + nonLus + ")" : "Messages");
+        }
     }
 
     /** Si un écran échoue à s'initialiser (base, configuration), on affiche l'erreur à sa place. */

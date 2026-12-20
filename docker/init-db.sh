@@ -14,7 +14,8 @@ for f in \
   schema/06_documents_medicaux.sql schema/07_factures.sql schema/08_paiements.sql \
   schema/09_caisse.sql schema/10_notifications.sql schema/11_vues_financieres.sql \
   schema/12_audit_sessions.sql schema/12_audit_sauvegarde.sql schema/12_lignes_facture.sql \
-  schema/13_modules_cliniques.sql seed/dev_seed.sql seed/dev_catalogues_seed.sql; do
+  schema/13_modules_cliniques.sql schema/14_messages_parametres.sql \
+  seed/dev_seed.sql seed/dev_catalogues_seed.sql seed/dev_demo_data.sql; do
   run "$f"
 done
 echo ">>> Base dentalsoftbd prête."

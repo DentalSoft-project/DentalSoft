@@ -287,9 +287,9 @@ public class DashboardPanel extends JPanel {
         JPanel grilleActions = new JPanel(new GridLayout(2, 2, 10, 10));
         grilleActions.setOpaque(false);
         grilleActions.add(DashboardCharts.quickActionTile(IconKind.USER_PLUS, "Ajouter un utilisateur", () -> naviguer("UTILISATEURS")));
-        grilleActions.add(DashboardCharts.quickActionTile(IconKind.SHIELD, "Gérer les rôles", () -> naviguer("ROLES")));
-        grilleActions.add(DashboardCharts.quickActionTile(IconKind.REPORT, "Journal d'audit", () -> naviguer("LOGS")));
-        grilleActions.add(DashboardCharts.quickActionTile(IconKind.SETTINGS, "Sauvegardes", () -> naviguer("SAUVEGARDES")));
+        grilleActions.add(DashboardCharts.quickActionTile(IconKind.DOCTOR, "Gérer les médecins", () -> naviguer("MEDECINS")));
+        grilleActions.add(DashboardCharts.quickActionTile(IconKind.REPORT, "Consulter les rapports", () -> naviguer("RAPPORTS")));
+        grilleActions.add(DashboardCharts.quickActionTile(IconKind.SETTINGS, "Paramètres système", () -> naviguer("PARAMETRES")));
         carteActions.add(grilleActions, BorderLayout.CENTER);
 
         bas.add(carteRoles);
