@@ -1,19 +1,17 @@
 services:
   mysql:
-    image: mysql:8.0
+    # Après publication sur Docker Hub, tu peux remplacer `image:` par :
+    #   image: <ton-pseudo-dockerhub>/dentalsoft-db:latest
+    image: dentalsoft-db:latest
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
     container_name: dentalsoft-mysql
     restart: unless-stopped
-    environment:
-      MYSQL_ROOT_PASSWORD: dentalsoft
-      MYSQL_DATABASE: dentalsoftbd
-      TZ: Africa/Casablanca
-    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
     ports:
       - "3307:3306"
     volumes:
       - dentalsoft-data:/var/lib/mysql
-      - ./src/main/resources/db:/db:ro
-      - ./docker/init-db.sh:/docker-entrypoint-initdb.d/init-db.sh:ro
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-pdentalsoft"]
       interval: 5s

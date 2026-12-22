@@ -1,0 +1,6 @@
+# N'envoie au contexte Docker que les scripts SQL et docker/init-db.sh
+*
+!docker/Dockerfile
+!docker/init-db.sh
+!src/main/resources/db/
+!src/main/resources/db/**
