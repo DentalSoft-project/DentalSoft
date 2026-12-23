@@ -219,8 +219,8 @@ public class AgendaPanel extends JPanel {
     private void initAgendaFx() {
         Platform.runLater(() -> {
             agendaFx = new Agenda();
-            agendaFx.setLocale(Locale.FRENCH);
-            agendaFx.setDisplayedLocalDateTime(dateReference.atStartOfDay());
+            agendaFx.setLocale(Locale.FRANCE);
+            agendaFx.setDisplayedLocalDateTime(dateReference.atTime(8, 30));
             boolean peutModifier = session.peut(Permission.RDV_MODIFIER);
             agendaFx.setAllowDragging(peutModifier);
             agendaFx.setAllowResize(peutModifier);
@@ -484,7 +484,7 @@ public class AgendaPanel extends JPanel {
         periodeFin = periodeDebut.plusDays(6);
         Platform.runLater(() -> {
             if (agendaFx != null) {
-                agendaFx.setDisplayedLocalDateTime(date.atStartOfDay());
+                agendaFx.setDisplayedLocalDateTime(date.atTime(8, 30));
             }
         });
         chargerDonneesAgenda();
@@ -505,7 +505,8 @@ public class AgendaPanel extends JPanel {
         new SwingWorker<AgendaData, Void>() {
             @Override
             protected AgendaData doInBackground() throws Exception {
-                List<RendezVousRow> rdvs = controller.chargerRendezVous(medecinId, debut, fin);
+                List<RendezVousRow> rdvs = controller.chargerRendezVous(
+                        medecinId, debut.minusDays(1), fin.plusDays(1));
                 List<CreneauDisponibleDTO> creneaux = controller.chargerCreneauxDisponibles(medecinId, jourCible);
                 List<JourIndisponibleDTO> indispos = new ArrayList<>();
                 YearMonth ym = YearMonth.from(debut);
