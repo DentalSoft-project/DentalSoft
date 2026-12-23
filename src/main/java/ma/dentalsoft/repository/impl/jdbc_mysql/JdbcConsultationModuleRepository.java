@@ -179,6 +179,53 @@ public class JdbcConsultationModuleRepository implements ConsultationModuleRepos
     }
 
     @Override
+    public Intervention modifierIntervention(long consultationId, long interventionId, String dent, int quantite)
+            throws SQLException {
+        String sql = """
+                UPDATE consultation_module_intervention i
+                JOIN consultation_module c ON c.id = i.id_consultation
+                SET i.dent = ?, i.quantite = ?
+                WHERE i.id_intervention = ? AND i.id_consultation = ? AND c.statut = 'EN_COURS'
+                """;
+        try (Connection connection = JdbcConnectionFactory.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            if (dent == null || dent.isBlank()) {
+                statement.setNull(1, Types.VARCHAR);
+            } else {
+                statement.setString(1, dent.trim());
+            }
+            statement.setInt(2, quantite);
+            statement.setLong(3, interventionId);
+            statement.setLong(4, consultationId);
+            if (statement.executeUpdate() != 1) {
+                throw new SQLException("Intervention introuvable ou consultation verrouillée.");
+            }
+        }
+        return listerInterventions(consultationId).stream()
+                .filter(item -> Long.valueOf(interventionId).equals(item.getId()))
+                .findFirst()
+                .orElseThrow(() -> new SQLException("Intervention introuvable après modification."));
+    }
+
+    @Override
+    public void supprimerIntervention(long consultationId, long interventionId) throws SQLException {
+        String sql = """
+                DELETE i
+                FROM consultation_module_intervention i
+                JOIN consultation_module c ON c.id = i.id_consultation
+                WHERE i.id_intervention = ? AND i.id_consultation = ? AND c.statut = 'EN_COURS'
+                """;
+        try (Connection connection = JdbcConnectionFactory.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, interventionId);
+            statement.setLong(2, consultationId);
+            if (statement.executeUpdate() != 1) {
+                throw new SQLException("Intervention introuvable ou consultation verrouillée.");
+            }
+        }
+    }
+
+    @Override
     public List<Intervention> listerInterventions(long consultationId) throws SQLException {
         String sql = """
                 SELECT id_intervention, id_consultation, id_acte, libelle_acte_snapshot,

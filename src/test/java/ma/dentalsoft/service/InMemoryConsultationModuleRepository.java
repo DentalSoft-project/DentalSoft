@@ -79,6 +79,31 @@ public final class InMemoryConsultationModuleRepository implements ConsultationM
     }
 
     @Override
+    public Intervention modifierIntervention(long consultationId, long interventionId, String dent, int quantite) {
+        for (int idx = 0; idx < interventions.size(); idx++) {
+            Intervention cur = interventions.get(idx);
+            if (cur.getConsultationId() == consultationId && Long.valueOf(interventionId).equals(cur.getId())) {
+                Intervention updated = new Intervention(
+                        cur.getConsultationId(), cur.getActeId(), cur.getLibelleActeSnapshot(),
+                        dent, quantite, cur.getPrixUnitaire());
+                updated.setId(cur.getId());
+                interventions.set(idx, updated);
+                return updated;
+            }
+        }
+        throw new IllegalArgumentException("Intervention introuvable");
+    }
+
+    @Override
+    public void supprimerIntervention(long consultationId, long interventionId) {
+        boolean removed = interventions.removeIf(
+                i -> i.getConsultationId() == consultationId && Long.valueOf(interventionId).equals(i.getId()));
+        if (!removed) {
+            throw new IllegalArgumentException("Intervention introuvable");
+        }
+    }
+
+    @Override
     public List<Intervention> listerInterventions(long consultationId) {
         return interventions.stream()
                 .filter(item -> item.getConsultationId() == consultationId)

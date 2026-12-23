@@ -21,6 +21,11 @@ public interface ConsultationService {
     Intervention ajouterIntervention(Long consultationId, Long acteId, String dent, int quantite)
             throws SQLException;
 
+    Intervention modifierIntervention(Long consultationId, Long interventionId, String dent, int quantite)
+            throws SQLException;
+
+    void supprimerIntervention(Long consultationId, Long interventionId) throws SQLException;
+
     // US-M5-04
     BigDecimal calculerTotalConsultation(Long consultationId) throws SQLException;
 

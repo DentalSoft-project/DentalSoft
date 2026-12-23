@@ -119,6 +119,36 @@ public class ConsultationServiceImpl implements ConsultationService {
         return consultations.insererIntervention(intervention);
     }
 
+    @Override
+    public Intervention modifierIntervention(Long consultationId, Long interventionId, String dent, int quantite)
+            throws SQLException {
+        verifierPermission(Permission.CONSULTATIONS_MODIFIER);
+        verifierIdentifiant(consultationId, "consultation");
+        verifierIdentifiant(interventionId, "intervention");
+        if (quantite <= 0) {
+            throw new IllegalArgumentException("Erreur RG-07 : La quantité doit être strictement supérieure à 0.");
+        }
+        Consultation consultation = trouverConsultationObligatoire(consultationId);
+        if (!"EN_COURS".equals(consultation.getStatut())) {
+            throw new IllegalStateException(
+                    "Impossible de modifier un acte : la consultation est " + consultation.getStatut() + ".");
+        }
+        return consultations.modifierIntervention(consultationId, interventionId, normaliserDent(dent), quantite);
+    }
+
+    @Override
+    public void supprimerIntervention(Long consultationId, Long interventionId) throws SQLException {
+        verifierPermission(Permission.CONSULTATIONS_MODIFIER);
+        verifierIdentifiant(consultationId, "consultation");
+        verifierIdentifiant(interventionId, "intervention");
+        Consultation consultation = trouverConsultationObligatoire(consultationId);
+        if (!"EN_COURS".equals(consultation.getStatut())) {
+            throw new IllegalStateException(
+                    "Impossible de supprimer un acte : la consultation est " + consultation.getStatut() + ".");
+        }
+        consultations.supprimerIntervention(consultationId, interventionId);
+    }
+
     // =========================================================================
     // US-M5-04 : Récapitulatif (Calcul du total)
     // =========================================================================

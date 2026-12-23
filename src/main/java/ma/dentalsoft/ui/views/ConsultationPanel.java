@@ -7,13 +7,16 @@ import ma.dentalsoft.security.SessionManager;
 import ma.dentalsoft.service.CatalogueActesService;
 import ma.dentalsoft.service.api.ConsultationService;
 import ma.dentalsoft.service.impl.ConsultationServiceImpl;
+import ma.dentalsoft.shared.formatting.DisplayFormats;
 import ma.dentalsoft.ui.components.CardPanel;
 import ma.dentalsoft.ui.components.buttons.ButtonFactory;
 import ma.dentalsoft.ui.components.buttons.ButtonStyles;
 import ma.dentalsoft.ui.components.forms.FormFieldPanel;
+import ma.dentalsoft.ui.components.tables.TableStyler;
 import ma.dentalsoft.ui.theme.UiColors;
 import ma.dentalsoft.ui.theme.UiTheme;
 import ma.dentalsoft.ui.theme.UiTypography;
+import ma.dentalsoft.ui.views.dashboard.DashboardCharts;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -22,17 +25,23 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
+import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.time.format.DateTimeFormatter;
@@ -50,7 +59,12 @@ public class ConsultationPanel extends JPanel {
     private JTextField txtQuantite;
     private JTextField txtPrix;
     private JTextArea txtObservation;
-    private JTextArea txtRecapitulatif;
+    private DefaultTableModel interventionsModel;
+    private JTable tableInterventions;
+    private JButton btnModifierIntervention;
+    private JButton btnSupprimerIntervention;
+    private JLabel lblTotalRecap;
+    private JLabel lblMetaRecap;
     private JLabel lblStatut;
     private JLabel lblConsultation;
     private JLabel lblTotal;
@@ -245,12 +259,25 @@ public class ConsultationPanel extends JPanel {
         c.gridy = 4;
         champs.add(new FormFieldPanel("Observation clinique", new JScrollPane(txtObservation), false), c);
 
-        JPanel actions = new JPanel(new GridLayout(0, 3, 8, 8));
-        actions.setOpaque(false);
+        JPanel actionsEdition = new JPanel(new GridLayout(1, 3, 8, 0));
+        actionsEdition.setOpaque(false);
 
-        btnAjouter = ButtonFactory.create("Ajouter l'acte", ButtonStyles.PRIMARY);
+        btnAjouter = ButtonFactory.create("+ Ajouter l'acte", ButtonStyles.PRIMARY);
         btnAjouter.setEnabled(false);
         btnAjouter.addActionListener(event -> ajouterIntervention());
+
+        btnEnregistrerObservation = ButtonFactory.create("Enregistrer note", ButtonStyles.OUTLINED);
+        btnEnregistrerObservation.addActionListener(event -> enregistrerObservation());
+
+        JButton btnCatalogue = ButtonFactory.create("Catalogue", ButtonStyles.OUTLINED);
+        btnCatalogue.addActionListener(event -> ouvrirCatalogueActes());
+
+        actionsEdition.add(btnAjouter);
+        actionsEdition.add(btnEnregistrerObservation);
+        actionsEdition.add(btnCatalogue);
+
+        JPanel actionsCycle = new JPanel(new GridLayout(1, 4, 8, 0));
+        actionsCycle.setOpaque(false);
 
         btnSuspendre = ButtonFactory.create("Suspendre", ButtonStyles.OUTLINED);
         btnSuspendre.addActionListener(event -> suspendreConsultation());
@@ -259,25 +286,26 @@ public class ConsultationPanel extends JPanel {
         btnReprendre.setEnabled(false);
         btnReprendre.addActionListener(event -> reprendreConsultation());
 
-        btnTerminer = ButtonFactory.create("Terminer", ButtonStyles.OUTLINED);
+        btnTerminer = ButtonFactory.create("Terminer", ButtonStyles.PRIMARY);
         btnTerminer.addActionListener(event -> terminerConsultation());
 
         btnAnnuler = ButtonFactory.create("Annuler", ButtonStyles.DANGER);
         btnAnnuler.addActionListener(event -> annulerConsultation());
 
-        btnEnregistrerObservation = ButtonFactory.create("Enregistrer note", ButtonStyles.OUTLINED);
-        btnEnregistrerObservation.addActionListener(event -> enregistrerObservation());
+        actionsCycle.add(btnSuspendre);
+        actionsCycle.add(btnReprendre);
+        actionsCycle.add(btnTerminer);
+        actionsCycle.add(btnAnnuler);
 
-        JButton btnCatalogue = ButtonFactory.create("Gérer le catalogue", ButtonStyles.OUTLINED);
-        btnCatalogue.addActionListener(event -> ouvrirCatalogueActes());
-
-        actions.add(btnCatalogue);
-        actions.add(btnEnregistrerObservation);
-        actions.add(btnSuspendre);
-        actions.add(btnReprendre);
-        actions.add(btnTerminer);
-        actions.add(btnAnnuler);
-        actions.add(btnAjouter);
+        JPanel actions = new JPanel(new GridLayout(2, 1, 0, 8));
+        actions.setOpaque(false);
+        actions.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, UiColors.BORDER));
+        JPanel actionsWrap = new JPanel(new BorderLayout(0, 8));
+        actionsWrap.setOpaque(false);
+        actionsWrap.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
+        actionsWrap.add(actionsEdition, BorderLayout.NORTH);
+        actionsWrap.add(actionsCycle, BorderLayout.SOUTH);
+        actions.add(actionsWrap);
 
         JPanel center = new JPanel(new BorderLayout(0, 12));
         center.setOpaque(false);
@@ -391,28 +419,164 @@ public class ConsultationPanel extends JPanel {
             txtQuantite.setEnabled(!enCours && consultationEnCours);
             txtObservation.setEnabled(!enCours && (consultationEnCours || consultationSuspendue));
         }
+        actualiserBoutonsIntervention();
+    }
+
+    private void actualiserBoutonsIntervention() {
+        if (btnModifierIntervention == null || btnSupprimerIntervention == null || tableInterventions == null) {
+            return;
+        }
+        boolean consultationEnCours = consultationCourante != null
+                && "EN_COURS".equals(consultationCourante.getStatut());
+        boolean ligneChoisie = interventionSelectionnee() != null;
+        boolean actif = !operationEnCours && consultationEnCours && ligneChoisie;
+        btnModifierIntervention.setEnabled(actif);
+        btnSupprimerIntervention.setEnabled(actif);
+    }
+
+    private Intervention interventionSelectionnee() {
+        if (tableInterventions == null) {
+            return null;
+        }
+        int row = tableInterventions.getSelectedRow();
+        if (row < 0) {
+            return null;
+        }
+        int modelRow = tableInterventions.convertRowIndexToModel(row);
+        return modelRow >= 0 && modelRow < interventionsCourantes.size()
+                ? interventionsCourantes.get(modelRow)
+                : null;
     }
 
     private CardPanel creerRecapitulatif() {
         CardPanel card = new CardPanel(new BorderLayout(0, 12));
 
-        JLabel titre = new JLabel("Récapitulatif");
+        JPanel entete = new JPanel(new BorderLayout(8, 0));
+        entete.setOpaque(false);
+        JLabel titre = new JLabel("Interventions réalisées");
         titre.setFont(UiTypography.sectionTitle());
-        titre.setForeground(UiColors.TEXT);
-        card.add(titre, BorderLayout.NORTH);
+        titre.setForeground(DashboardCharts.NAVY);
 
-        txtRecapitulatif = new JTextArea(14, 34);
-        txtRecapitulatif.setEditable(false);
-        txtRecapitulatif.setOpaque(true);
-        txtRecapitulatif.setBackground(UiColors.BACKGROUND);
-        txtRecapitulatif.setForeground(UiColors.TEXT);
-        txtRecapitulatif.setFont(UiTypography.body());
-        txtRecapitulatif.setMargin(new Insets(14, 14, 14, 14));
+        btnModifierIntervention = ButtonFactory.create("Modifier", ButtonStyles.OUTLINED);
+        btnModifierIntervention.setEnabled(false);
+        btnModifierIntervention.addActionListener(e -> modifierInterventionSelectionnee());
 
-        JScrollPane scroll = new JScrollPane(txtRecapitulatif);
+        btnSupprimerIntervention = ButtonFactory.create("Supprimer", ButtonStyles.DANGER);
+        btnSupprimerIntervention.setEnabled(false);
+        btnSupprimerIntervention.addActionListener(e -> supprimerInterventionSelectionnee());
+
+        JPanel barreActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        barreActions.setOpaque(false);
+        barreActions.add(btnModifierIntervention);
+        barreActions.add(btnSupprimerIntervention);
+        entete.add(titre, BorderLayout.WEST);
+        entete.add(barreActions, BorderLayout.EAST);
+        card.add(entete, BorderLayout.NORTH);
+
+        interventionsModel = new DefaultTableModel(
+                new String[]{"Acte clinique", "Dent", "Qté", "Prix unitaire", "Sous-total"}, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+        tableInterventions = new JTable(interventionsModel);
+        tableInterventions.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        TableStyler.applyTo(tableInterventions);
+        tableInterventions.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                actualiserBoutonsIntervention();
+            }
+        });
+        tableInterventions.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (e.getClickCount() == 2 && btnModifierIntervention.isEnabled()) {
+                    modifierInterventionSelectionnee();
+                }
+            }
+        });
+
+        JScrollPane scroll = new JScrollPane(tableInterventions);
         scroll.setBorder(BorderFactory.createLineBorder(UiColors.BORDER));
         card.add(scroll, BorderLayout.CENTER);
+
+        JPanel pied = new JPanel(new BorderLayout(12, 0));
+        pied.setOpaque(false);
+        pied.setBorder(BorderFactory.createEmptyBorder(4, 2, 0, 2));
+        lblMetaRecap = new JLabel(" ");
+        lblMetaRecap.setFont(UiTypography.caption());
+        lblMetaRecap.setForeground(UiColors.SECONDARY);
+        lblTotalRecap = DashboardCharts.pill(
+                "Total : " + DisplayFormats.formatAmount(BigDecimal.ZERO),
+                DashboardCharts.SOFT_TEAL_BG,
+                new Color(0x0F766E));
+        pied.add(lblMetaRecap, BorderLayout.WEST);
+        pied.add(lblTotalRecap, BorderLayout.EAST);
+        card.add(pied, BorderLayout.SOUTH);
         return card;
+    }
+
+    private void modifierInterventionSelectionnee() {
+        Intervention selection = interventionSelectionnee();
+        if (selection == null || consultationCourante == null) {
+            return;
+        }
+        JTextField champDent = new JTextField(selection.getDent() == null ? "" : selection.getDent(), 16);
+        JTextField champQte = new JTextField(String.valueOf(selection.getQuantite()), 8);
+        JPanel form = new JPanel(new GridBagLayout());
+        GridBagConstraints g = new GridBagConstraints();
+        g.insets = new Insets(4, 4, 4, 4);
+        g.fill = GridBagConstraints.HORIZONTAL;
+        g.gridx = 0; g.gridy = 0; form.add(new JLabel("Acte :"), g);
+        g.gridx = 1; form.add(new JLabel(selection.getLibelleActeSnapshot()), g);
+        g.gridx = 0; g.gridy = 1; form.add(new JLabel("Dent concernée :"), g);
+        g.gridx = 1; form.add(champDent, g);
+        g.gridx = 0; g.gridy = 2; form.add(new JLabel("Quantité :"), g);
+        g.gridx = 1; form.add(champQte, g);
+
+        int choix = JOptionPane.showConfirmDialog(
+                this, form, "Modifier l'intervention", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        if (choix != JOptionPane.OK_OPTION) {
+            return;
+        }
+        try {
+            int nouvelleQte = Integer.parseInt(champQte.getText().trim());
+            String nouvelleDent = champDent.getText().trim();
+            Long consultationId = consultationCourante.getId();
+            Long interventionId = selection.getId();
+            executerMutation("Modification impossible",
+                    () -> service.modifierIntervention(
+                            consultationId, interventionId,
+                            nouvelleDent.isEmpty() ? null : nouvelleDent, nouvelleQte),
+                    null);
+        } catch (NumberFormatException ex) {
+            afficherErreur("Quantité invalide", "Veuillez saisir un entier positif.");
+        }
+    }
+
+    private void supprimerInterventionSelectionnee() {
+        Intervention selection = interventionSelectionnee();
+        if (selection == null || consultationCourante == null) {
+            return;
+        }
+        int confirm = JOptionPane.showConfirmDialog(
+                this,
+                "Supprimer l'acte « " + selection.getLibelleActeSnapshot() + " » de cette consultation ?",
+                "Supprimer l'intervention",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE);
+        if (confirm != JOptionPane.YES_OPTION) {
+            return;
+        }
+        Long consultationId = consultationCourante.getId();
+        Long interventionId = selection.getId();
+        executerMutation("Suppression impossible",
+                () -> {
+                    service.supprimerIntervention(consultationId, interventionId);
+                    return null;
+                },
+                null);
     }
 
     private void ajouterIntervention() {
@@ -678,23 +842,21 @@ public class ConsultationPanel extends JPanel {
     }
 
     private void actualiserRecapitulatif() {
-        txtRecapitulatif.setText("Consultation #" + consultationCourante.getId()
-                + "\nDossier médical : " + consultationCourante.getDossierId()
-                + "\nRendez-vous : " + (consultationCourante.getRdvId() == null
-                ? "Sans rendez-vous"
-                : "#" + consultationCourante.getRdvId())
-                + "\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━\nACTES RÉALISÉS\n");
-        if (interventionsCourantes.isEmpty()) {
-            txtRecapitulatif.append("Aucun acte enregistré.");
-            return;
-        }
+        interventionsModel.setRowCount(0);
         for (Intervention intervention : interventionsCourantes) {
-            txtRecapitulatif.append("\n• " + intervention.getLibelleActeSnapshot()
-                    + (intervention.getDent() == null ? "" : " — Dent " + intervention.getDent())
-                    + " × " + intervention.getQuantite()
-                    + " : " + ma.dentalsoft.shared.formatting.DisplayFormats.formatAmount(
-                    intervention.getSousTotal()));
+            interventionsModel.addRow(new Object[]{
+                    intervention.getLibelleActeSnapshot(),
+                    intervention.getDent() == null || intervention.getDent().isBlank() ? "—" : intervention.getDent(),
+                    intervention.getQuantite(),
+                    DisplayFormats.formatAmount(intervention.getPrixUnitaire()),
+                    DisplayFormats.formatAmount(intervention.getSousTotal())
+            });
         }
+        lblMetaRecap.setText("Consultation #" + consultationCourante.getId()
+                + " · Dossier #" + consultationCourante.getDossierId()
+                + (consultationCourante.getRdvId() == null ? " · Sans RDV" : " · RDV #" + consultationCourante.getRdvId()));
+        lblTotalRecap.setText("Total : " + DisplayFormats.formatAmount(totalCourant));
+        actualiserBoutonsIntervention();
     }
 
     private void actualiserStatut() {

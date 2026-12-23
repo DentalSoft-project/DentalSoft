@@ -160,4 +160,47 @@ public class ConsultationServiceImplTest extends TestCase {
         Consultation autorisee = service.demarrerConsultation(20L, 42L, 91L);
         assertNotNull(autorisee.getId());
     }
+
+    public void testModifierEtSupprimerInterventionTantQueConsultationEnCours() throws Exception {
+        InMemoryActeCatalogueRepository actes = new InMemoryActeCatalogueRepository();
+        ma.dentalsoft.domain.Acte acte = actes.inserer(new ma.dentalsoft.domain.Acte(
+                null, "Détartrage", "Prévention", "Complet", new java.math.BigDecimal("300.00"), true));
+        ConsultationServiceImpl service = new ConsultationServiceImpl(
+                new InMemoryConsultationModuleRepository(), actes);
+        Consultation c = service.demarrerConsultation(21L, 42L, null);
+        ma.dentalsoft.domain.Intervention inter = service.ajouterIntervention(c.getId(), acte.getId(), "16", 1);
+
+        ma.dentalsoft.domain.Intervention modifiee = service.modifierIntervention(c.getId(), inter.getId(), "26", 2);
+        assertEquals("26", modifiee.getDent());
+        assertEquals(2, modifiee.getQuantite());
+        assertEquals(0, new java.math.BigDecimal("600.00").compareTo(service.calculerTotalConsultation(c.getId())));
+
+        service.supprimerIntervention(c.getId(), inter.getId());
+        assertTrue(service.listerInterventions(c.getId()).isEmpty());
+        assertEquals(0, java.math.BigDecimal.ZERO.compareTo(service.calculerTotalConsultation(c.getId())));
+    }
+
+    public void testRefuseModificationEtSuppressionInterventionApresCloture() throws Exception {
+        InMemoryActeCatalogueRepository actes = new InMemoryActeCatalogueRepository();
+        ma.dentalsoft.domain.Acte acte = actes.inserer(new ma.dentalsoft.domain.Acte(
+                null, "Extraction", "Chirurgie", "Simple", new java.math.BigDecimal("400.00"), true));
+        ConsultationServiceImpl service = new ConsultationServiceImpl(
+                new InMemoryConsultationModuleRepository(), actes);
+        Consultation c = service.demarrerConsultation(22L, 42L, null);
+        ma.dentalsoft.domain.Intervention inter = service.ajouterIntervention(c.getId(), acte.getId(), "36", 1);
+        service.terminerConsultation(c.getId());
+
+        try {
+            service.modifierIntervention(c.getId(), inter.getId(), "37", 2);
+            fail("Modification interdite sur consultation terminée.");
+        } catch (IllegalStateException expected) {
+            assertTrue(true);
+        }
+        try {
+            service.supprimerIntervention(c.getId(), inter.getId());
+            fail("Suppression interdite sur consultation terminée.");
+        } catch (IllegalStateException expected) {
+            assertTrue(true);
+        }
+    }
 }
