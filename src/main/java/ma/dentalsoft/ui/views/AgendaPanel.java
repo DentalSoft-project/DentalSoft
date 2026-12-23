@@ -241,9 +241,13 @@ public class AgendaPanel extends JPanel {
                 if (range != null) {
                     LocalDate debut = range.getStartLocalDateTime().toLocalDate();
                     LocalDate fin = range.getEndLocalDateTime().toLocalDate();
+                    LocalDate finNormalisee = fin.isBefore(debut) ? debut : fin;
                     SwingUtilities.invokeLater(() -> {
+                        if (debut.equals(periodeDebut) && finNormalisee.equals(periodeFin)) {
+                            return;
+                        }
                         periodeDebut = debut;
-                        periodeFin = fin.isBefore(debut) ? debut : fin;
+                        periodeFin = finNormalisee;
                         dateReference = debut;
                         txtDate.setText(dateReference.format(DATE_FORMAT));
                         chargerDonneesAgenda();
@@ -559,7 +563,6 @@ public class AgendaPanel extends JPanel {
         LocalDate fin = periodeFin;
         LocalDate jourCible = dateReference;
 
-        lblInfo.setText("Chargement de l'agenda…");
         new SwingWorker<AgendaData, Void>() {
             @Override
             protected AgendaData doInBackground() throws Exception {
