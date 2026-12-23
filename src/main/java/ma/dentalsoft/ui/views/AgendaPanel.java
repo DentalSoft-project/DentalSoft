@@ -26,7 +26,6 @@ import ma.dentalsoft.session.SessionManager;
 import ma.dentalsoft.ui.components.CardPanel;
 import ma.dentalsoft.ui.components.buttons.ButtonFactory;
 import ma.dentalsoft.ui.components.buttons.ButtonStyles;
-import ma.dentalsoft.ui.components.tables.TableStyler;
 import ma.dentalsoft.ui.controllers.AgendaController;
 import ma.dentalsoft.ui.controllers.IndisponibiliteController;
 import ma.dentalsoft.ui.theme.UiColors;
@@ -41,14 +40,9 @@ import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.JSplitPane;
-import javax.swing.JTable;
 import javax.swing.JTextField;
-import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
-import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -103,17 +97,6 @@ public class AgendaPanel extends JPanel {
     private final JButton btnRafraichir = ButtonFactory.create("Rafraîchir", ButtonStyles.SECONDARY);
     private final JLabel lblInfo = new JLabel("Initialisation d'AgendaFX…");
     private final JLabel lblCreneaux = new JLabel(" ");
-    private final DefaultTableModel detailTableModel = new DefaultTableModel(
-            new String[]{"ID", "Date", "Horaire", "Patient", "Motif", "Statut"}, 0) {
-        @Override
-        public boolean isCellEditable(int row, int column) {
-            return false;
-        }
-    };
-    private final JTable tableDetailsSemaine = new JTable(detailTableModel);
-    private final JButton btnDetailActions = ButtonFactory.create("Actions sur le RDV…", ButtonStyles.PRIMARY);
-    private List<RendezVousRow> rdvsSemaineCourante = List.of();
-    private RendezVousRow rdvDetailCourant;
 
     private final JFXPanel jfxPanel = new JFXPanel();
     private Agenda agendaFx;
@@ -204,48 +187,9 @@ public class AgendaPanel extends JPanel {
         add(nord, BorderLayout.NORTH);
 
         CardPanel carteAgenda = new CardPanel(new BorderLayout(), 10, 12);
-        jfxPanel.setPreferredSize(new Dimension(900, 380));
+        jfxPanel.setPreferredSize(new Dimension(950, 560));
         carteAgenda.add(jfxPanel, BorderLayout.CENTER);
-
-        CardPanel carteDetails = new CardPanel(new BorderLayout(0, 8), 12, 12);
-        JPanel enteteDetails = new JPanel(new BorderLayout(8, 0));
-        enteteDetails.setOpaque(false);
-        JLabel titreDetails = new JLabel("Détails des rendez-vous de la semaine affichée");
-        titreDetails.setFont(UiTypography.sectionTitle());
-        titreDetails.setForeground(UiColors.PRIMARY);
-        btnDetailActions.setEnabled(false);
-        btnDetailActions.addActionListener(e -> {
-            if (rdvDetailCourant != null) {
-                afficherActionsRdv(rdvDetailCourant);
-            }
-        });
-        enteteDetails.add(titreDetails, BorderLayout.WEST);
-        enteteDetails.add(btnDetailActions, BorderLayout.EAST);
-
-        tableDetailsSemaine.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        TableStyler.applyTo(tableDetailsSemaine);
-        tableDetailsSemaine.getSelectionModel().addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting()) {
-                int row = tableDetailsSemaine.getSelectedRow();
-                if (row >= 0 && row < rdvsSemaineCourante.size()) {
-                    rdvDetailCourant = rdvsSemaineCourante.get(row);
-                    btnDetailActions.setEnabled(true);
-                } else {
-                    rdvDetailCourant = null;
-                    btnDetailActions.setEnabled(false);
-                }
-            }
-        });
-        JScrollPane scrollDetails = new JScrollPane(tableDetailsSemaine);
-        scrollDetails.setPreferredSize(new Dimension(900, 180));
-        carteDetails.add(enteteDetails, BorderLayout.NORTH);
-        carteDetails.add(scrollDetails, BorderLayout.CENTER);
-
-        JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, carteAgenda, carteDetails);
-        split.setResizeWeight(0.62);
-        split.setDividerSize(6);
-        split.setBorder(BorderFactory.createEmptyBorder());
-        add(split, BorderLayout.CENTER);
+        add(carteAgenda, BorderLayout.CENTER);
 
         JPanel barreInfo = new JPanel(new BorderLayout(12, 0));
         barreInfo.setOpaque(false);
@@ -344,13 +288,6 @@ public class AgendaPanel extends JPanel {
                 return null;
             });
 
-            agendaFx.selectedAppointments().addListener((ListChangeListener<Agenda.Appointment>) change -> {
-                Agenda.Appointment sel = agendaFx.selectedAppointments().isEmpty()
-                        ? null
-                        : agendaFx.selectedAppointments().get(0);
-                SwingUtilities.invokeLater(() -> mettreAJourBarreDetail(sel));
-            });
-
             AgendaSkinSwitcher switcher = new AgendaSkinSwitcher(agendaFx);
             HBox legende = creerLegendeFx();
             Region spacer = new Region();
@@ -373,25 +310,6 @@ public class AgendaPanel extends JPanel {
             jfxPanel.setScene(scene);
             SwingUtilities.invokeLater(this::chargerDonneesAgenda);
         });
-    }
-
-    private void mettreAJourBarreDetail(Agenda.Appointment appointment) {
-        if (appointment == null || indisponiblesItems.contains(appointment)) {
-            return;
-        }
-        RendezVousRow r = rendezVousParItem.get(appointment);
-        if (r == null) {
-            return;
-        }
-        rdvDetailCourant = r;
-        btnDetailActions.setEnabled(true);
-        for (int i = 0; i < rdvsSemaineCourante.size(); i++) {
-            if (rdvsSemaineCourante.get(i).getId().equals(r.getId())) {
-                tableDetailsSemaine.setRowSelectionInterval(i, i);
-                tableDetailsSemaine.scrollRectToVisible(tableDetailsSemaine.getCellRect(i, 0, true));
-                break;
-            }
-        }
     }
 
     private HBox creerLegendeFx() {
@@ -612,7 +530,6 @@ public class AgendaPanel extends JPanel {
             protected void done() {
                 try {
                     AgendaData data = get();
-                    appliquerTableauDetails(data.rdvs());
                     appliquerDonneesSurAgendaFx(data.rdvs(), data.indisponibles());
                     lblInfo.setText(data.rdvs().size() + " RDV(s) · "
                             + data.indisponibles().size() + " jour(s) indisponible(s) du "
@@ -635,24 +552,6 @@ public class AgendaPanel extends JPanel {
             List<JourIndisponibleDTO> indisponibles,
             List<CreneauDisponibleDTO> creneaux
     ) {
-    }
-
-    private void appliquerTableauDetails(List<RendezVousRow> rdvs) {
-        rdvsSemaineCourante = rdvs == null ? List.of() : List.copyOf(rdvs);
-        detailTableModel.setRowCount(0);
-        for (RendezVousRow r : rdvsSemaineCourante) {
-            String motif = r.getMotif() == null || r.getMotif().isBlank() ? "Consultation dentaire" : r.getMotif();
-            detailTableModel.addRow(new Object[]{
-                    r.getId(),
-                    r.getDebut().toLocalDate().format(DATE_FORMAT),
-                    r.getDebut().format(HEURE_FORMAT) + " - " + r.getFin().format(HEURE_FORMAT),
-                    r.getNomPatient() + " " + r.getPrenomPatient(),
-                    motif,
-                    r.getStatut()
-            });
-        }
-        rdvDetailCourant = null;
-        btnDetailActions.setEnabled(false);
     }
 
     private void appliquerDonneesSurAgendaFx(
@@ -685,7 +584,7 @@ public class AgendaPanel extends JPanel {
                 Agenda.Appointment item = new Agenda.AppointmentImplLocal()
                         .withStartLocalDateTime(r.getDebut())
                         .withEndLocalDateTime(r.getFin())
-                        .withSummary(patient + " — " + motif)
+                        .withSummary(patient + "\n" + motif)
                         .withDescription("Statut : " + r.getStatut())
                         .withDraggable(!"ANNULE".equals(r.getStatut()) && session.peut(Permission.RDV_MODIFIER))
                         .withAppointmentGroup(groupePourStatut(r.getStatut()));

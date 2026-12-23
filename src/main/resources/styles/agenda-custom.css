@@ -1,11 +1,17 @@
+/*
+ * JFXtras Agenda calcule la hauteur d'une heure à partir de la taille de police
+ * de .Agenda (~2x la hauteur de ligne). En fixant .Agenda à 34px, chaque heure
+ * fait ~96px (donc un RDV de 30 min fait ~48px), tout en gardant des polices
+ * nettes et lisibles (11-13px) dans les en-têtes, horaires et cartes RDV.
+ */
 .Agenda {
     -fx-font-family: "Segoe UI", sans-serif;
-    -fx-font-size: 13px;
+    -fx-font-size: 34px;
 }
 
 .Agenda .DayHeader {
     -fx-font-weight: bold;
-    -fx-font-size: 12px;
+    -fx-font-size: 13px;
     -fx-padding: 6 4 6 4;
 }
 
@@ -19,17 +25,17 @@
     -fx-border-radius: 6px;
     -fx-border-color: WHITE;
     -fx-border-width: 1.5px;
-    -fx-padding: 3 5 3 5;
+    -fx-padding: 4 6 4 6;
 }
 
 .Agenda .AppointmentTimeLabel {
-    -fx-font-size: 10px;
+    -fx-font-size: 11px;
     -fx-font-weight: bold;
     -fx-fill: #0F172A;
 }
 
 .Agenda .AppointmentLabel {
-    -fx-font-size: 11px;
+    -fx-font-size: 12px;
     -fx-font-weight: bold;
     -fx-fill: #0F172A;
 }
