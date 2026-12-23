@@ -601,15 +601,24 @@ public final class DashboardCharts {
                     LocalDate date = lundi.plusDays(d);
                     DashboardDataService.RdvItem match = trouverRdv(rdvs, date, heure);
                     JPanel cell = new JPanel(new BorderLayout());
-                    cell.setPreferredSize(new Dimension(64, 34));
+                    cell.setPreferredSize(new Dimension(92, 46));
                     if (match != null) {
                         boolean teal = (d % 2 == 1);
                         cell.setBackground(teal ? SOFT_TEAL_BG : SOFT_BLUE_BG);
                         cell.setBorder(BorderFactory.createLineBorder(teal ? new Color(0x99F6E4) : new Color(0xBFDBFE), 1, true));
-                        JLabel chip = new JLabel("<html><center>" + match.nomPatient() + "</center></html>", SwingConstants.CENTER);
-                        chip.setFont(new Font(UiTypography.caption().getFamily(), Font.BOLD, 10));
+                        String motifCourt = match.motif() == null ? "" : match.motif();
+                        if (motifCourt.length() > 16) {
+                            motifCourt = motifCourt.substring(0, 15) + "…";
+                        }
+                        JLabel chip = new JLabel(
+                                "<html><center><b>" + match.heure() + " · " + match.nomPatient()
+                                        + "</b><br><span style='color:#475569;font-size:9px'>"
+                                        + motifCourt + "</span></center></html>",
+                                SwingConstants.CENTER);
+                        chip.setFont(new Font(UiTypography.caption().getFamily(), Font.PLAIN, 10));
                         chip.setForeground(NAVY);
-                        chip.setToolTipText(match.heure() + " · " + match.nomPatient() + " (" + match.motif() + ")");
+                        chip.setToolTipText(match.heure() + " · " + match.nomPatient()
+                                + " — " + match.motif() + " (" + match.statut() + ")");
                         cell.add(chip, BorderLayout.CENTER);
                     } else {
                         cell.setBackground(Color.WHITE);

@@ -26,6 +26,7 @@ import ma.dentalsoft.session.SessionManager;
 import ma.dentalsoft.ui.components.CardPanel;
 import ma.dentalsoft.ui.components.buttons.ButtonFactory;
 import ma.dentalsoft.ui.components.buttons.ButtonStyles;
+import ma.dentalsoft.ui.components.tables.TableStyler;
 import ma.dentalsoft.ui.controllers.AgendaController;
 import ma.dentalsoft.ui.controllers.IndisponibiliteController;
 import ma.dentalsoft.ui.theme.UiColors;
@@ -40,9 +41,14 @@ import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JSplitPane;
+import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
+import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -97,8 +103,16 @@ public class AgendaPanel extends JPanel {
     private final JButton btnRafraichir = ButtonFactory.create("Rafraîchir", ButtonStyles.SECONDARY);
     private final JLabel lblInfo = new JLabel("Initialisation d'AgendaFX…");
     private final JLabel lblCreneaux = new JLabel(" ");
-    private final JLabel lblDetailRdv = new JLabel("Cliquez sur un rendez-vous dans l'agenda pour voir tous ses détails.");
-    private final JButton btnDetailActions = ButtonFactory.create("Actions RDV…", ButtonStyles.PRIMARY);
+    private final DefaultTableModel detailTableModel = new DefaultTableModel(
+            new String[]{"ID", "Date", "Horaire", "Patient", "Motif", "Statut"}, 0) {
+        @Override
+        public boolean isCellEditable(int row, int column) {
+            return false;
+        }
+    };
+    private final JTable tableDetailsSemaine = new JTable(detailTableModel);
+    private final JButton btnDetailActions = ButtonFactory.create("Actions sur le RDV…", ButtonStyles.PRIMARY);
+    private List<RendezVousRow> rdvsSemaineCourante = List.of();
     private RendezVousRow rdvDetailCourant;
 
     private final JFXPanel jfxPanel = new JFXPanel();
@@ -189,36 +203,59 @@ public class AgendaPanel extends JPanel {
         nord.add(barreOutils, BorderLayout.CENTER);
         add(nord, BorderLayout.NORTH);
 
-        CardPanel carteAgenda = new CardPanel(new BorderLayout());
-        jfxPanel.setPreferredSize(new Dimension(900, 500));
+        CardPanel carteAgenda = new CardPanel(new BorderLayout(), 10, 12);
+        jfxPanel.setPreferredSize(new Dimension(900, 380));
         carteAgenda.add(jfxPanel, BorderLayout.CENTER);
-        add(carteAgenda, BorderLayout.CENTER);
 
-        CardPanel carteDetail = new CardPanel(new BorderLayout(12, 0), 10, 12);
-        lblDetailRdv.setFont(UiTypography.body());
-        lblDetailRdv.setForeground(UiColors.TEXT);
+        CardPanel carteDetails = new CardPanel(new BorderLayout(0, 8), 12, 12);
+        JPanel enteteDetails = new JPanel(new BorderLayout(8, 0));
+        enteteDetails.setOpaque(false);
+        JLabel titreDetails = new JLabel("Détails des rendez-vous de la semaine affichée");
+        titreDetails.setFont(UiTypography.sectionTitle());
+        titreDetails.setForeground(UiColors.PRIMARY);
         btnDetailActions.setEnabled(false);
         btnDetailActions.addActionListener(e -> {
             if (rdvDetailCourant != null) {
                 afficherActionsRdv(rdvDetailCourant);
             }
         });
-        carteDetail.add(lblDetailRdv, BorderLayout.CENTER);
-        carteDetail.add(btnDetailActions, BorderLayout.EAST);
+        enteteDetails.add(titreDetails, BorderLayout.WEST);
+        enteteDetails.add(btnDetailActions, BorderLayout.EAST);
 
-        JPanel pied = new JPanel(new BorderLayout(12, 6));
-        pied.setOpaque(false);
+        tableDetailsSemaine.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        TableStyler.applyTo(tableDetailsSemaine);
+        tableDetailsSemaine.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                int row = tableDetailsSemaine.getSelectedRow();
+                if (row >= 0 && row < rdvsSemaineCourante.size()) {
+                    rdvDetailCourant = rdvsSemaineCourante.get(row);
+                    btnDetailActions.setEnabled(true);
+                } else {
+                    rdvDetailCourant = null;
+                    btnDetailActions.setEnabled(false);
+                }
+            }
+        });
+        JScrollPane scrollDetails = new JScrollPane(tableDetailsSemaine);
+        scrollDetails.setPreferredSize(new Dimension(900, 180));
+        carteDetails.add(enteteDetails, BorderLayout.NORTH);
+        carteDetails.add(scrollDetails, BorderLayout.CENTER);
+
+        JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, carteAgenda, carteDetails);
+        split.setResizeWeight(0.62);
+        split.setDividerSize(6);
+        split.setBorder(BorderFactory.createEmptyBorder());
+        add(split, BorderLayout.CENTER);
+
+        JPanel barreInfo = new JPanel(new BorderLayout(12, 0));
+        barreInfo.setOpaque(false);
         lblInfo.setFont(UiTypography.caption());
         lblInfo.setForeground(UiColors.PRIMARY);
         lblCreneaux.setFont(UiTypography.caption());
         lblCreneaux.setForeground(UiColors.SECONDARY);
-        JPanel barreInfo = new JPanel(new BorderLayout(12, 0));
-        barreInfo.setOpaque(false);
         barreInfo.add(lblInfo, BorderLayout.WEST);
         barreInfo.add(lblCreneaux, BorderLayout.EAST);
-        pied.add(carteDetail, BorderLayout.NORTH);
-        pied.add(barreInfo, BorderLayout.SOUTH);
-        add(pied, BorderLayout.SOUTH);
+        add(barreInfo, BorderLayout.SOUTH);
 
         cmbMedecin.addActionListener(e -> {
             if (selectionMedecinActive) {
@@ -334,55 +371,27 @@ public class AgendaPanel extends JPanel {
                 scene.getStylesheets().add(cssUrl.toExternalForm());
             }
             jfxPanel.setScene(scene);
-            Platform.runLater(this::ajusterHauteurEtScrollAgenda);
             SwingUtilities.invokeLater(this::chargerDonneesAgenda);
         });
     }
 
-    private void ajusterHauteurEtScrollAgenda() {
-        if (agendaFx == null) {
-            return;
-        }
-        agendaFx.applyCss();
-        agendaFx.layout();
-        for (Node n : agendaFx.lookupAll(".scroll-pane")) {
-            if (n instanceof ScrollPane sp) {
-                if (sp.getContent() instanceof Region r) {
-                    r.setMinHeight(2040);
-                    r.setPrefHeight(2040);
-                }
-                sp.setVvalue(8.0 / 24.0);
-            }
-        }
-    }
-
     private void mettreAJourBarreDetail(Agenda.Appointment appointment) {
-        if (appointment == null) {
-            rdvDetailCourant = null;
-            lblDetailRdv.setText("Cliquez sur un rendez-vous dans l'agenda pour voir tous ses détails.");
-            btnDetailActions.setEnabled(false);
-            return;
-        }
-        if (indisponiblesItems.contains(appointment)) {
-            rdvDetailCourant = null;
-            lblDetailRdv.setText("Jour indisponible : " + appointment.getSummary());
-            btnDetailActions.setEnabled(false);
+        if (appointment == null || indisponiblesItems.contains(appointment)) {
             return;
         }
         RendezVousRow r = rendezVousParItem.get(appointment);
         if (r == null) {
-            rdvDetailCourant = null;
-            btnDetailActions.setEnabled(false);
             return;
         }
         rdvDetailCourant = r;
-        String motif = r.getMotif() == null || r.getMotif().isBlank() ? "Consultation dentaire" : r.getMotif();
-        lblDetailRdv.setText("<html><b>RDV #" + r.getId() + " — " + r.getNomPatient() + " " + r.getPrenomPatient() + "</b>"
-                + "  ·  " + r.getDebut().format(DATE_FORMAT) + " (" + r.getDebut().format(HEURE_FORMAT)
-                + " - " + r.getFin().format(HEURE_FORMAT) + ")"
-                + "  ·  Motif : <b>" + motif + "</b>"
-                + "  ·  Statut : <b>" + r.getStatut() + "</b></html>");
         btnDetailActions.setEnabled(true);
+        for (int i = 0; i < rdvsSemaineCourante.size(); i++) {
+            if (rdvsSemaineCourante.get(i).getId().equals(r.getId())) {
+                tableDetailsSemaine.setRowSelectionInterval(i, i);
+                tableDetailsSemaine.scrollRectToVisible(tableDetailsSemaine.getCellRect(i, 0, true));
+                break;
+            }
+        }
     }
 
     private HBox creerLegendeFx() {
@@ -603,6 +612,7 @@ public class AgendaPanel extends JPanel {
             protected void done() {
                 try {
                     AgendaData data = get();
+                    appliquerTableauDetails(data.rdvs());
                     appliquerDonneesSurAgendaFx(data.rdvs(), data.indisponibles());
                     lblInfo.setText(data.rdvs().size() + " RDV(s) · "
                             + data.indisponibles().size() + " jour(s) indisponible(s) du "
@@ -625,6 +635,24 @@ public class AgendaPanel extends JPanel {
             List<JourIndisponibleDTO> indisponibles,
             List<CreneauDisponibleDTO> creneaux
     ) {
+    }
+
+    private void appliquerTableauDetails(List<RendezVousRow> rdvs) {
+        rdvsSemaineCourante = rdvs == null ? List.of() : List.copyOf(rdvs);
+        detailTableModel.setRowCount(0);
+        for (RendezVousRow r : rdvsSemaineCourante) {
+            String motif = r.getMotif() == null || r.getMotif().isBlank() ? "Consultation dentaire" : r.getMotif();
+            detailTableModel.addRow(new Object[]{
+                    r.getId(),
+                    r.getDebut().toLocalDate().format(DATE_FORMAT),
+                    r.getDebut().format(HEURE_FORMAT) + " - " + r.getFin().format(HEURE_FORMAT),
+                    r.getNomPatient() + " " + r.getPrenomPatient(),
+                    motif,
+                    r.getStatut()
+            });
+        }
+        rdvDetailCourant = null;
+        btnDetailActions.setEnabled(false);
     }
 
     private void appliquerDonneesSurAgendaFx(
@@ -667,7 +695,6 @@ public class AgendaPanel extends JPanel {
 
             agendaFx.appointments().setAll(items);
             agendaFx.refresh();
-            ajusterHauteurEtScrollAgenda();
         });
     }
 
