@@ -1,11 +1,15 @@
 package ma.dentalsoft.ui.views;
 
+import ma.dentalsoft.config.ApplicationContext;
 import ma.dentalsoft.domain.Permission;
 import ma.dentalsoft.dto.ConsultationFacturableDTO;
 import ma.dentalsoft.dto.FactureDTO;
 import ma.dentalsoft.dto.LigneFactureDTO;
 import ma.dentalsoft.dto.PaiementDTO;
 import ma.dentalsoft.dto.StatistiqueDTO;
+import ma.dentalsoft.service.api.ChargeService;
+import ma.dentalsoft.service.api.SituationFinanciereService;
+import ma.dentalsoft.service.api.StatistiqueService;
 import ma.dentalsoft.session.SessionManager;
 import ma.dentalsoft.shared.FacturePdfExporter;
 import ma.dentalsoft.shared.formatting.DisplayFormats;
@@ -15,7 +19,10 @@ import ma.dentalsoft.ui.components.buttons.ButtonStyles;
 import ma.dentalsoft.ui.components.forms.FormFieldPanel;
 import ma.dentalsoft.ui.components.tables.TableStyler;
 import ma.dentalsoft.ui.controllers.CaisseController;
+import ma.dentalsoft.ui.controllers.ChargeController;
 import ma.dentalsoft.ui.controllers.FactureController;
+import ma.dentalsoft.ui.controllers.SituationFinanciereController;
+import ma.dentalsoft.ui.controllers.StatistiqueController;
 import ma.dentalsoft.ui.theme.UiColors;
 import ma.dentalsoft.ui.theme.UiTypography;
 
@@ -149,12 +156,17 @@ public class CaissePanel extends JPanel {
         panneauCreation.add(creationChamps, BorderLayout.NORTH);
         panneauCreation.add(actionsFacture, BorderLayout.SOUTH);
 
-        JPanel nord = new JPanel(new BorderLayout(0, 10));
-        nord.setOpaque(false);
-        nord.add(titres, BorderLayout.NORTH);
-        nord.add(kpis, BorderLayout.CENTER);
-        nord.add(panneauCreation, BorderLayout.SOUTH);
-        add(nord, BorderLayout.NORTH);
+        JPanel ongletFactures = new JPanel(new BorderLayout(0, 12));
+        ongletFactures.setOpaque(false);
+        ongletFactures.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
+
+        JPanel hautFactures = new JPanel(new BorderLayout(0, 10));
+        hautFactures.setOpaque(false);
+        hautFactures.add(kpis, BorderLayout.NORTH);
+        hautFactures.add(panneauCreation, BorderLayout.SOUTH);
+        ongletFactures.add(hautFactures, BorderLayout.NORTH);
+
+        add(titres, BorderLayout.NORTH);
 
         facturesModel = new DefaultTableModel(
                 new String[]{"ID", "Numéro", "Consult. #", "Date", "Total", "Payé", "Reste", "Statut", "Règlement"}, 0) {
@@ -200,7 +212,30 @@ public class CaissePanel extends JPanel {
         JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, carteFactures, carteDetails);
         split.setResizeWeight(0.58);
         split.setBorder(BorderFactory.createEmptyBorder());
-        add(split, BorderLayout.CENTER);
+        ongletFactures.add(split, BorderLayout.CENTER);
+
+        JTabbedPane ongletsCaisse = new JTabbedPane();
+        ongletsCaisse.addTab("Factures & Paiements", ongletFactures);
+        try {
+            ApplicationContext ctx = ApplicationContext.getInstance();
+            if (session.peut(Permission.CHARGES_CONSULTER)) {
+                ChargeController chargeCtrl = new ChargeController(ctx.getBean(ChargeService.class));
+                ongletsCaisse.addTab("Charges du cabinet",
+                        FinanceTabsPanel.creerOngletCharges(session, chargeCtrl));
+            }
+            SituationFinanciereController sfCtrl =
+                    new SituationFinanciereController(ctx.getBean(SituationFinanciereService.class));
+            ongletsCaisse.addTab("Situation financière",
+                    FinanceTabsPanel.creerOngletSituationFinanciere(session, sfCtrl));
+
+            StatistiqueController statCtrl =
+                    new StatistiqueController(ctx.getBean(StatistiqueService.class));
+            ongletsCaisse.addTab("Répartition sur la période",
+                    FinanceTabsPanel.creerOngletRepartitionPeriode(session, statCtrl));
+        } catch (RuntimeException ignored) {
+            // Hors-ligne ou contexte de test sans base
+        }
+        add(ongletsCaisse, BorderLayout.CENTER);
 
         btnGenererBrouillon.setEnabled(session.peut(Permission.FACTURES_CREER));
         actualiserBoutonsSelection();
