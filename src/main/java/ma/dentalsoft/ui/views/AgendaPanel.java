@@ -308,8 +308,55 @@ public class AgendaPanel extends JPanel {
                 scene.getStylesheets().add(cssUrl.toExternalForm());
             }
             jfxPanel.setScene(scene);
+            agendaFx.skinProperty().addListener((obs, oldSkin, newSkin) -> appliquerHauteurHoraire(newSkin));
+            Platform.runLater(() -> appliquerHauteurHoraire(agendaFx.getSkin()));
             SwingUtilities.invokeLater(this::chargerDonneesAgenda);
         });
+    }
+
+    /**
+     * Agrandit nativement la hauteur horaire interne de JFXtras Agenda (110 px / heure,
+     * soit 55 px pour un RDV de 30 min) afin que l'horaire, le nom du patient et le motif
+     * soient entièrement lisibles dans chaque case, tout en gardant un défilement fluide.
+     */
+    private void appliquerHauteurHoraire(javafx.scene.control.Skin<?> skin) {
+        if (skin == null) {
+            return;
+        }
+        try {
+            Class<?> cls = skin.getClass();
+            java.lang.reflect.Field fLayout = null;
+            while (cls != null && fLayout == null) {
+                try {
+                    fLayout = cls.getDeclaredField("layoutHelp");
+                } catch (NoSuchFieldException ignored) {
+                    cls = cls.getSuperclass();
+                }
+            }
+            if (fLayout == null) {
+                return;
+            }
+            fLayout.setAccessible(true);
+            Object layoutHelp = fLayout.get(skin);
+            if (layoutHelp == null) {
+                return;
+            }
+            java.lang.reflect.Field fHour = layoutHelp.getClass().getDeclaredField("hourHeighProperty");
+            fHour.setAccessible(true);
+            javafx.beans.property.DoubleProperty hourProp =
+                    (javafx.beans.property.DoubleProperty) fHour.get(layoutHelp);
+            final double minHourHeight = 110.0;
+            hourProp.addListener((o, oldV, newV) -> {
+                if (newV != null && newV.doubleValue() < minHourHeight) {
+                    hourProp.set(minHourHeight);
+                }
+            });
+            if (hourProp.get() < minHourHeight) {
+                hourProp.set(minHourHeight);
+            }
+        } catch (ReflectiveOperationException ignored) {
+            // Autre skin (ex. vue mois) sans layoutHelp 24h
+        }
     }
 
     private HBox creerLegendeFx() {
@@ -594,6 +641,7 @@ public class AgendaPanel extends JPanel {
 
             agendaFx.appointments().setAll(items);
             agendaFx.refresh();
+            appliquerHauteurHoraire(agendaFx.getSkin());
         });
     }
 
