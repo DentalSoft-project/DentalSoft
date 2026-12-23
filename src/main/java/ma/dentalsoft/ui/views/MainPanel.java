@@ -30,6 +30,7 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JTabbedPane;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
 import ma.dentalsoft.domain.Medecin;
@@ -45,6 +46,7 @@ import ma.dentalsoft.ui.components.buttons.ButtonFactory;
 import ma.dentalsoft.ui.components.buttons.ButtonStyles;
 import ma.dentalsoft.ui.controllers.AgendaController;
 import ma.dentalsoft.ui.controllers.CaisseController;
+import ma.dentalsoft.ui.controllers.ChargeController;
 import ma.dentalsoft.ui.controllers.FactureController;
 import ma.dentalsoft.ui.controllers.IndisponibiliteController;
 import ma.dentalsoft.ui.controllers.NotificationController;
@@ -52,6 +54,7 @@ import ma.dentalsoft.ui.controllers.PatientController;
 import ma.dentalsoft.ui.controllers.RendezVousController;
 import ma.dentalsoft.ui.controllers.RoleManagementController;
 import ma.dentalsoft.ui.controllers.SessionAuditController;
+import ma.dentalsoft.ui.controllers.SituationFinanciereController;
 import ma.dentalsoft.ui.controllers.StatistiqueController;
 import ma.dentalsoft.ui.controllers.UtilisateurController;
 import ma.dentalsoft.ui.theme.UiColors;
@@ -663,7 +666,7 @@ public final class MainPanel extends JPanel {
                     });
             case "CAISSE" -> (factureController == null || caisseController == null)
                     ? texteCentre("Module « Caisse / Facturation » indisponible.")
-                    : securise(() -> new CaissePanel(factureController, caisseController, session));
+                    : securise(() -> creerEspaceCaisse(factureController, caisseController));
             case "DOSSIER_CLINIQUE" -> patientController == null
                     ? texteCentre("Module « Dossier clinique » indisponible.")
                     : securise(() -> new DossierCliniquePanel(session, patientController));
@@ -681,6 +684,43 @@ public final class MainPanel extends JPanel {
                             session, patientController, EspaceCliniquePanel.Parcours.CERTIFICATS);
             default -> texteCentre("Module « " + entree.libelle() + " » : à venir.");
         };
+    }
+
+    private JComponent creerEspaceCaisse(
+            FactureController factureController, CaisseController caisseController) {
+        var onglets = new JTabbedPane();
+        var sfController = new SituationFinanciereController();
+
+        var facturePanel = new FacturePanel(factureController);
+        var paiementPanel = new PaiementPanel(caisseController);
+        var sfPanel = new SituationFinancierePanel(sfController, session);
+        var caissePanel = new CaissePanel(caisseController);
+
+        onglets.addTab("Facturation", facturePanel);
+        onglets.addTab("Paiements", paiementPanel);
+        onglets.addTab("Situation financière", sfPanel);
+        onglets.addTab("Caisse & Rapports", caissePanel);
+
+        ChargePanel chargePanel = null;
+        if (session.aLeRole(Role.MEDECIN)) {
+            chargePanel = new ChargePanel(new ChargeController());
+            onglets.addTab("Charges", chargePanel);
+        }
+
+        final ChargePanel chargePanelRef = chargePanel;
+        onglets.addChangeListener(e -> {
+            var selection = onglets.getSelectedComponent();
+            if (selection == paiementPanel) {
+                paiementPanel.chargerFactures(null);
+            } else if (selection == sfPanel) {
+                sfPanel.chargerSituations(null);
+            } else if (selection == caissePanel) {
+                caissePanel.chargerSynthese();
+            } else if (chargePanelRef != null && selection == chargePanelRef) {
+                chargePanelRef.chargerCharges();
+            }
+        });
+        return onglets;
     }
 
     private void rafraichirBadgeMessages() {
