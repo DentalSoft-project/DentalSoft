@@ -373,11 +373,11 @@ public final class MainPanel extends JPanel {
 
     /** Refuse les pages absentes du menu courant sans remplacer la carte affichée. */
     public void naviguerVers(String cle) {
-        if (deconnexionEnCours) {
+        if (deconnexionEnCours || !session.estValide()) {
             return;
         }
-        boolean autorise = session.estValide() && ("PROFIL".equals(cle)
-                || entreesVisibles.stream().anyMatch(entree -> entree.cle().equals(cle)));
+        boolean autorise = "PROFIL".equals(cle)
+                || entreesVisibles.stream().anyMatch(entree -> entree.cle().equals(cle));
         if (!autorise) {
             JOptionPane.showMessageDialog(this,
                     "Accès refusé : vous n'êtes pas autorisé à consulter cet écran.",

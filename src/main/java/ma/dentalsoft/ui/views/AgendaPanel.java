@@ -546,6 +546,9 @@ public class AgendaPanel extends JPanel {
     }
 
     public void chargerDonneesAgenda() {
+        if (!session.estValide()) {
+            return;
+        }
         MedecinOptionDTO medecin = medecinSelectionne();
         if (medecin == null) {
             lblInfo.setText("Aucun médecin sélectionné.");
@@ -760,6 +763,9 @@ public class AgendaPanel extends JPanel {
     }
 
     private void afficherErreur(Throwable cause) {
+        if (!session.estValide() || !isShowing()) {
+            return;
+        }
         String message = cause == null || cause.getMessage() == null || cause.getMessage().isBlank()
                 ? "Une erreur est survenue."
                 : cause.getMessage();

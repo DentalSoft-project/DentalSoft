@@ -355,6 +355,9 @@ public class RendezVousPanel extends JPanel {
     }
 
     private void chargerDonnees() {
+        if (!session.estValide()) {
+            return;
+        }
         MedecinOptionDTO medecin = (MedecinOptionDTO) cmbMedecin.getSelectedItem();
         if (medecin == null) {
             tableModel.setRowCount(0);
@@ -425,6 +428,9 @@ public class RendezVousPanel extends JPanel {
     }
 
     private void afficherErreur(Throwable cause) {
+        if (!session.estValide() || !isShowing()) {
+            return;
+        }
         String message = cause == null || cause.getMessage() == null || cause.getMessage().isBlank()
                 ? "Une erreur est survenue."
                 : cause.getMessage();
