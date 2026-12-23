@@ -139,3 +139,86 @@ SELECT * FROM (
 ) AS seed_msg
 WHERE @id_admin IS NOT NULL AND @id_medecin IS NOT NULL AND @id_sec IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM message_interne WHERE objet = 'Patient Salma El Amrani arrivée');
+
+-- ============================================================================
+-- 9. Données financières de démonstration M6 (Consultations, SF, Factures,
+--    Lignes de facture, Paiements, Charges) — idempotent
+-- ============================================================================
+SET @id_cabinet = (SELECT id FROM cabinet_medical ORDER BY id ASC LIMIT 1);
+SET @id_acte_base = (SELECT id FROM acte ORDER BY id ASC LIMIT 1);
+
+-- Consultations M5 terminées (support des factures FK consultation_id)
+INSERT INTO consultation (dossier_id, medecin_id, rdv_id, date_consultation, observation, statut, cree_par)
+SELECT * FROM (
+    SELECT @d1 AS dossier_id, @id_medecin AS medecin_id, NULL AS rdv_id, DATE_SUB(NOW(), INTERVAL 6 DAY) AS date_consultation, 'DEMO-FIN-001 : Consultation et détartrage', 'TERMINEE' AS statut, @id_medecin AS cree_par
+    UNION ALL SELECT @d2, @id_medecin, NULL, DATE_SUB(NOW(), INTERVAL 4 DAY), 'DEMO-FIN-002 : Suivi orthodontique', 'TERMINEE', @id_medecin
+    UNION ALL SELECT @d3, @id_medecin, NULL, DATE_SUB(NOW(), INTERVAL 2 DAY), 'DEMO-FIN-003 : Soin conservateur molaire', 'TERMINEE', @id_medecin
+    UNION ALL SELECT @d4, @id_medecin, NULL, DATE_SUB(NOW(), INTERVAL 1 DAY), 'DEMO-FIN-004 : Pose couronne céramique', 'TERMINEE', @id_medecin
+) AS seed_fin_cons
+WHERE @d1 IS NOT NULL AND @d2 IS NOT NULL AND @d3 IS NOT NULL AND @d4 IS NOT NULL AND @id_medecin IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM consultation WHERE observation LIKE 'DEMO-FIN-001%');
+
+SET @fc1 = (SELECT id FROM consultation WHERE observation LIKE 'DEMO-FIN-001%' LIMIT 1);
+SET @fc2 = (SELECT id FROM consultation WHERE observation LIKE 'DEMO-FIN-002%' LIMIT 1);
+SET @fc3 = (SELECT id FROM consultation WHERE observation LIKE 'DEMO-FIN-003%' LIMIT 1);
+SET @fc4 = (SELECT id FROM consultation WHERE observation LIKE 'DEMO-FIN-004%' LIMIT 1);
+
+-- Interventions associées
+INSERT INTO intervention (consultation_id, acte_id, libelle_acte_snapshot, dent, quantite, prix_unitaire, cree_par)
+SELECT * FROM (
+    SELECT @fc1 AS consultation_id, @id_acte_base AS acte_id, 'Consultation initiale' AS libelle, 'Générale' AS dent, 1 AS qte, 250.00 AS prix, @id_medecin AS cree_par
+    UNION ALL SELECT @fc1, @id_acte_base, 'Détartrage complet', 'Arcades', 1, 700.00, @id_medecin
+    UNION ALL SELECT @fc2, @id_acte_base, 'Suivi orthodontique', 'Arcades', 1, 1200.00, @id_medecin
+    UNION ALL SELECT @fc3, @id_acte_base, 'Soin conservateur', '26', 1, 650.00, @id_medecin
+    UNION ALL SELECT @fc4, @id_acte_base, 'Couronne céramique', '16', 1, 1400.00, @id_medecin
+) AS seed_fin_inter
+WHERE @fc1 IS NOT NULL AND @id_acte_base IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM intervention WHERE consultation_id = @fc1);
+
+-- Situations financières (1 par dossier, credit = total_actes - total_paye)
+INSERT IGNORE INTO situation_financiere (id_dossier, total_actes, total_paye, credit, statut, en_promo, cree_par) VALUES
+    (@d1,  950.00,  950.00,   0.00, 'SOLDEE',   'NON', @id_sec),
+    (@d2, 1200.00,  400.00, 800.00, 'EN_COURS', 'NON', @id_sec),
+    (@d3,  650.00,    0.00, 650.00, 'IMPAYEE',  'NON', @id_sec),
+    (@d4, 1400.00, 1400.00,   0.00, 'SOLDEE',   'OUI', @id_sec);
+
+SET @sf1 = (SELECT id FROM situation_financiere WHERE id_dossier = @d1 LIMIT 1);
+SET @sf2 = (SELECT id FROM situation_financiere WHERE id_dossier = @d2 LIMIT 1);
+SET @sf3 = (SELECT id FROM situation_financiere WHERE id_dossier = @d3 LIMIT 1);
+SET @sf4 = (SELECT id FROM situation_financiere WHERE id_dossier = @d4 LIMIT 1);
+
+-- Factures validées du mois en cours
+INSERT IGNORE INTO facture (consultation_id, id_sf, numero, date_facture, total, statut, cree_par) VALUES
+    (@fc1, @sf1, 'FAC-2026-001', DATE_SUB(NOW(), INTERVAL 6 DAY),  950.00, 'VALIDEE', @id_sec),
+    (@fc2, @sf2, 'FAC-2026-002', DATE_SUB(NOW(), INTERVAL 4 DAY), 1200.00, 'VALIDEE', @id_sec),
+    (@fc3, @sf3, 'FAC-2026-003', DATE_SUB(NOW(), INTERVAL 2 DAY),  650.00, 'VALIDEE', @id_sec),
+    (@fc4, @sf4, 'FAC-2026-004', DATE_SUB(NOW(), INTERVAL 1 DAY), 1400.00, 'VALIDEE', @id_sec);
+
+SET @f1 = (SELECT id FROM facture WHERE numero = 'FAC-2026-001' LIMIT 1);
+SET @f2 = (SELECT id FROM facture WHERE numero = 'FAC-2026-002' LIMIT 1);
+SET @f3 = (SELECT id FROM facture WHERE numero = 'FAC-2026-003' LIMIT 1);
+SET @f4 = (SELECT id FROM facture WHERE numero = 'FAC-2026-004' LIMIT 1);
+
+-- Lignes de facture figées
+INSERT IGNORE INTO ligne_facture (facture_id, position, libelle_acte_snapshot, quantite, prix_unitaire, cree_par) VALUES
+    (@f1, 1, 'Consultation initiale', 1,  250.00, @id_sec),
+    (@f1, 2, 'Détartrage complet',    1,  700.00, @id_sec),
+    (@f2, 1, 'Suivi orthodontique',   1, 1200.00, @id_sec),
+    (@f3, 1, 'Soin conservateur',     1,  650.00, @id_sec),
+    (@f4, 1, 'Couronne céramique',    1, 1400.00, @id_sec);
+
+-- Paiements encaissés (Total recettes = 2 750,00 MAD ; Impayés = 2 pour 1 450,00 MAD)
+INSERT IGNORE INTO paiement (facture_id, auteur_id, reference, date_paiement, montant, mode, cree_par) VALUES
+    (@f1, @id_sec, '11111111-1111-4111-8111-111111111101', DATE_SUB(NOW(), INTERVAL 6 DAY),  950.00, 'CARTE',    @id_sec),
+    (@f2, @id_sec, '11111111-1111-4111-8111-111111111102', DATE_SUB(NOW(), INTERVAL 3 DAY),  400.00, 'ESPECES',  @id_sec),
+    (@f4, @id_sec, '11111111-1111-4111-8111-111111111104', DATE_SUB(NOW(), INTERVAL 1 DAY), 1400.00, 'VIREMENT', @id_sec);
+
+-- Charges du cabinet sur le mois en cours (Total charges = 1 030,00 MAD ; Solde net = 1 720,00 MAD)
+INSERT INTO charge (cabinet_id, auteur_id, titre, description, montant, date_charge, cree_par)
+SELECT * FROM (
+    SELECT @id_cabinet AS cabinet_id, @id_medecin AS auteur_id, 'Fournitures dentaires & consommables' AS titre, 'Composites, gants, anesthésiques locaux' AS description, 580.00 AS montant, DATE_SUB(NOW(), INTERVAL 5 DAY) AS date_charge, @id_medecin AS cree_par
+    UNION ALL SELECT @id_cabinet, @id_medecin, 'Stérilisation & maintenance autoclave', 'Contrôle mensuel et sachets de stérilisation', 250.00, DATE_SUB(NOW(), INTERVAL 3 DAY), @id_medecin
+    UNION ALL SELECT @id_cabinet, @id_medecin, 'Électricité & fibre cabinet', 'Abonnement mensuel du cabinet YOU SMILE', 200.00, DATE_SUB(NOW(), INTERVAL 1 DAY), @id_medecin
+) AS seed_charges
+WHERE @id_cabinet IS NOT NULL AND @id_medecin IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM charge WHERE titre = 'Fournitures dentaires & consommables');
