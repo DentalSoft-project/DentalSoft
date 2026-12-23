@@ -120,6 +120,7 @@ public final class MainPanel extends JPanel {
     private final AvatarBadge avatarPied = new AvatarBadge(38, true);
     private final Runnable ecouteurApparence;
     private String pageCourante;
+    private boolean deconnexionEnCours;
 
     public MainPanel(
             SessionManager session,
@@ -372,6 +373,9 @@ public final class MainPanel extends JPanel {
 
     /** Refuse les pages absentes du menu courant sans remplacer la carte affichée. */
     public void naviguerVers(String cle) {
+        if (deconnexionEnCours) {
+            return;
+        }
         boolean autorise = session.estValide() && ("PROFIL".equals(cle)
                 || entreesVisibles.stream().anyMatch(entree -> entree.cle().equals(cle)));
         if (!autorise) {
@@ -465,6 +469,11 @@ public final class MainPanel extends JPanel {
 
         JButton deconnexion = ButtonFactory.create("Déconnexion", ButtonStyles.OUTLINED);
         deconnexion.addActionListener(e -> {
+            if (deconnexionEnCours) {
+                return;
+            }
+            deconnexionEnCours = true;
+            deconnexion.setEnabled(false);
             UserAppearancePrefs.removeListener(ecouteurApparence);
             apresDeconnexion.run();
         });

@@ -78,6 +78,7 @@ public class LoginController {
         idSessionPersistee = null;
         utilisateurId = null;
         session.fermer();
+        apresDeconnexion.run();
         if (audit != null && idSession != null && idUtilisateur != null) {
             new SwingWorker<Void, Void>() {
                 @Override
@@ -95,13 +96,9 @@ public class LoginController {
                         LOGGER.warning("L'enregistrement de la déconnexion a été interrompu.");
                     } catch (ExecutionException e) {
                         LOGGER.warning("Impossible d'enregistrer la déconnexion.");
-                    } finally {
-                        apresDeconnexion.run();
                     }
                 }
             }.execute();
-        } else {
-            apresDeconnexion.run();
         }
     }
 
