@@ -58,7 +58,7 @@ public class RendezVousPanel extends JPanel {
     private final DefaultComboBoxModel<MedecinOptionDTO> modeleMedecins = new DefaultComboBoxModel<>();
     private final JComboBox<MedecinOptionDTO> cmbMedecin = new JComboBox<>(modeleMedecins);
     private final JComboBox<String> cmbPeriode = new JComboBox<>(
-            new String[]{"Ce mois", "Cette semaine", "Aujourd'hui"});
+            new String[]{"Tous les RDV", "À venir", "Ce mois", "Cette semaine", "Aujourd'hui"});
 
     private JTable tableRdv;
     private DefaultTableModel tableModel;
@@ -267,6 +267,22 @@ public class RendezVousPanel extends JPanel {
                 null);
         dialog.setVisible(true);
         if (dialog.isEnregistre()) {
+            var cree = dialog.getRendezVousCree();
+            if (cree != null) {
+                selectionMedecinActive = false;
+                for (int i = 0; i < modeleMedecins.getSize(); i++) {
+                    MedecinOptionDTO opt = modeleMedecins.getElementAt(i);
+                    if (Objects.equals(opt.id(), cree.getMedecinId())) {
+                        modeleMedecins.setSelectedItem(opt);
+                        break;
+                    }
+                }
+                selectionMedecinActive = true;
+                if (!"Tous les RDV".equals(cmbPeriode.getSelectedItem())) {
+                    cmbPeriode.setSelectedItem("Tous les RDV");
+                    return;
+                }
+            }
             chargerDonnees();
         }
     }
@@ -334,6 +350,10 @@ public class RendezVousPanel extends JPanel {
         }
     }
 
+    public void rafraichir() {
+        chargerDonnees();
+    }
+
     private void chargerDonnees() {
         MedecinOptionDTO medecin = (MedecinOptionDTO) cmbMedecin.getSelectedItem();
         if (medecin == null) {
@@ -354,9 +374,15 @@ public class RendezVousPanel extends JPanel {
         } else if ("Cette semaine".equals(filtre)) {
             debut = aujourdHui.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
             fin = debut.plusDays(6);
-        } else {
+        } else if ("Ce mois".equals(filtre)) {
             debut = aujourdHui.withDayOfMonth(1);
             fin = debut.plusMonths(1).minusDays(1);
+        } else if ("À venir".equals(filtre)) {
+            debut = aujourdHui;
+            fin = aujourdHui.plusYears(2);
+        } else {
+            debut = LocalDate.of(2000, 1, 1);
+            fin = LocalDate.of(2100, 12, 31);
         }
 
         lblInfo.setText("Chargement…");

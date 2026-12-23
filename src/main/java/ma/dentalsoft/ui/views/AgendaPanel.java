@@ -300,6 +300,7 @@ public class AgendaPanel extends JPanel {
             conteneur.setCenter(agendaFx);
 
             jfxPanel.setScene(new Scene(conteneur));
+            SwingUtilities.invokeLater(this::chargerDonneesAgenda);
         });
     }
 
@@ -632,6 +633,14 @@ public class AgendaPanel extends JPanel {
                 owner, controller.getService(), medecinId, null, debut, fin);
         dialog.setVisible(true);
         if (dialog.isEnregistre()) {
+            var cree = dialog.getRendezVousCree();
+            if (cree != null && cree.getDebut() != null) {
+                LocalDate d = cree.getDebut().toLocalDate();
+                if (d.isBefore(periodeDebut) || d.isAfter(periodeFin)) {
+                    allerADate(d);
+                    return;
+                }
+            }
             chargerDonneesAgenda();
         }
     }

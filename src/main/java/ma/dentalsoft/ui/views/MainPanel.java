@@ -111,6 +111,7 @@ public final class MainPanel extends JPanel {
     private final JLabel filAriane = new JLabel(" ");
     private final List<Entree> entreesVisibles = new ArrayList<>();
     private final Map<String, JButton> boutonsNavigation = new LinkedHashMap<>();
+    private final Map<String, Runnable> actionsRafraichissement = new HashMap<>();
     private final SessionManager session;
     private final AvatarBadge avatarEntete = new AvatarBadge(36, true);
     private final AvatarBadge avatarPied = new AvatarBadge(38, true);
@@ -378,6 +379,10 @@ public final class MainPanel extends JPanel {
         }
         pageCourante = cle;
         cartes.show(contenu, cle);
+        Runnable refresh = actionsRafraichissement.get(cle);
+        if (refresh != null) {
+            refresh.run();
+        }
         filAriane.setText("Administration  >  " + libellePage(cle));
         if ("ACCUEIL".equals(cle) || "PATIENTS".equals(cle) || "RDV".equals(cle)
                 || "AGENDA".equals(cle) || "CAISSE".equals(cle)
@@ -618,8 +623,12 @@ public final class MainPanel extends JPanel {
                 ? session.getUtilisateur().getIdUtilisateur()
                 : null;
         return switch (entree.cle()) {
-            case "ACCUEIL" -> securise(() -> new DashboardPanel(
-                    session, statistiqueController, notificationController, this::naviguerVers));
+            case "ACCUEIL" -> securise(() -> {
+                DashboardPanel panel = new DashboardPanel(
+                        session, statistiqueController, notificationController, this::naviguerVers);
+                actionsRafraichissement.put("ACCUEIL", panel::rafraichir);
+                return panel;
+            });
             case "MEDECINS" -> securise(() -> new MedecinsPanel(() -> naviguerVers("UTILISATEURS")));
             case "RAPPORTS" -> securise(RapportsPanel::new);
             case "MESSAGES" -> securise(() -> new MessagesPanel(session, this::mettreAJourBadgeMessages));
@@ -638,12 +647,20 @@ public final class MainPanel extends JPanel {
                     : new PatientPanel(patientController);
             case "RDV" -> rendezVousController == null
                     ? texteCentre("Module « Rendez-vous » indisponible.")
-                    : securise(() -> new RendezVousPanel(
-                            rendezVousController, session, medecinId, () -> naviguerVers("AGENDA")));
+                    : securise(() -> {
+                        RendezVousPanel panel = new RendezVousPanel(
+                                rendezVousController, session, medecinId, () -> naviguerVers("AGENDA"));
+                        actionsRafraichissement.put("RDV", panel::rafraichir);
+                        return panel;
+                    });
             case "AGENDA" -> agendaController == null
                     ? texteCentre("Module « Agenda » indisponible.")
-                    : securise(() -> new AgendaPanel(
-                            agendaController, indisponibiliteController, session, medecinId));
+                    : securise(() -> {
+                        AgendaPanel panel = new AgendaPanel(
+                                agendaController, indisponibiliteController, session, medecinId);
+                        actionsRafraichissement.put("AGENDA", panel::chargerDonneesAgenda);
+                        return panel;
+                    });
             case "CAISSE" -> (factureController == null || caisseController == null)
                     ? texteCentre("Module « Caisse / Facturation » indisponible.")
                     : securise(() -> new CaissePanel(factureController, caisseController, session));

@@ -489,6 +489,10 @@ public class DashboardPanel extends JPanel {
     // CHARGEMENT ASYNCHRONE DES DONNÉES
     // =========================================================================
 
+    public void rafraichir() {
+        chargerDonnees();
+    }
+
     private void chargerDonnees() {
         btnRafraichir.setEnabled(false);
         int nbMois = admPeriodeCombo != null && admPeriodeCombo.getSelectedIndex() == 1 ? 3 : 6;

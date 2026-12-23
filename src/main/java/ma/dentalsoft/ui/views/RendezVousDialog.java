@@ -72,6 +72,7 @@ public class RendezVousDialog extends JDialog {
     private final JLabel lblStatut = new JLabel(" ");
 
     private boolean enregistre;
+    private RendezVous rendezVousCree;
 
     private record CreneauOption(CreneauDisponibleDTO dto) {
         @Override
@@ -109,6 +110,10 @@ public class RendezVousDialog extends JDialog {
 
     public boolean isEnregistre() {
         return enregistre;
+    }
+
+    public RendezVous getRendezVousCree() {
+        return rendezVousCree;
     }
 
     private void initComponents(LocalDateTime debutPreselect, LocalDateTime finPreselect) {
@@ -331,7 +336,7 @@ public class RendezVousDialog extends JDialog {
             protected void done() {
                 btnEnregistrer.setEnabled(true);
                 try {
-                    get();
+                    rendezVousCree = get();
                     enregistre = true;
                     JOptionPane.showMessageDialog(RendezVousDialog.this,
                             "Rendez-vous créé avec succès.", "Succès", JOptionPane.INFORMATION_MESSAGE);
