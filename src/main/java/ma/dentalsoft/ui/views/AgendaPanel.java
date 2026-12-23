@@ -1,11 +1,14 @@
 package ma.dentalsoft.ui.views;
 
 import javafx.application.Platform;
+import javafx.collections.ListChangeListener;
 import javafx.embed.swing.JFXPanel;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -94,6 +97,9 @@ public class AgendaPanel extends JPanel {
     private final JButton btnRafraichir = ButtonFactory.create("Rafraîchir", ButtonStyles.SECONDARY);
     private final JLabel lblInfo = new JLabel("Initialisation d'AgendaFX…");
     private final JLabel lblCreneaux = new JLabel(" ");
+    private final JLabel lblDetailRdv = new JLabel("Cliquez sur un rendez-vous dans l'agenda pour voir tous ses détails.");
+    private final JButton btnDetailActions = ButtonFactory.create("Actions RDV…", ButtonStyles.PRIMARY);
+    private RendezVousRow rdvDetailCourant;
 
     private final JFXPanel jfxPanel = new JFXPanel();
     private Agenda agendaFx;
@@ -188,14 +194,30 @@ public class AgendaPanel extends JPanel {
         carteAgenda.add(jfxPanel, BorderLayout.CENTER);
         add(carteAgenda, BorderLayout.CENTER);
 
-        JPanel pied = new JPanel(new BorderLayout(12, 0));
+        CardPanel carteDetail = new CardPanel(new BorderLayout(12, 0), 10, 12);
+        lblDetailRdv.setFont(UiTypography.body());
+        lblDetailRdv.setForeground(UiColors.TEXT);
+        btnDetailActions.setEnabled(false);
+        btnDetailActions.addActionListener(e -> {
+            if (rdvDetailCourant != null) {
+                afficherActionsRdv(rdvDetailCourant);
+            }
+        });
+        carteDetail.add(lblDetailRdv, BorderLayout.CENTER);
+        carteDetail.add(btnDetailActions, BorderLayout.EAST);
+
+        JPanel pied = new JPanel(new BorderLayout(12, 6));
         pied.setOpaque(false);
         lblInfo.setFont(UiTypography.caption());
         lblInfo.setForeground(UiColors.PRIMARY);
         lblCreneaux.setFont(UiTypography.caption());
         lblCreneaux.setForeground(UiColors.SECONDARY);
-        pied.add(lblInfo, BorderLayout.WEST);
-        pied.add(lblCreneaux, BorderLayout.EAST);
+        JPanel barreInfo = new JPanel(new BorderLayout(12, 0));
+        barreInfo.setOpaque(false);
+        barreInfo.add(lblInfo, BorderLayout.WEST);
+        barreInfo.add(lblCreneaux, BorderLayout.EAST);
+        pied.add(carteDetail, BorderLayout.NORTH);
+        pied.add(barreInfo, BorderLayout.SOUTH);
         add(pied, BorderLayout.SOUTH);
 
         cmbMedecin.addActionListener(e -> {
@@ -285,6 +307,13 @@ public class AgendaPanel extends JPanel {
                 return null;
             });
 
+            agendaFx.selectedAppointments().addListener((ListChangeListener<Agenda.Appointment>) change -> {
+                Agenda.Appointment sel = agendaFx.selectedAppointments().isEmpty()
+                        ? null
+                        : agendaFx.selectedAppointments().get(0);
+                SwingUtilities.invokeLater(() -> mettreAJourBarreDetail(sel));
+            });
+
             AgendaSkinSwitcher switcher = new AgendaSkinSwitcher(agendaFx);
             HBox legende = creerLegendeFx();
             Region spacer = new Region();
@@ -299,9 +328,61 @@ public class AgendaPanel extends JPanel {
             conteneur.setTop(barreFx);
             conteneur.setCenter(agendaFx);
 
-            jfxPanel.setScene(new Scene(conteneur));
+            Scene scene = new Scene(conteneur);
+            var cssUrl = AgendaPanel.class.getResource("/styles/agenda-custom.css");
+            if (cssUrl != null) {
+                scene.getStylesheets().add(cssUrl.toExternalForm());
+            }
+            jfxPanel.setScene(scene);
+            Platform.runLater(this::ajusterHauteurEtScrollAgenda);
             SwingUtilities.invokeLater(this::chargerDonneesAgenda);
         });
+    }
+
+    private void ajusterHauteurEtScrollAgenda() {
+        if (agendaFx == null) {
+            return;
+        }
+        agendaFx.applyCss();
+        agendaFx.layout();
+        for (Node n : agendaFx.lookupAll(".scroll-pane")) {
+            if (n instanceof ScrollPane sp) {
+                if (sp.getContent() instanceof Region r) {
+                    r.setMinHeight(2040);
+                    r.setPrefHeight(2040);
+                }
+                sp.setVvalue(8.0 / 24.0);
+            }
+        }
+    }
+
+    private void mettreAJourBarreDetail(Agenda.Appointment appointment) {
+        if (appointment == null) {
+            rdvDetailCourant = null;
+            lblDetailRdv.setText("Cliquez sur un rendez-vous dans l'agenda pour voir tous ses détails.");
+            btnDetailActions.setEnabled(false);
+            return;
+        }
+        if (indisponiblesItems.contains(appointment)) {
+            rdvDetailCourant = null;
+            lblDetailRdv.setText("Jour indisponible : " + appointment.getSummary());
+            btnDetailActions.setEnabled(false);
+            return;
+        }
+        RendezVousRow r = rendezVousParItem.get(appointment);
+        if (r == null) {
+            rdvDetailCourant = null;
+            btnDetailActions.setEnabled(false);
+            return;
+        }
+        rdvDetailCourant = r;
+        String motif = r.getMotif() == null || r.getMotif().isBlank() ? "Consultation dentaire" : r.getMotif();
+        lblDetailRdv.setText("<html><b>RDV #" + r.getId() + " — " + r.getNomPatient() + " " + r.getPrenomPatient() + "</b>"
+                + "  ·  " + r.getDebut().format(DATE_FORMAT) + " (" + r.getDebut().format(HEURE_FORMAT)
+                + " - " + r.getFin().format(HEURE_FORMAT) + ")"
+                + "  ·  Motif : <b>" + motif + "</b>"
+                + "  ·  Statut : <b>" + r.getStatut() + "</b></html>");
+        btnDetailActions.setEnabled(true);
     }
 
     private HBox creerLegendeFx() {
@@ -586,6 +667,7 @@ public class AgendaPanel extends JPanel {
 
             agendaFx.appointments().setAll(items);
             agendaFx.refresh();
+            ajusterHauteurEtScrollAgenda();
         });
     }
 

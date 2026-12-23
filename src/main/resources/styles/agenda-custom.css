@@ -1,0 +1,40 @@
+.Agenda {
+    -fx-font-family: "Segoe UI", sans-serif;
+    -fx-font-size: 13px;
+}
+
+.Agenda .DayHeader {
+    -fx-font-weight: bold;
+    -fx-font-size: 12px;
+    -fx-padding: 6 4 6 4;
+}
+
+.Agenda .HourLabel {
+    -fx-font-size: 12px;
+    -fx-fill: #475569;
+}
+
+.Agenda .Appointment {
+    -fx-background-radius: 6px;
+    -fx-border-radius: 6px;
+    -fx-border-color: WHITE;
+    -fx-border-width: 1.5px;
+    -fx-padding: 3 5 3 5;
+}
+
+.Agenda .AppointmentTimeLabel {
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-fill: #0F172A;
+}
+
+.Agenda .AppointmentLabel {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-fill: #0F172A;
+}
+
+.Agenda .Selected {
+    -fx-border-color: #143D66;
+    -fx-border-width: 2.5px;
+}
