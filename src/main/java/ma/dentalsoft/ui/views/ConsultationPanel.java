@@ -4,9 +4,8 @@ import ma.dentalsoft.domain.Consultation;
 import ma.dentalsoft.domain.Acte;
 import ma.dentalsoft.domain.Intervention;
 import ma.dentalsoft.security.SessionManager;
-import ma.dentalsoft.service.CatalogueActesService;
-import ma.dentalsoft.service.api.ConsultationService;
-import ma.dentalsoft.service.impl.ConsultationServiceImpl;
+import ma.dentalsoft.ui.controllers.CatalogueActesController;
+import ma.dentalsoft.ui.controllers.ConsultationController;
 import ma.dentalsoft.shared.formatting.DisplayFormats;
 import ma.dentalsoft.ui.components.CardPanel;
 import ma.dentalsoft.ui.components.buttons.ButtonFactory;
@@ -50,8 +49,8 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 
 public class ConsultationPanel extends JPanel {
-    private final ConsultationService service;
-    private final CatalogueActesService catalogueActesService;
+    private final ConsultationController service;
+    private final CatalogueActesController catalogueActesService;
     private Consultation consultationCourante;
 
     private JComboBox<Acte> cmbActe;
@@ -99,8 +98,8 @@ public class ConsultationPanel extends JPanel {
     private ConsultationPanel(Long dossierId, Long medecinId, Long rdvId, Long consultationId)
             throws SQLException {
         UiTheme.install();
-        service = new ConsultationServiceImpl();
-        catalogueActesService = new CatalogueActesService();
+        service = new ConsultationController();
+        catalogueActesService = new CatalogueActesController();
 
         setLayout(new BorderLayout(0, 16));
         setBorder(BorderFactory.createEmptyBorder(22, 24, 22, 24));
@@ -609,7 +608,7 @@ public class ConsultationPanel extends JPanel {
         try {
             CatalogueActesDialog dialogue = new CatalogueActesDialog(
                     SwingUtilities.getWindowAncestor(this),
-                    catalogueActesService
+                    catalogueActesService.getService()
             );
             dialogue.setVisible(true);
             chargerCatalogueActes();

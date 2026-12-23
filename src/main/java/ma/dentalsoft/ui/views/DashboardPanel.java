@@ -8,6 +8,7 @@ import ma.dentalsoft.session.SessionManager;
 import ma.dentalsoft.ui.components.CardPanel;
 import ma.dentalsoft.ui.components.buttons.ButtonFactory;
 import ma.dentalsoft.ui.components.buttons.ButtonStyles;
+import ma.dentalsoft.ui.controllers.DashboardController;
 import ma.dentalsoft.ui.controllers.NotificationController;
 import ma.dentalsoft.ui.controllers.StatistiqueController;
 import ma.dentalsoft.ui.theme.UiColors;
@@ -70,7 +71,7 @@ public class DashboardPanel extends JPanel {
     private final SessionManager session;
     private final NotificationController notificationController;
     private final Consumer<String> navigationCallback;
-    private final DashboardDataService dataService = new DashboardDataService();
+    private final DashboardController dashboardController = new DashboardController();
 
     private JButton btnRafraichir;
     private JButton btnNotifs;
@@ -513,12 +514,12 @@ public class DashboardPanel extends JPanel {
                     }
                 }
                 if (session.aLeRole(Role.ADMIN)) {
-                    return dataService.chargerAdmin(nbMois);
+                    return dashboardController.chargerDashboardAdmin(nbMois);
                 }
                 if (session.aLeRole(Role.MEDECIN)) {
-                    return dataService.chargerMedecin(medecinId);
+                    return dashboardController.chargerDashboardMedecin(medecinId);
                 }
-                return dataService.chargerSecretaire();
+                return dashboardController.chargerDashboardSecretaire();
             }
 
             @Override
