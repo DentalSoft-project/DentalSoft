@@ -123,6 +123,7 @@ public class PatientDetailPanel extends JPanel {
     // Onglet 3 : Rendez-vous
     private final DefaultTableModel rdvModel = nonEditableModel("N° RDV", "Date & Heure", "Médecin", "Motif", "Statut");
     private final JTable tableRdvs = new JTable(rdvModel);
+    private final JButton btnNouveauRdv = new ma.dentalsoft.ui.components.PillButton("+ Nouveau rendez-vous", ma.dentalsoft.ui.components.PillButton.Style.TEAL_PRIMARY);
 
     // Signature manuscrite du praticien (partagée entre Ordonnances & Certificats + export PDF)
     private java.io.File fichierSignature;
@@ -189,6 +190,7 @@ public class PatientDetailPanel extends JPanel {
         boolean estMedecin = session.aLeRole(Role.MEDECIN);
         btnNouvelleConsult.setVisible(estMedecin);
         btnOuvrirConsult.setVisible(estMedecin);
+        btnNouveauRdv.setVisible(session.peut(Permission.RDV_CREER));
         btnGererCert.setVisible(estMedecin);
         btnGererOrd.setVisible(estMedecin);
         btnEnregistrerNotes.setVisible(estMedecin && session.peut(Permission.DOSSIER_CLINIQUE_MODIFIER));
@@ -612,14 +614,47 @@ public class PatientDetailPanel extends JPanel {
 
     private JPanel creerOngletRdvs() {
         CardPanel card = new CardPanel(new BorderLayout(0, 10), 16, 14);
+        JPanel header = new JPanel(new BorderLayout(8, 0));
+        header.setOpaque(false);
         JLabel title = new JLabel("Rendez-vous du patient");
         title.setFont(UiTypography.bold(15));
         title.setForeground(UiColors.PRIMARY);
+        btnNouveauRdv.addActionListener(e -> ouvrirNouveauRendezVous());
+        header.add(title, BorderLayout.WEST);
+        header.add(btnNouveauRdv, BorderLayout.EAST);
+
         JScrollPane spRdvs = new JScrollPane(tableRdvs);
         ma.dentalsoft.ui.components.ModernTableStyler.apply(tableRdvs, spRdvs);
-        card.add(title, BorderLayout.NORTH);
+        card.add(header, BorderLayout.NORTH);
         card.add(spRdvs, BorderLayout.CENTER);
         return card;
+    }
+
+    private void ouvrirNouveauRendezVous() {
+        if (dossier == null) {
+            JOptionPane.showMessageDialog(this, "Aucun dossier médical associé à ce patient.",
+                    "Rendez-vous", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        RendezVousService rdvService = ApplicationContext.getInstance().getBean(RendezVousService.class);
+        if (rdvService == null) {
+            JOptionPane.showMessageDialog(this, "Service de rendez-vous indisponible.",
+                    "Rendez-vous", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        Utilisateur u = session.getUtilisateur();
+        Long medecinPreselect = (u != null && session.aLeRole(Role.MEDECIN)) ? u.getIdUtilisateur() : null;
+        RendezVousDialog dlg = new RendezVousDialog(
+                SwingUtilities.getWindowAncestor(this),
+                rdvService,
+                medecinPreselect,
+                dossier.getId(),
+                null,
+                null);
+        dlg.setVisible(true);
+        if (dlg.getRendezVousCree() != null) {
+            rafraichirDonnees();
+        }
     }
 
     /** Onglet Certificats — 2 colonnes fidèles à la maquette « certificat medical.png » (liste + aperçu papier + Imprimer). */
