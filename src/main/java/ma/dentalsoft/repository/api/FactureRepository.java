@@ -44,4 +44,7 @@ public interface FactureRepository {
     default List<ConsultationFacturableDTO> listerConsultationsFacturables(Connection cn) throws SQLException {
         return List.of();
     }
+
+    default void enregistrerImpression(Connection cn, long factureId, long modifiePar) throws SQLException {
+    }
 }

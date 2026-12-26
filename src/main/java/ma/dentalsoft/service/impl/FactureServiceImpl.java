@@ -332,6 +332,120 @@ public class FactureServiceImpl implements FactureService {
         return utilisateur;
     }
 
+    @Override
+    public FactureDTO facturerConsultationCloturee(ma.dentalsoft.dto.FacturationClotureDTO dto)
+            throws DentalSoftException {
+        Utilisateur auteur = verifierAcces();
+        if (dto == null || dto.consultationId() == null || dto.consultationId() <= 0) {
+            throw new ValidationException("Les données de clôture de consultation sont obligatoires.");
+        }
+        if (dto.dossierId() == null || dto.dossierId() <= 0) {
+            throw new ValidationException("Le dossier médical est obligatoire pour la facturation.");
+        }
+        BigDecimal total = dto.total() != null ? verifierMontant(dto.total()) : ZERO_MONETAIRE;
+        if (dto.interventions() != null && !dto.interventions().isEmpty()) {
+            BigDecimal somme = ZERO_MONETAIRE;
+            for (var l : dto.interventions()) {
+                BigDecimal pu = l.prixUnitaire() != null ? l.prixUnitaire() : ZERO_MONETAIRE;
+                somme = somme.add(pu.multiply(BigDecimal.valueOf(Math.max(1, l.quantite()))));
+            }
+            total = verifierMontant(somme.setScale(2, RoundingMode.HALF_UP));
+        }
+
+        try (Connection cn = ouvrirConnexion()) {
+            cn.setAutoCommit(false);
+            try {
+                // Empêcher de facturer deux fois la même consultation (§4)
+                if (factureRepository.trouverParConsultation(cn, dto.consultationId()).isPresent()) {
+                    throw new ValidationException("Cette consultation a déjà été facturée.");
+                }
+
+                long sfId = factureRepository.obtenirSituationFinanciere(cn, dto.dossierId(), auteur.getIdUtilisateur());
+                String numero = "FAC-" + java.time.Year.now().getValue() + "-C" + dto.consultationId();
+                LocalDateTime maintenant = dto.dateCloture() != null ? dto.dateCloture() : LocalDateTime.now();
+
+                Facture facture = new Facture(
+                        dto.consultationId(), sfId, numero, maintenant, total, "VALIDEE");
+                facture.setCreePar(auteur.getIdUtilisateur());
+                factureRepository.inserer(cn, facture);
+
+                if (dto.interventions() != null && !dto.interventions().isEmpty()) {
+                    List<LigneFacture> lignes = new ArrayList<>();
+                    int pos = 1;
+                    for (var l : dto.interventions()) {
+                        BigDecimal pu = l.prixUnitaire() != null
+                                ? l.prixUnitaire().setScale(2, RoundingMode.HALF_UP) : ZERO_MONETAIRE;
+                        String lib = (l.libelleActe() == null || l.libelleActe().isBlank())
+                                ? "Acte dentaire" : l.libelleActe().trim();
+                        lignes.add(new LigneFacture(facture.getId(), pos++, lib, Math.max(1, l.quantite()), pu));
+                    }
+                    factureRepository.insererLignes(cn, lignes);
+                }
+
+                // Ajouter les montants à la situation financière du patient
+                factureRepository.ajusterSituationFinanciere(cn, sfId, total, auteur.getIdUtilisateur());
+
+                // Clôturer le RDV associé dans la salle d'attente s'il existe
+                if (dto.rdvId() != null && dto.rdvId() > 0) {
+                    new ma.dentalsoft.repository.impl.jdbc_mysql.JdbcFileAttenteRepository()
+                            .changerStatut(cn, dto.rdvId(), "CLOTURE", auteur.getIdUtilisateur());
+                }
+
+                // Notifier toutes les secrétaires du médecin pour vérification, impression et encaissement
+                notifierSecretairesFacture(cn, dto, numero, total, auteur.getIdUtilisateur());
+
+                cn.commit();
+                return toDTO(facture, ZERO_MONETAIRE);
+            } catch (SQLException | DentalSoftException | RuntimeException e) {
+                rollbackSilencieux(cn, e);
+                if (e instanceof SQLException sql && sql.getErrorCode() == 1062) {
+                    throw new ValidationException("Cette consultation a déjà été facturée.", e);
+                }
+                if (e instanceof SQLException sql) {
+                    throw new DatabaseException("Échec de la facturation automatique à la clôture.", sql);
+                }
+                throw e;
+            }
+        } catch (SQLException e) {
+            throw new DatabaseException("Connexion impossible lors de la facturation automatique.", e);
+        }
+    }
+
+    protected void notifierSecretairesFacture(
+            Connection cn, ma.dentalsoft.dto.FacturationClotureDTO dto,
+            String numero, BigDecimal total, Long auteurId) throws SQLException {
+        if (dto.medecinId() == null) return;
+        var cabRepo = new ma.dentalsoft.repository.impl.jdbc_mysql.JdbcCabinetRepository();
+        var notifRepo = new ma.dentalsoft.repository.impl.jdbc_mysql.JdbcNotificationRepository();
+        List<Long> secretaires = cabRepo.listerSecretairesDuMedecin(cn, dto.medecinId());
+        String patient = (dto.patientNomComplet() == null || dto.patientNomComplet().isBlank())
+                ? ("Dossier #" + dto.dossierId()) : dto.patientNomComplet();
+        for (Long secId : secretaires) {
+            var notif = new ma.dentalsoft.domain.Notification(
+                    secId,
+                    "Facture prête à encaisser",
+                    "Facture " + numero + " générée pour " + patient + " (" + total + " DH). Merci de vérifier, imprimer et encaisser.",
+                    "FACTURATION",
+                    "HAUTE",
+                    LocalDateTime.now(),
+                    null
+            );
+            notif.setCreePar(auteurId);
+            notifRepo.inserer(cn, notif);
+        }
+    }
+
+    @Override
+    public void enregistrerImpression(Long factureId) throws DentalSoftException {
+        Utilisateur auteur = verifierAcces();
+        validerId(factureId, "facture");
+        try (Connection cn = ouvrirConnexion()) {
+            factureRepository.enregistrerImpression(cn, factureId, auteur.getIdUtilisateur());
+        } catch (SQLException e) {
+            throw new DatabaseException("Échec de l'enregistrement de l'impression de la facture.", e);
+        }
+    }
+
     private void validerId(Long id, String nomEntite) throws ValidationException {
         if (id == null || id <= 0) {
             throw new ValidationException("L'identifiant de " + nomEntite + " doit être positif.");

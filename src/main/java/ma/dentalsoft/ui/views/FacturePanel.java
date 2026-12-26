@@ -650,6 +650,12 @@ public class FacturePanel extends JPanel {
             try {
                 job.print();
                 setEtat(EtatEcran.SUCCES, "Impression lancée pour " + f.numero() + ".");
+                new SwingWorker<Void, Void>() {
+                    @Override protected Void doInBackground() throws Exception {
+                        controller.enregistrerImpression(f.id());
+                        return null;
+                    }
+                }.execute();
             } catch (PrinterException ex) {
                 setEtat(EtatEcran.ERREUR, "Erreur d'impression : " + ex.getMessage());
             }

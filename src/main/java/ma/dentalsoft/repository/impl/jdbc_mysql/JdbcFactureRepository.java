@@ -383,6 +383,22 @@ public class JdbcFactureRepository implements FactureRepository {
         }
     }
 
+    @Override
+    public void enregistrerImpression(Connection cn, long factureId, long modifiePar) throws SQLException {
+        try (var ps = cn.prepareStatement("""
+                UPDATE facture
+                SET nb_impressions = COALESCE(nb_impressions, 0) + 1,
+                    imprimee_at = CURRENT_TIMESTAMP,
+                    modifie_par = ?,
+                    date_derniere_modification = CURRENT_TIMESTAMP
+                WHERE id = ?
+                """)) {
+            ps.setLong(1, modifiePar);
+            ps.setLong(2, factureId);
+            ps.executeUpdate();
+        }
+    }
+
     private Facture mapFacture(ResultSet rs) throws SQLException {
         var facture = new Facture(
                 rs.getLong("consultation_id"),

@@ -60,4 +60,13 @@ public class FactureController {
     public List<ConsultationFacturableDTO> listerConsultationsFacturables() throws DentalSoftException {
         return factureService.listerConsultationsFacturables();
     }
+
+    public FactureDTO facturerConsultationCloturee(ma.dentalsoft.dto.FacturationClotureDTO dto)
+            throws DentalSoftException {
+        return factureService.facturerConsultationCloturee(dto);
+    }
+
+    public void enregistrerImpression(Long factureId) throws DentalSoftException {
+        factureService.enregistrerImpression(factureId);
+    }
 }

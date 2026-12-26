@@ -54,4 +54,18 @@ public interface FactureService {
     default List<ConsultationFacturableDTO> listerConsultationsFacturables() throws DentalSoftException {
         return List.of();
     }
+
+    /**
+     * Facturation automatique à la clôture d'une consultation (§4) :
+     * empêche la double facturation, met à jour la situation financière,
+     * génère automatiquement la facture et notifie toutes les secrétaires du médecin.
+     */
+    default FactureDTO facturerConsultationCloturee(ma.dentalsoft.dto.FacturationClotureDTO dto)
+            throws DentalSoftException {
+        throw new UnsupportedOperationException("Non implémenté.");
+    }
+
+    /** Enregistre une impression de facture (compteur dashboard secrétaire). */
+    default void enregistrerImpression(Long factureId) throws DentalSoftException {
+    }
 }

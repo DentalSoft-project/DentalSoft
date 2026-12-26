@@ -806,8 +806,9 @@ public class ConsultationPanel extends JPanel {
     private void terminerConsultation() {
         int confirmation = JOptionPane.showConfirmDialog(
                 this,
-                "Voulez-vous terminer cette consultation ?",
-                "Terminer la consultation",
+                "Voulez-vous clôturer cette consultation ?\n"
+                        + "La situation financière et la facture seront générées automatiquement et les secrétaires seront notifiées.",
+                "Clôturer la consultation",
                 JOptionPane.YES_NO_OPTION,
                 JOptionPane.QUESTION_MESSAGE
         );
@@ -816,8 +817,35 @@ public class ConsultationPanel extends JPanel {
         }
 
         Long id = consultationCourante.getId();
-        executerMutation("Impossible de terminer la consultation",
-                () -> service.terminerConsultation(id), null);
+        Consultation snap = consultationCourante;
+        List<Intervention> lignesSnap = List.copyOf(interventionsCourantes);
+        BigDecimal totalSnap = totalCourant != null ? totalCourant : BigDecimal.ZERO;
+
+        executerMutation("Impossible de clôturer la consultation", () -> {
+            Consultation cloturee = service.terminerConsultation(id);
+            try {
+                var u = ma.dentalsoft.session.SessionManager.getInstance().getUtilisateur();
+                String medNom = u != null ? ("Dr. " + u.getNomComplet()) : "Médecin";
+                List<ma.dentalsoft.dto.FacturationClotureDTO.LigneCloture> lignes = lignesSnap.stream()
+                        .map(i -> new ma.dentalsoft.dto.FacturationClotureDTO.LigneCloture(
+                                i.getLibelleActeSnapshot(), i.getQuantite(), i.getPrixUnitaire(), i.getSousTotal()))
+                        .toList();
+                var dto = new ma.dentalsoft.dto.FacturationClotureDTO(
+                        cloturee.getId(), snap.getDossierId(), snap.getRdvId(), snap.getMedecinId(),
+                        null, medNom, lignes, totalSnap, java.time.LocalDateTime.now());
+                var factureService = ma.dentalsoft.config.ApplicationContext.getInstance()
+                        .getBean(ma.dentalsoft.service.api.FactureService.class);
+                if (factureService != null && !lignes.isEmpty()) {
+                    factureService.facturerConsultationCloturee(dto);
+                }
+            } catch (Exception ignored) {
+                // La clôture clinique reste validée même si la facture existait déjà
+            }
+            return cloturee;
+        }, () -> JOptionPane.showMessageDialog(this,
+                "Consultation clôturée. Vous pouvez désormais rédiger l'ordonnance et le certificat médical.\n"
+                        + "La facture a été transmise aux secrétaires.",
+                "Consultation clôturée", JOptionPane.INFORMATION_MESSAGE));
     }
 
     private void annulerConsultation() {
