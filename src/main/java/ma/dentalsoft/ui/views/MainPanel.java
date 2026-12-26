@@ -101,9 +101,12 @@ public final class MainPanel extends JPanel {
             new Entree("PARAMETRES", "Paramètres", Permission.DASHBOARD_CONSULTER),
             new Entree("PROFIL", "Mon profil", null),
             new Entree("APROPOS", "À propos", null));
-    private static final Color NAV_BACKGROUND = UiColors.PRIMARY;
-    private static final Color NAV_ACTIVE = new Color(0x37658A);
-    private static final Color NAV_HOVER = new Color(0x2D5D82);
+    private static final Color NAV_BACKGROUND = new Color(0x0B2C4D);
+    private static final Color NAV_GRADIENT_BOTTOM = new Color(0x103B66);
+    private static final Color NAV_ACTIVE_START = new Color(0x0D9488);
+    private static final Color NAV_ACTIVE_END = new Color(0x14B8A6);
+    private static final Color NAV_HOVER = new Color(255, 255, 255, 28);
+    private final Runnable apresDeconnexionRef;
 
     private final CardLayout cartes = new CardLayout();
     private final JPanel contenu = new JPanel(cartes);
@@ -172,6 +175,7 @@ public final class MainPanel extends JPanel {
             StatistiqueController statistiqueController,
             NotificationController notificationController) {
         this.session = session;
+        this.apresDeconnexionRef = apresDeconnexion;
         if (session.getUtilisateur() != null) {
             UserAppearancePrefs.appliquerPreferencesUtilisateur(session.getUtilisateur().getLogin());
         }
@@ -187,7 +191,7 @@ public final class MainPanel extends JPanel {
         add(creerEntete(session, apresDeconnexion), BorderLayout.NORTH);
 
         menuActions.setLayout(new BoxLayout(menuActions, BoxLayout.Y_AXIS));
-        menuActions.setBackground(NAV_BACKGROUND);
+        menuActions.setOpaque(false);
         menuActions.setBorder(BorderFactory.createEmptyBorder(6, 12, 12, 12));
         menuActions.add(creerEnteteGroupe(
                 session.aLeRole(Role.ADMIN) ? "ADMINISTRATION" : "CLINIQUE & MON ESPACE"));
@@ -234,65 +238,102 @@ public final class MainPanel extends JPanel {
     }
 
     private JPanel creerBarreLaterale(SessionManager session) {
-        JPanel barre = new JPanel(new BorderLayout(0, 8));
-        barre.setBackground(NAV_BACKGROUND);
-        barre.setPreferredSize(new Dimension(248, 0));
+        // Sidebar moderne dégradée bleu nuit + filigrane dent en bas (fidèle aux maquettes)
+        JPanel barre = new JPanel(new BorderLayout(0, 6)) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.setPaint(new java.awt.GradientPaint(0, 0, NAV_BACKGROUND, 0, getHeight(), NAV_GRADIENT_BOTTOM));
+                    g2.fillRect(0, 0, getWidth(), getHeight());
+                    // Filigrane dent discret en bas de sidebar (comme sur la maquette)
+                    dessinerLogoDent(g2, getWidth() / 2.0 - 44, getHeight() - 220, 88, new Color(255, 255, 255, 16), 2.4f);
+                } finally {
+                    g2.dispose();
+                }
+            }
+        };
+        barre.setOpaque(false);
+        barre.setPreferredSize(new Dimension(246, 0));
 
         JPanel hautBarre = new JPanel();
         hautBarre.setOpaque(false);
         hautBarre.setLayout(new BoxLayout(hautBarre, BoxLayout.Y_AXIS));
 
-        JPanel marque = new JPanel(new BorderLayout(10, 0));
+        // Logo dent cyan vectoriel centré + DentalSoft + sous-titre (style maquette)
+        JPanel marque = new JPanel();
         marque.setOpaque(false);
-        marque.setBorder(BorderFactory.createEmptyBorder(16, 16, 10, 14));
-        JLabel monogramme = new JLabel("DS", SwingConstants.CENTER);
-        monogramme.setOpaque(true);
-        monogramme.setForeground(Color.WHITE);
-        monogramme.setBackground(UiColors.ACCENT);
-        monogramme.setFont(UiTypography.bold(13));
-        monogramme.setPreferredSize(new Dimension(36, 36));
+        marque.setLayout(new BoxLayout(marque, BoxLayout.Y_AXIS));
+        marque.setBorder(BorderFactory.createEmptyBorder(18, 16, 10, 16));
 
-        JPanel marqueTexte = new JPanel(new BorderLayout(6, 0));
-        marqueTexte.setOpaque(false);
-        JLabel nomCabinet = new JLabel("<html><b>DentalSoft</b><br>"
-                + "<font size='2' color='#C4D5E3'>Cabinet Management Suite</font></html>");
-        nomCabinet.setForeground(Color.WHITE);
-        nomCabinet.setFont(UiTypography.body());
-        StatusBadge badgePro = new StatusBadge("PRO", BadgeStyles.SUCCESS);
-        JPanel wrapPro = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 2));
-        wrapPro.setOpaque(false);
-        wrapPro.add(badgePro);
-        marqueTexte.add(nomCabinet, BorderLayout.CENTER);
-        marqueTexte.add(wrapPro, BorderLayout.EAST);
+        JPanel iconeDent = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    dessinerLogoDent(g2, (getWidth() - 42) / 2.0, 2, 42, new Color(0x22D3EE), 2.5f);
+                } finally {
+                    g2.dispose();
+                }
+            }
+        };
+        iconeDent.setOpaque(false);
+        iconeDent.setPreferredSize(new Dimension(60, 46));
+        iconeDent.setMaximumSize(new Dimension(Integer.MAX_VALUE, 46));
+        iconeDent.setAlignmentX(CENTER_ALIGNMENT);
 
-        marque.add(monogramme, BorderLayout.WEST);
-        marque.add(marqueTexte, BorderLayout.CENTER);
+        JLabel nomApp = new JLabel("DentalSoft");
+        nomApp.setForeground(Color.WHITE);
+        nomApp.setFont(new java.awt.Font(UiTypography.pageTitle().getFamily(), java.awt.Font.BOLD, 19));
+        nomApp.setAlignmentX(CENTER_ALIGNMENT);
 
-        JPanel pillCabinet = new JPanel(new BorderLayout(8, 0));
-        pillCabinet.setBackground(new Color(0x285B86));
-        pillCabinet.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createEmptyBorder(0, 14, 8, 14),
-                BorderFactory.createCompoundBorder(
-                        BorderFactory.createLineBorder(new Color(0x3D6F99), 1, true),
-                        BorderFactory.createEmptyBorder(6, 10, 6, 10))));
-        pillCabinet.setOpaque(false);
-        JLabel lblCabinet = new JLabel("Cabinet YOU SMILE · Casa");
-        lblCabinet.setForeground(new Color(0xE8F1F8));
+        JLabel sousTitre = new JLabel("Cabinet Management Suite");
+        sousTitre.setForeground(new Color(0x93C5FD));
+        sousTitre.setFont(UiTypography.caption());
+        sousTitre.setAlignmentX(CENTER_ALIGNMENT);
+
+        marque.add(iconeDent);
+        marque.add(Box.createVerticalStrut(4));
+        marque.add(nomApp);
+        marque.add(Box.createVerticalStrut(2));
+        marque.add(sousTitre);
+
+        JLabel lblCabinet = new JLabel("Cabinet YOU SMILE · Casa", SwingConstants.CENTER);
+        lblCabinet.setForeground(new Color(0xCFFAFE));
         lblCabinet.setFont(UiTypography.bold(11));
-        lblCabinet.setOpaque(true);
-        lblCabinet.setBackground(new Color(0x285B86));
-        lblCabinet.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
-        JPanel wrapCabinet = new JPanel(new BorderLayout());
+        lblCabinet.setOpaque(false);
+        JPanel wrapCabinet = new JPanel(new BorderLayout()) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.setColor(new Color(255, 255, 255, 22));
+                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), 14, 14);
+                    g2.setColor(new Color(34, 211, 238, 70));
+                    g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 14, 14);
+                } finally {
+                    g2.dispose();
+                }
+            }
+        };
         wrapCabinet.setOpaque(false);
-        wrapCabinet.setBorder(BorderFactory.createEmptyBorder(0, 14, 6, 14));
+        wrapCabinet.setBorder(BorderFactory.createEmptyBorder(5, 10, 5, 10));
         wrapCabinet.add(lblCabinet, BorderLayout.CENTER);
+        JPanel cabinetHolder = new JPanel(new BorderLayout());
+        cabinetHolder.setOpaque(false);
+        cabinetHolder.setBorder(BorderFactory.createEmptyBorder(0, 18, 8, 18));
+        cabinetHolder.add(wrapCabinet, BorderLayout.CENTER);
 
         hautBarre.add(marque);
-        hautBarre.add(wrapCabinet);
+        hautBarre.add(cabinetHolder);
 
         JScrollPane navigation = new JScrollPane(menuActions);
         navigation.setBorder(BorderFactory.createEmptyBorder());
-        navigation.getViewport().setBackground(NAV_BACKGROUND);
+        navigation.setOpaque(false);
+        navigation.getViewport().setOpaque(false);
         navigation.getVerticalScrollBar().setUnitIncrement(16);
 
         barre.add(hautBarre, BorderLayout.NORTH);
@@ -301,30 +342,82 @@ public final class MainPanel extends JPanel {
         return barre;
     }
 
-    private void ajouterBoutonNavigation(Entree entree) {
-        JButton bouton = ButtonFactory.create(entree.libelle(), ButtonStyles.OUTLINED);
+    /** Dessine le logo vectoriel dent (contour fin cyan ou filigrane blanc). */
+    private static void dessinerLogoDent(Graphics2D g2, double x, double y, double size, Color color, float stroke) {
+        java.awt.geom.Path2D p = new java.awt.geom.Path2D.Double();
+        double s = size;
+        p.moveTo(x + s * 0.24, y + s * 0.08);
+        p.curveTo(x + s * 0.06, y + s * 0.08, x + s * 0.04, y + s * 0.38, x + s * 0.16, y + s * 0.56);
+        p.curveTo(x + s * 0.22, y + s * 0.78, x + s * 0.25, y + s * 0.94, x + s * 0.34, y + s * 0.94);
+        p.curveTo(x + s * 0.42, y + s * 0.94, x + s * 0.44, y + s * 0.68, x + s * 0.50, y + s * 0.68);
+        p.curveTo(x + s * 0.56, y + s * 0.68, x + s * 0.58, y + s * 0.94, x + s * 0.66, y + s * 0.94);
+        p.curveTo(x + s * 0.75, y + s * 0.94, x + s * 0.78, y + s * 0.78, x + s * 0.84, y + s * 0.56);
+        p.curveTo(x + s * 0.96, y + s * 0.38, x + s * 0.94, y + s * 0.08, x + s * 0.76, y + s * 0.08);
+        p.curveTo(x + s * 0.64, y + s * 0.08, x + s * 0.56, y + s * 0.18, x + s * 0.50, y + s * 0.18);
+        p.curveTo(x + s * 0.44, y + s * 0.18, x + s * 0.36, y + s * 0.08, x + s * 0.24, y + s * 0.08);
+        p.closePath();
+        g2.setColor(color);
+        g2.setStroke(new BasicStroke(stroke, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g2.draw(p);
+    }
+
+    private JButton creerBoutonSidebar(String texte, Icon icone) {
+        JButton bouton = new JButton(texte) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    boolean actif = Boolean.TRUE.equals(getClientProperty("dentalsoft.nav.active"));
+                    if (actif) {
+                        g2.setPaint(new java.awt.GradientPaint(
+                                0, 0, NAV_ACTIVE_START, getWidth(), 0, NAV_ACTIVE_END));
+                        g2.fillRoundRect(2, 1, getWidth() - 4, getHeight() - 2, 14, 14);
+                    } else if (getModel().isRollover()) {
+                        g2.setColor(NAV_HOVER);
+                        g2.fillRoundRect(2, 1, getWidth() - 4, getHeight() - 2, 14, 14);
+                    }
+                } finally {
+                    g2.dispose();
+                }
+                super.paintComponent(g);
+            }
+        };
+        bouton.setOpaque(false);
+        bouton.setContentAreaFilled(false);
+        bouton.setBorderPainted(false);
+        bouton.setFocusPainted(false);
         bouton.setHorizontalAlignment(SwingConstants.LEFT);
         bouton.setAlignmentX(LEFT_ALIGNMENT);
-        bouton.setIcon(new NavigationIcon(entree.cle()));
+        bouton.setIcon(icone);
         bouton.setIconTextGap(12);
-        bouton.setMargin(new Insets(8, 12, 8, 12));
-        bouton.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
-        bouton.setPreferredSize(new Dimension(210, 44));
+        bouton.setFont(UiTypography.bold(13));
+        bouton.setForeground(new Color(0xDCE8F4));
+        bouton.setBorder(BorderFactory.createEmptyBorder(9, 14, 9, 14));
+        bouton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        bouton.setRolloverEnabled(true);
+        bouton.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42));
+        bouton.setPreferredSize(new Dimension(214, 42));
+        return bouton;
+    }
+
+    private void ajouterBoutonNavigation(Entree entree) {
+        JButton bouton = creerBoutonSidebar(entree.libelle(), new NavigationIcon(entree.cle()));
         styleBoutonNavigation(bouton, false);
         bouton.addActionListener(e -> naviguerVers(entree.cle()));
         boutonsNavigation.put(entree.cle(), bouton);
         menuActions.add(bouton);
-        menuActions.add(Box.createVerticalStrut(7));
+        menuActions.add(Box.createVerticalStrut(4));
     }
 
     private JPanel creerPiedMenu(SessionManager session) {
         var utilisateur = session.getUtilisateur();
         JPanel pied = new JPanel();
-        pied.setBackground(NAV_BACKGROUND);
+        pied.setOpaque(false);
         pied.setLayout(new BoxLayout(pied, BoxLayout.Y_AXIS));
         pied.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(1, 0, 0, 0, new Color(0x426B8D)),
-                BorderFactory.createEmptyBorder(12, 14, 14, 14)));
+                BorderFactory.createMatteBorder(1, 0, 0, 0, new Color(255, 255, 255, 36)),
+                BorderFactory.createEmptyBorder(10, 12, 12, 12)));
 
         avatarPied.setUtilisateur(utilisateur);
         JPanel carteUser = new JPanel(new BorderLayout(10, 0));
@@ -355,19 +448,31 @@ public final class MainPanel extends JPanel {
         carteUser.add(avatarPied, BorderLayout.WEST);
         carteUser.add(infos, BorderLayout.CENTER);
 
-        JButton profil = ButtonFactory.create("Mon profil & Photo", ButtonStyles.OUTLINED);
-        profil.setIcon(new NavigationIcon("PROFIL"));
-        profil.setIconTextGap(12);
-        profil.setMargin(new Insets(8, 12, 8, 12));
-        profil.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
+        JButton profil = creerBoutonSidebar("Mon profil & Photo", new NavigationIcon("PROFIL"));
+        profil.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
         styleBoutonNavigation(profil, false);
-        profil.setAlignmentX(LEFT_ALIGNMENT);
         profil.addActionListener(e -> naviguerVers("PROFIL"));
         boutonsNavigation.put("PROFIL", profil);
 
+        JButton btnDeconnexionSide = creerBoutonSidebar("Déconnexion", new NavigationIcon("DECONNEXION"));
+        btnDeconnexionSide.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
+        btnDeconnexionSide.setForeground(new Color(0xFCA5A5));
+        btnDeconnexionSide.addActionListener(e -> {
+            if (deconnexionEnCours) {
+                return;
+            }
+            deconnexionEnCours = true;
+            UserAppearancePrefs.removeListener(ecouteurApparence);
+            if (apresDeconnexionRef != null) {
+                apresDeconnexionRef.run();
+            }
+        });
+
         pied.add(carteUser);
-        pied.add(Box.createVerticalStrut(10));
+        pied.add(Box.createVerticalStrut(8));
         pied.add(profil);
+        pied.add(Box.createVerticalStrut(2));
+        pied.add(btnDeconnexionSide);
         return pied;
     }
 
@@ -562,19 +667,10 @@ public final class MainPanel extends JPanel {
     }
 
     private void styleBoutonNavigation(JButton bouton, boolean actif) {
-        Color background = actif ? NAV_ACTIVE : NAV_BACKGROUND;
-        Map<String, Object> style = new HashMap<>();
-        bouton.setBackground(background);
-        bouton.setOpaque(true);
-        style.put("focusedBackground", background);
-        style.put("focusedForeground", Color.WHITE);
-        style.put("hoverBackground", actif ? NAV_ACTIVE.brighter() : NAV_HOVER);
-        style.put("hoverForeground", Color.WHITE);
-        style.put("pressedBackground", NAV_ACTIVE);
-        style.put("pressedForeground", Color.WHITE);
-        bouton.putClientProperty(
-                com.formdev.flatlaf.FlatClientProperties.STYLE, style);
-        bouton.setForeground(Color.WHITE);
+        bouton.putClientProperty("dentalsoft.nav.active", actif);
+        bouton.setForeground(actif ? Color.WHITE : new Color(0xD8E6F2));
+        bouton.setFont(actif ? UiTypography.bold(13) : UiTypography.body());
+        bouton.repaint();
     }
 
     private static final class NavigationIcon implements Icon {

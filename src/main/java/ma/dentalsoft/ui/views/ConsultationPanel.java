@@ -138,7 +138,7 @@ public class ConsultationPanel extends JPanel {
         lblConsultation.setFont(UiTypography.caption());
         lblConsultation.setForeground(UiColors.SECONDARY);
 
-        JPanel metadonnees = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JPanel metadonnees = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         metadonnees.setOpaque(false);
         metadonnees.add(lblConsultation);
         metadonnees.add(lblStatut);
@@ -156,8 +156,38 @@ public class ConsultationPanel extends JPanel {
         btnCertificat.addActionListener(event -> ouvrirCertificats());
         metadonnees.add(btnCertificat);
 
-        header.add(titres, BorderLayout.WEST);
-        header.add(metadonnees, BorderLayout.EAST);
+        // Barre du cycle de vie de la consultation (TOUJOURS visible en haut, sans scroller)
+        btnSuspendre = new ma.dentalsoft.ui.components.PillButton("⏸ Suspendre", ma.dentalsoft.ui.components.PillButton.Style.OUTLINED);
+        btnSuspendre.addActionListener(event -> suspendreConsultation());
+
+        btnReprendre = new ma.dentalsoft.ui.components.PillButton("▶ Reprendre", ma.dentalsoft.ui.components.PillButton.Style.OUTLINED);
+        btnReprendre.setEnabled(false);
+        btnReprendre.addActionListener(event -> reprendreConsultation());
+
+        btnTerminer = new ma.dentalsoft.ui.components.PillButton("✓ Clôturer", ma.dentalsoft.ui.components.PillButton.Style.NAVY_PRIMARY);
+        btnTerminer.addActionListener(event -> terminerConsultation());
+
+        btnAnnuler = new ma.dentalsoft.ui.components.PillButton("✕ Annuler", ma.dentalsoft.ui.components.PillButton.Style.DANGER_SOFT);
+        btnAnnuler.addActionListener(event -> annulerConsultation());
+
+        JPanel ligneCycle = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 4));
+        ligneCycle.setOpaque(false);
+        JLabel lblCycle = new JLabel("Cycle de consultation :");
+        lblCycle.setFont(UiTypography.caption());
+        lblCycle.setForeground(UiColors.SECONDARY);
+        ligneCycle.add(lblCycle);
+        ligneCycle.add(btnSuspendre);
+        ligneCycle.add(btnReprendre);
+        ligneCycle.add(btnTerminer);
+        ligneCycle.add(btnAnnuler);
+
+        JPanel ligneHaut = new JPanel(new BorderLayout(12, 0));
+        ligneHaut.setOpaque(false);
+        ligneHaut.add(titres, BorderLayout.WEST);
+        ligneHaut.add(metadonnees, BorderLayout.EAST);
+
+        header.add(ligneHaut, BorderLayout.NORTH);
+        header.add(ligneCycle, BorderLayout.SOUTH);
         return header;
     }
 
@@ -214,8 +244,8 @@ public class ConsultationPanel extends JPanel {
 
         javax.swing.JSplitPane split = new javax.swing.JSplitPane(
                 javax.swing.JSplitPane.VERTICAL_SPLIT, hautTravail, recapitulatif);
-        split.setResizeWeight(0.64);
-        split.setDividerSize(6);
+        split.setResizeWeight(0.62);
+        split.setDividerSize(5);
         split.setBorder(null);
         split.setOpaque(false);
 
@@ -257,22 +287,22 @@ public class ConsultationPanel extends JPanel {
     }
 
     private CardPanel creerFormulaire() {
-        CardPanel card = new CardPanel(new BorderLayout(0, 12));
+        CardPanel card = new CardPanel(new BorderLayout(0, 8), 14, 12);
 
-        JPanel enteteSoin = new JPanel(new BorderLayout(0, 8));
+        JPanel enteteSoin = new JPanel(new BorderLayout(0, 6));
         enteteSoin.setOpaque(false);
         JLabel titre = new JLabel("Détails du soin");
-        titre.setFont(UiTypography.sectionTitle());
+        titre.setFont(UiTypography.bold(15));
         titre.setForeground(UiColors.PRIMARY);
 
-        // Bandeau dent sélectionnée (style maquette « Dent 16 — Première molaire... »)
-        JPanel bandeauDent = new JPanel(new BorderLayout(10, 2));
+        // Bandeau dent sélectionnée compact (style maquette « Dent 16 — Première molaire... »)
+        JPanel bandeauDent = new JPanel(new BorderLayout(8, 1));
         bandeauDent.setBackground(new Color(0xEEF6FC));
         bandeauDent.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(new Color(0xCDE3F5), 1, true),
-                BorderFactory.createEmptyBorder(8, 12, 8, 12)));
+                BorderFactory.createEmptyBorder(6, 10, 6, 10)));
         lblDentSelectionneeTitre = new JLabel("Dent 16");
-        lblDentSelectionneeTitre.setFont(UiTypography.bold(15));
+        lblDentSelectionneeTitre.setFont(UiTypography.bold(14));
         lblDentSelectionneeTitre.setForeground(UiColors.PRIMARY);
         lblDentSelectionneeNom = new JLabel(ma.dentalsoft.ui.components.SchemaDentairePanel.libelleAnatomique(16));
         lblDentSelectionneeNom.setFont(UiTypography.caption());
@@ -284,6 +314,7 @@ public class ConsultationPanel extends JPanel {
         enteteSoin.add(bandeauDent, BorderLayout.SOUTH);
         card.add(enteteSoin, BorderLayout.NORTH);
 
+        // Grille compacte 2 colonnes : AUCUN champ coupé !
         JPanel champs = new JPanel(new GridBagLayout());
         champs.setOpaque(false);
 
@@ -292,33 +323,49 @@ public class ConsultationPanel extends JPanel {
         txtQuantite = new JTextField("1");
         txtPrix = new JTextField();
         txtPrix.setEditable(false);
-        txtObservation = new JTextArea(3, 20);
+        txtObservation = new JTextArea(2, 20);
         txtObservation.setLineWrap(true);
         txtObservation.setWrapStyleWord(true);
         cmbActe.addActionListener(event -> actualiserPrixActe());
 
         GridBagConstraints c = new GridBagConstraints();
         c.fill = GridBagConstraints.HORIZONTAL;
-        c.weightx = 1;
-        c.gridx = 0;
         c.gridy = 0;
-        c.insets = new Insets(0, 0, 10, 0);
-        champs.add(new FormFieldPanel("Acte du catalogue", cmbActe, true), c);
+        c.gridx = 0;
+        c.weightx = 0.72;
+        c.insets = new Insets(0, 0, 6, 8);
+        champs.add(new FormFieldPanel("Type de soin / Acte", cmbActe, true), c);
+
+        c.gridx = 1;
+        c.weightx = 0.28;
+        c.insets = new Insets(0, 0, 6, 0);
+        champs.add(new FormFieldPanel("Dent (FDI)", txtDent, false), c);
 
         c.gridy = 1;
-        champs.add(new FormFieldPanel("Dent concernée", txtDent, false), c);
-
-        c.gridy = 2;
+        c.gridx = 0;
+        c.weightx = 0.72;
+        c.insets = new Insets(0, 0, 6, 8);
         champs.add(new FormFieldPanel("Prix unitaire (MAD)", txtPrix, true), c);
 
-        c.gridy = 3;
+        c.gridx = 1;
+        c.weightx = 0.28;
+        c.insets = new Insets(0, 0, 6, 0);
         champs.add(new FormFieldPanel("Quantité", txtQuantite, true), c);
 
-        c.gridy = 4;
-        champs.add(new FormFieldPanel("Observation clinique", new JScrollPane(txtObservation), false), c);
+        c.gridy = 2;
+        c.gridx = 0;
+        c.gridwidth = 2;
+        c.weightx = 1.0;
+        c.weighty = 1.0;
+        c.fill = GridBagConstraints.BOTH;
+        c.insets = new Insets(0, 0, 0, 0);
+        JScrollPane spObs = new JScrollPane(txtObservation);
+        spObs.setPreferredSize(new Dimension(200, 48));
+        champs.add(new FormFieldPanel("Observation clinique", spObs, false), c);
 
         JPanel actionsEdition = new JPanel(new GridLayout(1, 3, 8, 0));
         actionsEdition.setOpaque(false);
+        actionsEdition.setBorder(BorderFactory.createEmptyBorder(6, 0, 0, 0));
 
         btnAjouter = new ma.dentalsoft.ui.components.PillButton("+ Ajouter le soin", ma.dentalsoft.ui.components.PillButton.Style.TEAL_PRIMARY);
         btnAjouter.setEnabled(false);
@@ -334,42 +381,8 @@ public class ConsultationPanel extends JPanel {
         actionsEdition.add(btnEnregistrerObservation);
         actionsEdition.add(btnCatalogue);
 
-        JPanel actionsCycle = new JPanel(new GridLayout(1, 4, 8, 0));
-        actionsCycle.setOpaque(false);
-
-        btnSuspendre = new ma.dentalsoft.ui.components.PillButton("Suspendre", ma.dentalsoft.ui.components.PillButton.Style.OUTLINED);
-        btnSuspendre.addActionListener(event -> suspendreConsultation());
-
-        btnReprendre = new ma.dentalsoft.ui.components.PillButton("Reprendre", ma.dentalsoft.ui.components.PillButton.Style.OUTLINED);
-        btnReprendre.setEnabled(false);
-        btnReprendre.addActionListener(event -> reprendreConsultation());
-
-        btnTerminer = new ma.dentalsoft.ui.components.PillButton("✓ Clôturer", ma.dentalsoft.ui.components.PillButton.Style.NAVY_PRIMARY);
-        btnTerminer.addActionListener(event -> terminerConsultation());
-
-        btnAnnuler = new ma.dentalsoft.ui.components.PillButton("Annuler", ma.dentalsoft.ui.components.PillButton.Style.DANGER_SOFT);
-        btnAnnuler.addActionListener(event -> annulerConsultation());
-
-        actionsCycle.add(btnSuspendre);
-        actionsCycle.add(btnReprendre);
-        actionsCycle.add(btnTerminer);
-        actionsCycle.add(btnAnnuler);
-
-        JPanel actions = new JPanel(new GridLayout(2, 1, 0, 8));
-        actions.setOpaque(false);
-        actions.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, UiColors.BORDER));
-        JPanel actionsWrap = new JPanel(new BorderLayout(0, 8));
-        actionsWrap.setOpaque(false);
-        actionsWrap.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
-        actionsWrap.add(actionsEdition, BorderLayout.NORTH);
-        actionsWrap.add(actionsCycle, BorderLayout.SOUTH);
-        actions.add(actionsWrap);
-
-        JPanel center = new JPanel(new BorderLayout(0, 12));
-        center.setOpaque(false);
-        center.add(champs, BorderLayout.CENTER);
-        center.add(actions, BorderLayout.SOUTH);
-        card.add(center, BorderLayout.CENTER);
+        card.add(champs, BorderLayout.CENTER);
+        card.add(actionsEdition, BorderLayout.SOUTH);
         return card;
     }
 
@@ -556,7 +569,13 @@ public class ConsultationPanel extends JPanel {
 
         JScrollPane scroll = new JScrollPane(tableInterventions);
         ma.dentalsoft.ui.components.ModernTableStyler.apply(tableInterventions, scroll);
-        card.add(scroll, BorderLayout.CENTER);
+
+        // Tableau à gauche + Radio panoramique dentaire à droite (fidèle à la maquette)
+        JPanel corpsRecap = new JPanel(new BorderLayout(14, 0));
+        corpsRecap.setOpaque(false);
+        corpsRecap.add(scroll, BorderLayout.CENTER);
+        corpsRecap.add(new ma.dentalsoft.ui.components.RadioPanoramiquePanel(), BorderLayout.EAST);
+        card.add(corpsRecap, BorderLayout.CENTER);
 
         JPanel pied = new JPanel(new BorderLayout(12, 0));
         pied.setOpaque(false);

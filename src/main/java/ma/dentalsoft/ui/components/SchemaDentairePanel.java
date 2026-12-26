@@ -143,16 +143,17 @@ public class SchemaDentairePanel extends JPanel {
             int h = getHeight();
             double cx = w / 2.0;
             double cy = h / 2.0;
-            double rx = Math.min(w * 0.36, 138);
-            double ry = Math.min(h * 0.37, 110);
+            // Marges généreuses pour qu'aucun numéro FDI (11/21 en haut, 42/32 en bas) ne soit coupé
+            double rx = Math.min(w * 0.32, 118);
+            double ry = Math.min(h * 0.31, 86);
 
             // 1. Filigrane dent centrale
             dessinerFiligraneDent(g2, cx, cy, Math.min(rx, ry) * 0.42);
 
             // 2. Calcul & dessin des 32 dents (16 sup + 16 inf)
             hits.clear();
-            dessinerArcade(g2, ARCADE_SUP, cx, cy - 8, rx, ry * 0.92, true);
-            dessinerArcade(g2, ARCADE_INF, cx, cy + 8, rx, ry * 0.92, false);
+            dessinerArcade(g2, ARCADE_SUP, cx, cy - 10, rx, ry * 0.88, true);
+            dessinerArcade(g2, ARCADE_INF, cx, cy + 10, rx, ry * 0.88, false);
 
             // 3. Bulle d'appel (callout) sur la dent sélectionnée
             if (dentSelectionnee != null) {
@@ -171,12 +172,12 @@ public class SchemaDentairePanel extends JPanel {
     private void dessinerArcade(
             Graphics2D g2, int[] fdis, double cx, double cy, double rx, double ry, boolean superieure) {
         int n = fdis.length;
-        // Arcade supérieure : de 190° (droite/18) à -10° (gauche/28) en passant par le haut (90°)
-        // Arcade inférieure : de 170° (droite/48) à 370° (gauche/38) en passant par le bas (270°)
-        double startDeg = superieure ? 188.0 : 172.0;
-        double endDeg = superieure ? -8.0 : 368.0;
+        // Arcade supérieure : de 180° (18) à 0° (28) en passant par le haut (90°)
+        // Arcade inférieure : de 180° (48) à 360° (38) en passant par le bas (270°)
+        double startDeg = superieure ? 176.0 : 184.0;
+        double endDeg = superieure ? 4.0 : 356.0;
 
-        Font numFont = new Font("Segoe UI", Font.BOLD, 11);
+        Font numFont = new Font("Segoe UI", Font.BOLD, 10);
         g2.setFont(numFont);
         FontMetrics fm = g2.getFontMetrics();
 
@@ -190,8 +191,8 @@ public class SchemaDentairePanel extends JPanel {
 
             int fdi = fdis[i];
             int unit = fdi % 10;
-            double tw = (unit >= 6) ? 24 : (unit >= 4 ? 21 : 18);
-            double th = (unit >= 6) ? 22 : 20;
+            double tw = (unit >= 6) ? 21 : (unit >= 4 ? 18 : 16);
+            double th = (unit >= 6) ? 19 : 17;
 
             Shape toothShape = new RoundRectangle2D.Double(x - tw / 2.0, y - th / 2.0, tw, th, 9, 9);
             hits.add(new ToothHit(fdi, x, y, toothShape));
@@ -217,8 +218,8 @@ public class SchemaDentairePanel extends JPanel {
             }
 
             // Numéro FDI à l'extérieur de l'arcade
-            double lx = cx + (rx + 25) * Math.cos(rad);
-            double ly = cy - (ry + 23) * Math.sin(rad);
+            double lx = cx + (rx + 19) * Math.cos(rad);
+            double ly = cy - (ry + 18) * Math.sin(rad);
             String label = String.valueOf(fdi);
             g2.setColor(selected ? TOOTH_SELECTED_FILL : TEXT_NUM);
             g2.drawString(label, (float) (lx - fm.stringWidth(label) / 2.0), (float) (ly + fm.getAscent() / 2.0 - 1));

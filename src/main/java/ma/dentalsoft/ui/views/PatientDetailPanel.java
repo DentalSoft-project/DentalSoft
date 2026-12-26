@@ -89,6 +89,8 @@ public class PatientDetailPanel extends JPanel {
     private DossierMedical dossier;
     private List<Consultation> consultations = List.of();
     private List<FactureDTO> facturesPatient = List.of();
+    private List<CertificatMedicalDTO> certificatsPatient = List.of();
+    private List<OrdonnanceDTO> ordonnancesPatient = List.of();
     private SituationFinanciereDTO situationFinanciere;
 
     // Header widgets
@@ -122,15 +124,19 @@ public class PatientDetailPanel extends JPanel {
     private final DefaultTableModel rdvModel = nonEditableModel("N° RDV", "Date & Heure", "Médecin", "Motif", "Statut");
     private final JTable tableRdvs = new JTable(rdvModel);
 
-    // Onglet 4 : Certificats
+    // Onglet 4 : Certificats (+ aperçu papier live fidèle à la maquette)
     private final DefaultTableModel certModel = nonEditableModel("ID", "Consultation #", "Émission", "Du", "Au", "Durée (j)", "Motif", "Statut");
     private final JTable tableCerts = new JTable(certModel);
-    private final JButton btnGererCert = new ma.dentalsoft.ui.components.PillButton("Rédiger / Gérer certificat", ma.dentalsoft.ui.components.PillButton.Style.TEAL_PRIMARY);
+    private final JButton btnGererCert = new ma.dentalsoft.ui.components.PillButton("+ Délivrer / Gérer certificat", ma.dentalsoft.ui.components.PillButton.Style.TEAL_PRIMARY);
+    private final javax.swing.JEditorPane apercuCertificat = creerFeuilleApercu();
 
-    // Onglet 5 : Ordonnances
+    // Onglet 5 : Ordonnances (+ aperçu papier live fidèle à la maquette)
     private final DefaultTableModel ordModel = nonEditableModel("ID", "Consultation #", "Date", "Nb médicaments", "Statut");
     private final JTable tableOrds = new JTable(ordModel);
-    private final JButton btnGererOrd = new ma.dentalsoft.ui.components.PillButton("Rédiger / Gérer ordonnance", ma.dentalsoft.ui.components.PillButton.Style.TEAL_PRIMARY);
+    private final JButton btnGererOrd = new ma.dentalsoft.ui.components.PillButton("+ Rédiger / Gérer ordonnance", ma.dentalsoft.ui.components.PillButton.Style.TEAL_PRIMARY);
+    private final javax.swing.JEditorPane apercuOrdonnance = creerFeuilleApercu();
+    private final JTextArea txtConseilsOrdonnance = new JTextArea(
+            "Éviter les aliments chauds pendant 24h. Maintenir une hygiène bucco-dentaire douce et régulière.", 3, 28);
 
     // Onglet 6 : Situation financière (maquette)
     private final JLabel lblSfTotalSoins = new JLabel("0,00 DH");
@@ -273,6 +279,8 @@ public class PatientDetailPanel extends JPanel {
         this.consultations = s.consultations();
         this.situationFinanciere = s.sf();
         this.facturesPatient = s.factures();
+        this.certificatsPatient = s.certs();
+        this.ordonnancesPatient = s.ords();
 
         lblKpiRdv.setText(String.valueOf(s.rdvs().size()));
         lblKpiConsults.setText(String.valueOf(s.consultations().size()));
@@ -342,6 +350,12 @@ public class PatientDetailPanel extends JPanel {
                     c.statut()
             });
         }
+        if (!s.certs().isEmpty()) {
+            tableCerts.setRowSelectionInterval(0, 0);
+            mettreAJourApercuCertificat(s.certs().get(0));
+        } else {
+            mettreAJourApercuCertificat(null);
+        }
 
         // Ordonnances
         ordModel.setRowCount(0);
@@ -353,6 +367,12 @@ public class PatientDetailPanel extends JPanel {
                     o.prescriptions().size(),
                     o.statut()
             });
+        }
+        if (!s.ords().isEmpty()) {
+            tableOrds.setRowSelectionInterval(0, 0);
+            mettreAJourApercuOrdonnance(s.ords().get(0));
+        } else {
+            mettreAJourApercuOrdonnance(null);
         }
 
         // Factures / Situation financière
@@ -598,40 +618,279 @@ public class PatientDetailPanel extends JPanel {
         return card;
     }
 
+    /** Onglet Certificats — 2 colonnes fidèles à la maquette « certificat medical.png » (liste + aperçu papier + Imprimer). */
     private JPanel creerOngletCertificats() {
-        CardPanel card = new CardPanel(new BorderLayout(0, 10), 16, 14);
-        JPanel header = new JPanel(new BorderLayout());
+        JPanel root = new JPanel(new GridBagLayout());
+        root.setOpaque(false);
+        root.setBorder(BorderFactory.createEmptyBorder(8, 0, 0, 0));
+
+        // Colonne gauche (56%) : Liste des certificats + bouton Délivrer / Gérer
+        CardPanel left = new CardPanel(new BorderLayout(0, 10), 16, 14);
+        JPanel header = new JPanel(new BorderLayout(8, 0));
         header.setOpaque(false);
-        JLabel title = new JLabel("Certificats médicaux (disponibles après clôture d'une consultation)");
+        JLabel title = new JLabel("Certificats médicaux délivrés");
         title.setFont(UiTypography.bold(15));
         title.setForeground(UiColors.PRIMARY);
         btnGererCert.addActionListener(e -> ouvrirDocumentSurConsultationCloturee(true));
         header.add(title, BorderLayout.WEST);
         header.add(btnGererCert, BorderLayout.EAST);
 
+        tableCerts.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        tableCerts.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                int row = tableCerts.getSelectedRow();
+                if (row >= 0 && row < certificatsPatient.size()) {
+                    mettreAJourApercuCertificat(certificatsPatient.get(row));
+                }
+            }
+        });
         JScrollPane spCerts = new JScrollPane(tableCerts);
         ma.dentalsoft.ui.components.ModernTableStyler.apply(tableCerts, spCerts);
-        card.add(header, BorderLayout.NORTH);
-        card.add(spCerts, BorderLayout.CENTER);
-        return card;
+        JLabel noteRegle = new JLabel("Cliquez sur un certificat pour prévisualiser et imprimer. Création réservée aux consultations clôturées.");
+        noteRegle.setFont(UiTypography.caption());
+        noteRegle.setForeground(UiColors.SECONDARY);
+        left.add(header, BorderLayout.NORTH);
+        left.add(spCerts, BorderLayout.CENTER);
+        left.add(noteRegle, BorderLayout.SOUTH);
+
+        // Colonne droite (44%) : Aperçu papier du certificat + bouton Imprimer
+        CardPanel right = new CardPanel(new BorderLayout(0, 10), 16, 14);
+        JPanel headPreview = new JPanel(new BorderLayout());
+        headPreview.setOpaque(false);
+        JLabel titlePreview = new JLabel("Aperçu du certificat");
+        titlePreview.setFont(UiTypography.bold(15));
+        titlePreview.setForeground(UiColors.PRIMARY);
+        JButton btnImprimerCert = new ma.dentalsoft.ui.components.PillButton("Imprimer", ma.dentalsoft.ui.components.PillButton.Style.TEAL_PRIMARY);
+        btnImprimerCert.addActionListener(e -> imprimerDocument(apercuCertificat, "Certificat médical"));
+        headPreview.add(titlePreview, BorderLayout.WEST);
+        headPreview.add(btnImprimerCert, BorderLayout.EAST);
+
+        JScrollPane spPreview = new JScrollPane(apercuCertificat);
+        spPreview.setBorder(BorderFactory.createLineBorder(new Color(0x7DD3FC), 2, true));
+        spPreview.getViewport().setBackground(Color.WHITE);
+        right.add(headPreview, BorderLayout.NORTH);
+        right.add(spPreview, BorderLayout.CENTER);
+
+        GridBagConstraints g = new GridBagConstraints();
+        g.fill = GridBagConstraints.BOTH;
+        g.gridy = 0;
+        g.weighty = 1.0;
+        g.gridx = 0; g.weightx = 0.56; g.insets = new Insets(0, 0, 0, 12);
+        root.add(left, g);
+        g.gridx = 1; g.weightx = 0.44; g.insets = new Insets(0, 0, 0, 0);
+        root.add(right, g);
+        return root;
     }
 
+    /** Onglet Ordonnances — 2 colonnes fidèles à la maquette « ordonnance.png » (liste + conseils + aperçu papier + Imprimer). */
     private JPanel creerOngletOrdonnances() {
-        CardPanel card = new CardPanel(new BorderLayout(0, 10), 16, 14);
-        JPanel header = new JPanel(new BorderLayout());
+        JPanel root = new JPanel(new GridBagLayout());
+        root.setOpaque(false);
+        root.setBorder(BorderFactory.createEmptyBorder(8, 0, 0, 0));
+
+        // Colonne gauche (56%) : Liste des ordonnances + Conseils et recommandations
+        CardPanel left = new CardPanel(new BorderLayout(0, 10), 16, 14);
+        JPanel header = new JPanel(new BorderLayout(8, 0));
         header.setOpaque(false);
-        JLabel title = new JLabel("Ordonnances médicales (disponibles après clôture d'une consultation)");
+        JLabel title = new JLabel("Ordonnances médicales");
         title.setFont(UiTypography.bold(15));
         title.setForeground(UiColors.PRIMARY);
         btnGererOrd.addActionListener(e -> ouvrirDocumentSurConsultationCloturee(false));
         header.add(title, BorderLayout.WEST);
         header.add(btnGererOrd, BorderLayout.EAST);
 
+        tableOrds.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        tableOrds.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                int row = tableOrds.getSelectedRow();
+                if (row >= 0 && row < ordonnancesPatient.size()) {
+                    mettreAJourApercuOrdonnance(ordonnancesPatient.get(row));
+                }
+            }
+        });
         JScrollPane spOrds = new JScrollPane(tableOrds);
         ma.dentalsoft.ui.components.ModernTableStyler.apply(tableOrds, spOrds);
-        card.add(header, BorderLayout.NORTH);
-        card.add(spOrds, BorderLayout.CENTER);
-        return card;
+
+        // Bloc Conseils et recommandations (comme sur la maquette ordonnance.png)
+        JPanel blocConseils = new JPanel(new BorderLayout(0, 6));
+        blocConseils.setOpaque(false);
+        JLabel lblConseils = new JLabel("Conseils et recommandations (affichés sur l'aperçu)");
+        lblConseils.setFont(UiTypography.bold(12));
+        lblConseils.setForeground(UiColors.PRIMARY);
+        txtConseilsOrdonnance.setLineWrap(true);
+        txtConseilsOrdonnance.setWrapStyleWord(true);
+        txtConseilsOrdonnance.setFont(UiTypography.body());
+        txtConseilsOrdonnance.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            private void sync() {
+                int r = tableOrds.getSelectedRow();
+                OrdonnanceDTO sel = (r >= 0 && r < ordonnancesPatient.size()) ? ordonnancesPatient.get(r) : null;
+                mettreAJourApercuOrdonnance(sel);
+            }
+            @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { sync(); }
+            @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { sync(); }
+            @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { sync(); }
+        });
+        blocConseils.add(lblConseils, BorderLayout.NORTH);
+        blocConseils.add(new JScrollPane(txtConseilsOrdonnance), BorderLayout.CENTER);
+
+        left.add(header, BorderLayout.NORTH);
+        left.add(spOrds, BorderLayout.CENTER);
+        left.add(blocConseils, BorderLayout.SOUTH);
+
+        // Colonne droite (44%) : Aperçu papier de l'ordonnance + bouton Imprimer
+        CardPanel right = new CardPanel(new BorderLayout(0, 10), 16, 14);
+        JPanel headPreview = new JPanel(new BorderLayout());
+        headPreview.setOpaque(false);
+        JLabel titlePreview = new JLabel("Aperçu de l'ordonnance");
+        titlePreview.setFont(UiTypography.bold(15));
+        titlePreview.setForeground(UiColors.PRIMARY);
+        JButton btnImprimerOrd = new ma.dentalsoft.ui.components.PillButton("Imprimer", ma.dentalsoft.ui.components.PillButton.Style.TEAL_PRIMARY);
+        btnImprimerOrd.addActionListener(e -> imprimerDocument(apercuOrdonnance, "Ordonnance médicale"));
+        headPreview.add(titlePreview, BorderLayout.WEST);
+        headPreview.add(btnImprimerOrd, BorderLayout.EAST);
+
+        JScrollPane spPreview = new JScrollPane(apercuOrdonnance);
+        spPreview.setBorder(BorderFactory.createLineBorder(new Color(0x7DD3FC), 2, true));
+        spPreview.getViewport().setBackground(Color.WHITE);
+        right.add(headPreview, BorderLayout.NORTH);
+        right.add(spPreview, BorderLayout.CENTER);
+
+        GridBagConstraints g = new GridBagConstraints();
+        g.fill = GridBagConstraints.BOTH;
+        g.gridy = 0;
+        g.weighty = 1.0;
+        g.gridx = 0; g.weightx = 0.56; g.insets = new Insets(0, 0, 0, 12);
+        root.add(left, g);
+        g.gridx = 1; g.weightx = 0.44; g.insets = new Insets(0, 0, 0, 0);
+        root.add(right, g);
+        return root;
+    }
+
+    private static javax.swing.JEditorPane creerFeuilleApercu() {
+        javax.swing.JEditorPane pane = new javax.swing.JEditorPane("text/html", "");
+        pane.setEditable(false);
+        pane.setBackground(Color.WHITE);
+        pane.setBorder(BorderFactory.createEmptyBorder(14, 16, 14, 16));
+        return pane;
+    }
+
+    private void mettreAJourApercuOrdonnance(OrdonnanceDTO ord) {
+        String nomPatient = patient != null ? esc(patient.nomComplet()) : "—";
+        String numPat = patient != null ? String.format("PAT-%05d", patient.id()) : "—";
+        String medecin = session.getUtilisateur() != null ? esc(session.getUtilisateur().getNomComplet()) : "Dr. Médecin";
+        String date = (ord != null && ord.dateOrdonnance() != null)
+                ? ord.dateOrdonnance().format(FMT_DATE)
+                : java.time.LocalDate.now().format(FMT_DATE);
+
+        StringBuilder medsHtml = new StringBuilder();
+        if (ord == null || ord.prescriptions().isEmpty()) {
+            medsHtml.append("<p style='color:#64748B;font-style:italic;'>Sélectionnez une ordonnance dans la liste ou créez-en une depuis une consultation clôturée.</p>");
+        } else {
+            medsHtml.append("<ul style='margin:6px 0 10px 16px;padding:0;'>");
+            for (ma.dentalsoft.dto.PrescriptionDTO pr : ord.prescriptions()) {
+                medsHtml.append("<li style='margin-bottom:8px;'><b>")
+                        .append(esc(pr.nomMedicament())).append(" ")
+                        .append(esc(pr.dosage() != null ? pr.dosage() : "")).append("</b>")
+                        .append(pr.forme() != null && !pr.forme().isBlank() ? " (" + esc(pr.forme()) + ")" : "")
+                        .append("<br><span style='color:#334155;'>")
+                        .append(esc(pr.posologie() != null ? pr.posologie() : "Selon prescription"))
+                        .append(" · ").append(pr.dureeJours()).append(" jours · Qté : ").append(pr.quantite())
+                        .append("</span>");
+                if (pr.instructions() != null && !pr.instructions().isBlank()) {
+                    medsHtml.append("<br><span style='color:#0E7490;font-size:10px;'>")
+                            .append(esc(pr.instructions())).append("</span>");
+                }
+                medsHtml.append("</li>");
+            }
+            medsHtml.append("</ul>");
+        }
+
+        String conseils = esc(txtConseilsOrdonnance.getText()).replace("\n", "<br>");
+        String html = "<html><body style='font-family:Segoe UI,sans-serif;font-size:11px;color:#0F172A;'>"
+                + "<div style='border-bottom:2px solid #0D9488;padding-bottom:8px;margin-bottom:10px;'>"
+                + "<table width='100%'><tr>"
+                + "<td><b style='font-size:16px;color:#0F3559;'>DentalSoft</b><br>"
+                + "<span style='font-size:10px;color:#64748B;'>Cabinet dentaire YOU SMILE · Casablanca</span></td>"
+                + "<td align='right'><b style='color:#0D9488;font-size:12px;'>ORDONNANCE MÉDICALE</b><br>"
+                + "<span style='font-size:10px;color:#64748B;'>Date : " + date + "</span></td>"
+                + "</tr></table></div>"
+                + "<div style='background:#F0F9FF;padding:8px 10px;margin-bottom:10px;'>"
+                + "<b>Patient :</b> " + nomPatient + " &nbsp;&nbsp; <b>N° :</b> " + numPat
+                + "</div>"
+                + "<b style='color:#0F3559;'>Médicaments prescrits :</b>"
+                + medsHtml
+                + "<div style='background:#F8FAFC;border-left:3px solid #0D9488;padding:6px 10px;margin-top:8px;'>"
+                + "<b style='color:#0F3559;'>Conseils &amp; recommandations :</b><br>" + conseils
+                + "</div>"
+                + "<div style='margin-top:18px;text-align:right;'>"
+                + "<span style='color:#64748B;font-size:10px;'>Signature &amp; cachet du praticien</span><br>"
+                + "<b style='color:#0F3559;font-size:12px;'>" + medecin + "</b>"
+                + "</div></body></html>";
+        apercuOrdonnance.setText(html);
+        apercuOrdonnance.setCaretPosition(0);
+    }
+
+    private void mettreAJourApercuCertificat(CertificatMedicalDTO cert) {
+        String nomPatient = patient != null ? esc(patient.nomComplet()) : "—";
+        String medecin = session.getUtilisateur() != null ? esc(session.getUtilisateur().getNomComplet()) : "Dr. Médecin";
+        String dateEm = (cert != null && cert.dateEmission() != null)
+                ? cert.dateEmission().format(FMT_DATE)
+                : java.time.LocalDate.now().format(FMT_DATE);
+
+        String corps;
+        if (cert == null) {
+            corps = "<p style='color:#64748B;font-style:italic;margin:16px 0;'>"
+                    + "Sélectionnez un certificat dans la liste ou délivrez-en un nouveau depuis une consultation clôturée."
+                    + "</p>";
+        } else {
+            String du = cert.dateDebut() != null ? cert.dateDebut().format(FMT_DATE) : "—";
+            String au = cert.dateFin() != null ? cert.dateFin().format(FMT_DATE) : "—";
+            corps = "<p style='line-height:1.55;margin:10px 0;'>Je soussigné(e), <b>" + medecin
+                    + "</b>, chirurgien-dentiste au Cabinet YOU SMILE, certifie que le/la patient(e) <b>"
+                    + nomPatient + "</b> a bénéficié de soins dentaires nécessitant un repos médical :</p>"
+                    + "<div style='background:#E0F7FA;padding:8px 12px;margin:10px 0;text-align:center;'>"
+                    + "<b style='color:#0E7490;font-size:12px;'>Du " + du + " au " + au
+                    + " (" + cert.dureeJours() + " jour" + (cert.dureeJours() > 1 ? "s" : "") + ")</b>"
+                    + "</div>"
+                    + "<p><b>Motif :</b> " + esc(cert.motif() != null ? cert.motif() : "Soins dentaires") + "</p>"
+                    + (cert.noteMedecin() != null && !cert.noteMedecin().isBlank()
+                            ? "<p><b>Observations :</b> " + esc(cert.noteMedecin()) + "</p>" : "")
+                    + "<p style='color:#475569;font-size:10px;margin-top:8px;'>Certificat délivré en main propre à l'intéressé(e) pour faire valoir ce que de droit.</p>";
+        }
+
+        String html = "<html><body style='font-family:Segoe UI,sans-serif;font-size:11px;color:#0F172A;'>"
+                + "<div style='border-bottom:2px solid #0D9488;padding-bottom:8px;margin-bottom:10px;'>"
+                + "<table width='100%'><tr>"
+                + "<td><b style='font-size:16px;color:#0F3559;'>DentalSoft</b><br>"
+                + "<span style='font-size:10px;color:#64748B;'>Cabinet dentaire YOU SMILE · Casablanca</span></td>"
+                + "<td align='right'><span style='font-size:10px;color:#64748B;'>Casablanca, le " + dateEm + "</span></td>"
+                + "</tr></table></div>"
+                + "<div style='text-align:center;margin:8px 0 12px 0;'>"
+                + "<b style='font-size:15px;color:#0F3559;letter-spacing:1px;'>CERTIFICAT MÉDICAL</b>"
+                + "</div>"
+                + corps
+                + "<div style='margin-top:18px;text-align:right;'>"
+                + "<span style='color:#64748B;font-size:10px;'>Signature &amp; cachet du médecin</span><br>"
+                + "<b style='color:#0F3559;font-size:12px;'>" + medecin + "</b>"
+                + "</div></body></html>";
+        apercuCertificat.setText(html);
+        apercuCertificat.setCaretPosition(0);
+    }
+
+    private void imprimerDocument(javax.swing.JEditorPane pane, String titre) {
+        try {
+            boolean ok = pane.print();
+            if (ok) {
+                JOptionPane.showMessageDialog(this, titre + " envoyé à l'imprimante.", "Impression", JOptionPane.INFORMATION_MESSAGE);
+            }
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Erreur d'impression : " + ex.getMessage(), "Impression", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private static String esc(String s) {
+        if (s == null) return "";
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
     /** Onglet Situation financière — fidèle à la maquette « Dossier médical – Situation financière.png ». */
