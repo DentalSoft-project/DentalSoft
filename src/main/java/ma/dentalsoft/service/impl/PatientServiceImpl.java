@@ -52,6 +52,9 @@ public class PatientServiceImpl implements PatientService {
                     throw new ValidationException("Un patient portant ce nom, ce prénom et cette date de naissance existe déjà.");
                 }
                 patient.setArchive(false);
+                if (patient.getCabinetId() == null) {
+                    patient.setCabinetId(cabinetUtilisateurConnecte());
+                }
                 patient.setCreePar(utilisateurId);
                 patient.setDateCreation(LocalDateTime.now());
                 patientRepository.inserer(cn, patient);
@@ -83,8 +86,11 @@ public class PatientServiceImpl implements PatientService {
     @Override
     public List<PatientRow> rechercher(String motCle) throws DentalSoftException {
         verifierDroit(Permission.PATIENTS_CONSULTER);
+        Long cabinetId = cabinetFiltreSession();
         try (Connection cn = JdbcConnectionFactory.getConnection()) {
-            return patientRepository.rechercher(cn, motCle);
+            return cabinetId != null
+                    ? patientRepository.rechercherParCabinet(cn, motCle, cabinetId)
+                    : patientRepository.rechercher(cn, motCle);
         } catch (SQLException e) {
             throw new DatabaseException("Recherche des patients impossible.", e);
         }
@@ -94,10 +100,15 @@ public class PatientServiceImpl implements PatientService {
     @Override
     public PageResultatDTO<PatientRow> rechercherPaginer(String motCle, int page, int taillePage) throws DentalSoftException {
         verifierDroit(Permission.PATIENTS_CONSULTER);
+        Long cabinetId = cabinetFiltreSession();
         int offset = (page - 1) * taillePage;
         try (Connection cn = JdbcConnectionFactory.getConnection()) {
-            int total = patientRepository.compter(cn, motCle);
-            List<PatientRow> patients = patientRepository.rechercherPaginer(cn, motCle, taillePage, offset);
+            int total = cabinetId != null
+                    ? patientRepository.compterParCabinet(cn, motCle, cabinetId)
+                    : patientRepository.compter(cn, motCle);
+            List<PatientRow> patients = cabinetId != null
+                    ? patientRepository.rechercherPaginerParCabinet(cn, motCle, cabinetId, taillePage, offset)
+                    : patientRepository.rechercherPaginer(cn, motCle, taillePage, offset);
             return new PageResultatDTO<>(patients, total, page, taillePage);
         } catch (SQLException e) {
             throw new DatabaseException("Recherche paginée des patients impossible.", e);
@@ -109,6 +120,19 @@ public class PatientServiceImpl implements PatientService {
         if (!SessionManager.getInstance().peut(permission)) {
             throw new DentalSoftException("Cette action n'est pas autorisée pour votre rôle.");
         }
+    }
+
+    private Long cabinetUtilisateurConnecte() {
+        var u = SessionManager.getInstance().getUtilisateur();
+        return u == null ? null : u.getCabinetId();
+    }
+
+    /** Isolation multi-cabinet (§7) : les non-Admin ne voient que les patients de leur cabinet. */
+    private Long cabinetFiltreSession() {
+        var u = SessionManager.getInstance().getUtilisateur();
+        if (u == null || u.getRole() == null) return null;
+        if (ma.dentalsoft.domain.Role.ADMIN.equals(u.getRole().getCode())) return null;
+        return u.getCabinetId();
     }
 
     private void valider(Patient patient) throws ValidationException {

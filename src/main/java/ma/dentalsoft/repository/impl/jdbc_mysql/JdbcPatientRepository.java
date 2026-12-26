@@ -15,8 +15,8 @@ public class JdbcPatientRepository implements PatientRepository {
     private static final String SQL_INSERT = """
             INSERT INTO patient
                 (nom, prenom, date_naissance, sexe, cin, telephone, email, adresse,
-                 id_assurance, archive, cree_par)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 id_assurance, cabinet_id, archive, cree_par)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """;
 
     private static final String SQL_EXISTE_CIN = "SELECT 1 FROM patient WHERE cin = ? LIMIT 1";
@@ -45,8 +45,9 @@ public class JdbcPatientRepository implements PatientRepository {
             setNullableString(ps, 7, patient.getEmail());
             setNullableString(ps, 8, patient.getAdresse());
             setNullableLong(ps, 9, patient.getIdAssurance());
-            ps.setBoolean(10, patient.isArchive());
-            setNullableLong(ps, 11, patient.getCreePar());
+            setNullableLong(ps, 10, patient.getCabinetId());
+            ps.setBoolean(11, patient.isArchive());
+            setNullableLong(ps, 12, patient.getCreePar());
 
             int lignes = ps.executeUpdate();
             if (lignes != 1) throw new SQLException("Insertion du patient : " + lignes + " ligne(s) affectée(s)");
@@ -130,14 +131,83 @@ public class JdbcPatientRepository implements PatientRepository {
 
     @Override
     public int compter(Connection cn, String motCle) throws SQLException {
+        return compterParCabinet(cn, motCle, null);
+    }
+
+    @Override
+    public List<PatientRow> rechercherParCabinet(Connection cn, String motCle, Long cabinetId) throws SQLException {
         boolean filtre = motCle != null && !motCle.isBlank();
-        String sql = "SELECT COUNT(*) FROM patient p WHERE p.archive = FALSE " + (filtre ? " AND (p.nom LIKE ? OR p.prenom LIKE ? OR p.telephone LIKE ? OR CAST(p.id AS CHAR) = ?)" : "");
+        String sql = SQL_RECHERCHE
+                + (cabinetId != null ? " AND (p.cabinet_id = ? OR p.cabinet_id IS NULL) " : "")
+                + (filtre ? " AND (p.nom LIKE ? OR p.prenom LIKE ? OR p.telephone LIKE ? OR CAST(p.id AS CHAR) = ?) " : "")
+                + " ORDER BY p.nom, p.prenom";
 
         try (PreparedStatement ps = cn.prepareStatement(sql)) {
+            int idx = 1;
+            if (cabinetId != null) ps.setLong(idx++, cabinetId);
             if (filtre) {
                 String valeur = motCle.trim();
                 String like = "%" + valeur + "%";
-                ps.setString(1, like); ps.setString(2, like); ps.setString(3, like); ps.setString(4, valeur);
+                ps.setString(idx++, like); ps.setString(idx++, like); ps.setString(idx++, like); ps.setString(idx, valeur);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                List<PatientRow> lignes = new ArrayList<>();
+                while (rs.next()) {
+                    lignes.add(new PatientRow(rs.getLong("id"), rs.getString("nom"), rs.getString("prenom"),
+                            rs.getDate("date_naissance").toLocalDate(), Sexe.valueOf(rs.getString("sexe")),
+                            rs.getString("cin"), rs.getString("telephone"), rs.getString("assurance"), rs.getBoolean("archive")));
+                }
+                return lignes;
+            }
+        }
+    }
+
+    @Override
+    public List<PatientRow> rechercherPaginerParCabinet(Connection cn, String motCle, Long cabinetId,
+                                                        int limite, int offset) throws SQLException {
+        boolean filtre = motCle != null && !motCle.isBlank();
+        String sql = SQL_RECHERCHE
+                + (cabinetId != null ? " AND (p.cabinet_id = ? OR p.cabinet_id IS NULL) " : "")
+                + (filtre ? " AND (p.nom LIKE ? OR p.prenom LIKE ? OR p.telephone LIKE ? OR CAST(p.id AS CHAR) = ?) " : "")
+                + " ORDER BY p.nom, p.prenom LIMIT ? OFFSET ?";
+
+        try (PreparedStatement ps = cn.prepareStatement(sql)) {
+            int index = 1;
+            if (cabinetId != null) ps.setLong(index++, cabinetId);
+            if (filtre) {
+                String valeur = motCle.trim();
+                String like = "%" + valeur + "%";
+                ps.setString(index++, like); ps.setString(index++, like); ps.setString(index++, like); ps.setString(index++, valeur);
+            }
+            ps.setInt(index++, limite);
+            ps.setInt(index, offset);
+
+            try (ResultSet rs = ps.executeQuery()) {
+                List<PatientRow> lignes = new ArrayList<>();
+                while (rs.next()) {
+                    lignes.add(new PatientRow(rs.getLong("id"), rs.getString("nom"), rs.getString("prenom"),
+                            rs.getDate("date_naissance").toLocalDate(), Sexe.valueOf(rs.getString("sexe")),
+                            rs.getString("cin"), rs.getString("telephone"), rs.getString("assurance"), rs.getBoolean("archive")));
+                }
+                return lignes;
+            }
+        }
+    }
+
+    @Override
+    public int compterParCabinet(Connection cn, String motCle, Long cabinetId) throws SQLException {
+        boolean filtre = motCle != null && !motCle.isBlank();
+        String sql = "SELECT COUNT(*) FROM patient p WHERE p.archive = FALSE "
+                + (cabinetId != null ? " AND (p.cabinet_id = ? OR p.cabinet_id IS NULL) " : "")
+                + (filtre ? " AND (p.nom LIKE ? OR p.prenom LIKE ? OR p.telephone LIKE ? OR CAST(p.id AS CHAR) = ?)" : "");
+
+        try (PreparedStatement ps = cn.prepareStatement(sql)) {
+            int idx = 1;
+            if (cabinetId != null) ps.setLong(idx++, cabinetId);
+            if (filtre) {
+                String valeur = motCle.trim();
+                String like = "%" + valeur + "%";
+                ps.setString(idx++, like); ps.setString(idx++, like); ps.setString(idx++, like); ps.setString(idx, valeur);
             }
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) return rs.getInt(1);

@@ -17,10 +17,10 @@ public final class JdbcConnectionFactory {
     }
 
     public static Connection createConnection(Properties props) throws SQLException {
-        var driver = requis(props, "dataSource.driver");
-        var url = requis(props, "dataSource.url");
-        var user = requis(props, "dataSource.user");
-        var pass = requis(props, "dataSource.pass");
+        var driver = resoudre(props, "dataSource.driver", "DENTALSOFT_DB_DRIVER");
+        var url = resoudre(props, "dataSource.url", "DENTALSOFT_DB_URL");
+        var user = resoudre(props, "dataSource.user", "DENTALSOFT_DB_USER");
+        var pass = resoudre(props, "dataSource.pass", "DENTALSOFT_DB_PASS");
         try {
             Class.forName(driver);
             return DriverManager.getConnection(url, user, pass);
@@ -30,8 +30,20 @@ public final class JdbcConnectionFactory {
             throw new SQLException(
                     "Connexion à MySQL impossible (" + url + ") : " + e.getMessage()
                             + "\nVérifie que MySQL est démarré, que db/install.sql a été exécuté "
-                            + "et que user/pass sont corrects dans application.properties.", e);
+                            + "et que les variables d'environnement ou application.properties sont valides.", e);
         }
+    }
+
+    private static String resoudre(Properties props, String cleProp, String cleEnv) {
+        String sys = System.getProperty(cleProp);
+        if (sys != null && !sys.isBlank()) {
+            return sys.trim();
+        }
+        String env = System.getenv(cleEnv);
+        if (env != null && !env.isBlank()) {
+            return env.trim();
+        }
+        return requis(props, cleProp);
     }
 
     private static String requis(Properties props, String cle) {

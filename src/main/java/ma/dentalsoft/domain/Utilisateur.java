@@ -13,6 +13,7 @@ public abstract class Utilisateur {
     private final String motDePasseHash;
     private final boolean actif;
     private final Role role;
+    private Long cabinetId;
     private String email;
     private String cin;
     private String telephone;
@@ -42,6 +43,7 @@ public abstract class Utilisateur {
     public String getMotDePasseHash() { return motDePasseHash; }
     public boolean isActif() { return actif; }
     public Role getRole() { return role; }
+    public Long getCabinetId() { return cabinetId; }
     public String getEmail() { return email; }
     public String getCin() { return cin; }
     public String getTelephone() { return telephone; }
@@ -53,6 +55,7 @@ public abstract class Utilisateur {
     public Long getCreePar() { return creePar; }
     public Long getModifiePar() { return modifiePar; }
 
+    public void setCabinetId(Long cabinetId) { this.cabinetId = cabinetId; }
     public void setEmail(String email) { this.email = email; }
     public void setCin(String cin) { this.cin = cin; }
     public void setTelephone(String telephone) { this.telephone = telephone; }

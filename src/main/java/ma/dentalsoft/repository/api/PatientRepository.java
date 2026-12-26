@@ -33,4 +33,17 @@ public interface PatientRepository {
      * Compte le nombre total de résultats pour la pagination.
      */
     int compter(Connection cn, String motCle) throws SQLException;
+
+    default List<PatientRow> rechercherParCabinet(Connection cn, String motCle, Long cabinetId) throws SQLException {
+        return rechercher(cn, motCle);
+    }
+
+    default List<PatientRow> rechercherPaginerParCabinet(Connection cn, String motCle, Long cabinetId,
+                                                         int limite, int offset) throws SQLException {
+        return rechercherPaginer(cn, motCle, limite, offset);
+    }
+
+    default int compterParCabinet(Connection cn, String motCle, Long cabinetId) throws SQLException {
+        return compter(cn, motCle);
+    }
 }

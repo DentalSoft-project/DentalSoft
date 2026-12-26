@@ -11,8 +11,7 @@
 
 FROM mysql:8.0
 
-ENV MYSQL_ROOT_PASSWORD=dentalsoft \
-    MYSQL_DATABASE=dentalsoftbd \
+ENV MYSQL_DATABASE=dentalsoftbd \
     TZ=Africa/Casablanca
 
 # Copie du schéma SQL et des seeds directement dans l'image

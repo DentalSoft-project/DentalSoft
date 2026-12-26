@@ -18,6 +18,7 @@ public class Patient extends BaseEntity {
     private String email;
     private String adresse;
     private Long idAssurance;
+    private Long cabinetId;
     private boolean archive;
 
     public String getNom() {
@@ -90,6 +91,14 @@ public class Patient extends BaseEntity {
 
     public void setIdAssurance(Long idAssurance) {
         this.idAssurance = idAssurance;
+    }
+
+    public Long getCabinetId() {
+        return cabinetId;
+    }
+
+    public void setCabinetId(Long cabinetId) {
+        this.cabinetId = cabinetId;
     }
 
     public boolean isArchive() {

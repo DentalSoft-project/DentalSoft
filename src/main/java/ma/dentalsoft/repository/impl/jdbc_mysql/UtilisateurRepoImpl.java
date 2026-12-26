@@ -23,7 +23,7 @@ import ma.dentalsoft.shared.RepositoryException;
 public class UtilisateurRepoImpl implements UtilisateurRepo {
 
     private static final String SELECT =
-            "SELECT id_utilisateur, nom, prenom, login, mot_de_passe, actif, id_role, "
+            "SELECT id_utilisateur, nom, prenom, login, mot_de_passe, actif, id_role, cabinet_id, "
                     + "specialite, num_cnss, commission, email, cin, telephone, sexe, "
                     + "date_naissance, adresse, date_creation, date_derniere_modification, "
                     + "cree_par, modifie_par FROM utilisateurs";
@@ -31,8 +31,8 @@ public class UtilisateurRepoImpl implements UtilisateurRepo {
     private static final String INSERT =
             "INSERT INTO utilisateurs (nom, prenom, login, mot_de_passe, actif, id_role, "
                     + "email, cin, telephone, sexe, date_naissance, adresse, specialite, "
-                    + "num_cnss, commission, cree_par, date_creation) "
-                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)";
+                    + "num_cnss, commission, cree_par, cabinet_id, date_creation) "
+                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)";
 
     private final Connection connection;
     private final RoleRepo roleRepo;
@@ -107,6 +107,11 @@ public class UtilisateurRepoImpl implements UtilisateurRepo {
                     st.setNull(15, java.sql.Types.DECIMAL);
                 }
                 st.setObject(16, creePar);
+                if (utilisateur.getCabinetId() != null) {
+                    st.setLong(17, utilisateur.getCabinetId());
+                } else {
+                    st.setNull(17, java.sql.Types.BIGINT);
+                }
                 st.executeUpdate();
                 try (var keys = st.getGeneratedKeys()) {
                     if (!keys.next()) {
@@ -227,7 +232,7 @@ public class UtilisateurRepoImpl implements UtilisateurRepo {
     @Override
     public List<Utilisateur> search(String codeRole, String texte) {
         var sql = "SELECT u.id_utilisateur, u.nom, u.prenom, u.login, u.mot_de_passe, u.actif, "
-                + "u.id_role, u.specialite, u.num_cnss, u.commission, u.email, u.cin, "
+                + "u.id_role, u.cabinet_id, u.specialite, u.num_cnss, u.commission, u.email, u.cin, "
                 + "u.telephone, u.sexe, u.date_naissance, u.adresse, u.date_creation, "
                 + "u.date_derniere_modification, u.cree_par, u.modifie_par "
                 + "FROM utilisateurs u JOIN roles r ON r.id_role = u.id_role WHERE 1 = 1";
@@ -460,6 +465,7 @@ public class UtilisateurRepoImpl implements UtilisateurRepo {
 
     private <T extends Utilisateur> T completerProfil(T utilisateur, ResultSet rs)
             throws SQLException {
+        utilisateur.setCabinetId(nullableLong(rs, "cabinet_id"));
         utilisateur.setEmail(rs.getString("email"));
         utilisateur.setCin(rs.getString("cin"));
         utilisateur.setTelephone(rs.getString("telephone"));

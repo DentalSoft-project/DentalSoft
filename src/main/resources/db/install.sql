@@ -27,3 +27,4 @@ SOURCE src/main/resources/db/schema/12_audit_sauvegarde.sql;
 SOURCE src/main/resources/db/schema/12_lignes_facture.sql;
 SOURCE src/main/resources/db/schema/13_modules_cliniques.sql;
 SOURCE src/main/resources/db/schema/14_messages_parametres.sql;
+SOURCE src/main/resources/db/schema/15_multi_cabinet_file_attente.sql;

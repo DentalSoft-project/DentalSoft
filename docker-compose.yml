@@ -10,10 +10,13 @@ services:
     restart: unless-stopped
     ports:
       - "3307:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-dentalsoft}
+      MYSQL_DATABASE: dentalsoftbd
     volumes:
       - dentalsoft-data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-pdentalsoft"]
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -p$$MYSQL_ROOT_PASSWORD"]
       interval: 5s
       timeout: 5s
       retries: 30
