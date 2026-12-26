@@ -274,6 +274,9 @@ public final class I18nManager {
     }
 
     private static void traduireNoeudFx(Node node) {
+        if (Boolean.TRUE.equals(node.getProperties().get("dentalsoft.i18n.skip"))) {
+            return;
+        }
         if (node instanceof Labeled labeled) {
             Object saved = labeled.getProperties().get(KEY_ORIG_TEXT);
             String orig = saved instanceof String s ? s : labeled.getText();

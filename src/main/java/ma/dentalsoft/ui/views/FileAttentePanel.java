@@ -31,6 +31,7 @@ import javafx.scene.paint.Color;
 import javafx.scene.shape.Arc;
 import javafx.scene.shape.ArcType;
 import javafx.scene.shape.Circle;
+import javafx.scene.shape.SVGPath;
 import javafx.util.Duration;
 import ma.dentalsoft.domain.Role;
 import ma.dentalsoft.dto.FileAttenteItemDTO;
@@ -60,10 +61,11 @@ import java.util.concurrent.Executors;
 /**
  * Salle d'attente / File d'attente interactive en JavaFX intégrée via JFXPanel,
  * fidèle à la maquette « Tableau de file d'attente dentaire » (§1, §3) :
+ * - Icônes vectorielles SVGPath (zéro carré emoji manquant sous Windows)
  * - Bandeau « Actuellement en consultation » + carte « Temps d'attente ≈ X min »
- * - Tableau animé « Liste d'attente » (Position, N° RDV, Patient, Motif, Heure, Statut)
+ * - Tableau animé « Liste d'attente » (Position, N° RDV, Patient, Motif, Salle, Heure, Statut)
  * - Colonne droite : carte Navy « Patients en attente », « Prochain rendez-vous », Donut « Répartition des motifs »
- * - Barre inférieure : « Appeler le prochain > », « Suivant », « Mettre en pause », « Actualiser »
+ * - Barre inférieure : « Appeler le prochain › », « Suivant », « Mettre en pause », « Actualiser »
  */
 public class FileAttentePanel extends JPanel {
 
@@ -71,6 +73,32 @@ public class FileAttentePanel extends JPanel {
     private static final Color[] DONUT_COLORS = {
             Color.web("#0F3559"), Color.web("#14B8A6"), Color.web("#60A5FA"), Color.web("#CBD5E1")
     };
+
+    // Chemins vectoriels SVGPath (rendu net sur Windows sans dépendre des polices emoji)
+    private static final String SVG_TOOTH =
+            "M7,2 C4.2,2 2,4.3 2,7.2 C2,10.2 3.3,12.2 4.1,15.5 C4.8,18.4 5.5,21.5 7.3,21.5 "
+            + "C8.7,21.5 9.2,19.4 10,17.2 C10.4,16 11.6,16 12,17.2 C12.8,19.4 13.3,21.5 14.7,21.5 "
+            + "C16.5,21.5 17.2,18.4 17.9,15.5 C18.7,12.2 20,10.2 20,7.2 C20,4.3 17.8,2 15,2 "
+            + "C13.4,2 12.2,2.7 11,3.5 C9.8,2.7 8.6,2 7,2 Z";
+    private static final String SVG_PEOPLE =
+            "M16,11 C17.66,11 19,9.66 19,8 C19,6.34 17.66,5 16,5 C14.34,5 13,6.34 13,8 C13,9.66 14.34,11 16,11 Z "
+            + "M8,11 C9.66,11 11,9.66 11,8 C11,6.34 9.66,5 8,5 C6.34,5 5,6.34 5,8 C5,9.66 6.34,11 8,11 Z "
+            + "M8,13 C5.67,13 1,14.17 1,16.5 L1,19 L15,19 L15,16.5 C15,14.17 10.33,13 8,13 Z "
+            + "M16,13 C15.71,13 15.38,13.02 15.03,13.05 C16.19,13.89 17,15.02 17,16.5 L17,19 L23,19 L23,16.5 C23,14.17 18.33,13 16,13 Z";
+    private static final String SVG_CALENDAR =
+            "M19,4 H18 V2 H16 V4 H8 V2 H6 V4 H5 C3.9,4 3,4.9 3,6 V20 C3,21.1 3.9,22 5,22 H19 C20.1,22 21,21.1 21,20 V6 C21,4.9 20.1,4 19,4 Z "
+            + "M19,20 H5 V9 H19 V20 Z";
+    private static final String SVG_CLOCK =
+            "M12,2 C6.5,2 2,6.5 2,12 C2,17.5 6.5,22 12,22 C17.5,22 22,17.5 22,12 C22,6.5 17.5,2 12,2 Z "
+            + "M12,20 C7.6,20 4,16.4 4,12 C4,7.6 7.6,4 12,4 C16.4,4 20,7.6 20,12 C20,16.4 16.4,20 12,20 Z "
+            + "M12.5,7 H11 V13 L16.2,16.2 L17,14.9 L12.5,12.2 V7 Z";
+    private static final String SVG_MEGAPHONE =
+            "M18,3 V19 L9,15 H5 C3.9,15 3,14.1 3,13 V9 C3,7.9 3.9,7 5,7 H9 L18,3 Z "
+            + "M20,8.5 C21.2,9.3 22,10.6 22,12 C22,13.4 21.2,14.7 20,15.5 V8.5 Z";
+    private static final String SVG_PIE =
+            "M11,2 V22 C5.9,21.5 2,17.2 2,12 C2,6.8 5.9,2.5 11,2 Z "
+            + "M13,2.05 V11 H21.95 C21.48,6.25 17.75,2.52 13,2.05 Z "
+            + "M13,13 V21.95 C17.75,21.48 21.48,17.75 21.95,13 H13 Z";
 
     private final FileAttenteController controller;
     private final SessionManager session;
@@ -142,24 +170,24 @@ public class FileAttentePanel extends JPanel {
 
     private void initialiserSceneFx() {
         mainLayout = new BorderPane();
-        mainLayout.setPadding(new Insets(16, 22, 16, 22));
+        mainLayout.setPadding(new Insets(12, 18, 12, 18));
         mainLayout.getStyleClass().add("queue-root");
 
         // --- TOP : En-tête + Ligne Hero & Temps d'attente ---
-        VBox topSection = new VBox(14);
+        VBox topSection = new VBox(10);
         topSection.getChildren().addAll(creerEnTete(), creerLigneHero());
         mainLayout.setTop(topSection);
 
         // --- CENTER : Liste d'attente (gauche) + KPIs droite ---
-        HBox centerSplit = new HBox(16);
-        centerSplit.setPadding(new Insets(14, 0, 14, 0));
+        HBox centerSplit = new HBox(14);
+        centerSplit.setPadding(new Insets(12, 0, 10, 0));
 
         VBox leftCard = creerCarteListeAttente();
         VBox rightColumn = creerColonneDroite();
         HBox.setHgrow(leftCard, Priority.ALWAYS);
-        rightColumn.setPrefWidth(300);
-        rightColumn.setMinWidth(270);
-        rightColumn.setMaxWidth(330);
+        rightColumn.setPrefWidth(305);
+        rightColumn.setMinWidth(285);
+        rightColumn.setMaxWidth(335);
 
         centerSplit.getChildren().addAll(leftCard, rightColumn);
         mainLayout.setCenter(centerSplit);
@@ -168,14 +196,14 @@ public class FileAttentePanel extends JPanel {
         mainLayout.setBottom(creerBarreActions());
 
         // --- Toast superposé ---
-        toastLabel = new Label();
+        toastLabel = skipI18n(new Label());
         toastLabel.getStyleClass().add("toast-banner");
         toastLabel.setVisible(false);
         toastLabel.setManaged(false);
 
         rootStack = new StackPane(mainLayout, toastLabel);
         StackPane.setAlignment(toastLabel, Pos.TOP_RIGHT);
-        StackPane.setMargin(toastLabel, new Insets(16, 24, 0, 0));
+        StackPane.setMargin(toastLabel, new Insets(14, 22, 0, 0));
 
         Scene scene = new Scene(rootStack);
         var cssUrl = getClass().getResource("/styles/file-attente.css");
@@ -194,7 +222,7 @@ public class FileAttentePanel extends JPanel {
         HBox header = new HBox(12);
         header.setAlignment(Pos.CENTER_LEFT);
 
-        VBox titles = new VBox(2);
+        VBox titles = new VBox(1);
         Label title = new Label("File d'attente");
         title.getStyleClass().add("queue-title");
         Label subtitle = new Label("Gestion en temps réel de la salle d'attente");
@@ -215,87 +243,83 @@ public class FileAttentePanel extends JPanel {
     }
 
     private HBox creerLigneHero() {
-        HBox row = new HBox(16);
+        HBox row = new HBox(14);
 
         // Carte gauche : Actuellement en consultation / appelé
-        heroCard = new HBox(18);
+        heroCard = new HBox(16);
         heroCard.setAlignment(Pos.CENTER_LEFT);
         heroCard.getStyleClass().add("hero-card");
         HBox.setHgrow(heroCard, Priority.ALWAYS);
 
         StackPane avatarWrap = new StackPane();
-        Circle avatarCircle = new Circle(34, Color.web("#1F4E79"));
+        Circle avatarCircle = new Circle(30, Color.web("#1F4E79"));
         avatarCircle.setStroke(Color.web("#14B8A6"));
-        avatarCircle.setStrokeWidth(3);
-        lblHeroAvatar = new Label("--");
-        lblHeroAvatar.setStyle("-fx-text-fill: white; -fx-font-size: 18px; -fx-font-weight: bold;");
-        Label checkDot = new Label("✓");
+        avatarCircle.setStrokeWidth(2.8);
+        lblHeroAvatar = skipI18n(new Label("--"));
+        lblHeroAvatar.setStyle("-fx-text-fill: white; -fx-font-size: 16px; -fx-font-weight: bold;");
+        Label checkDot = skipI18n(new Label("✓"));
         checkDot.setStyle("-fx-background-color: #10B981; -fx-text-fill: white; -fx-font-size: 10px; "
-                + "-fx-font-weight: bold; -fx-background-radius: 999; -fx-min-width: 20; -fx-min-height: 20; -fx-alignment: center;");
+                + "-fx-font-weight: bold; -fx-background-radius: 999; -fx-min-width: 19; -fx-min-height: 19; -fx-alignment: center;");
         StackPane.setAlignment(checkDot, Pos.BOTTOM_RIGHT);
         avatarWrap.getChildren().addAll(avatarCircle, lblHeroAvatar, checkDot);
 
-        VBox heroInfo = new VBox(5);
-        lblHeroBadge = new Label("▶  Actuellement en consultation");
+        VBox heroInfo = new VBox(4);
+        lblHeroBadge = skipI18n(new Label("▶  Actuellement en consultation"));
         lblHeroBadge.getStyleClass().add("hero-badge");
-        lblHeroName = new Label("Aucun patient en cours");
+        lblHeroName = skipI18n(new Label("Chargement..."));
         lblHeroName.getStyleClass().add("hero-patient-name");
-        lblHeroMeta = new Label("RDV —   |   --:--   |   Salle 1");
+        lblHeroMeta = skipI18n(new Label("RDV —  |  --:--  |  Salle 1"));
         lblHeroMeta.getStyleClass().add("hero-meta");
         heroInfo.getChildren().addAll(lblHeroBadge, lblHeroName, lblHeroMeta);
-
-        Region sep = new Region();
-        sep.setPrefWidth(1);
-        sep.setMaxHeight(56);
-        sep.setStyle("-fx-background-color: #D5E4F0;");
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
+        Region sep = new Region();
+        sep.setPrefWidth(1);
+        sep.setMaxHeight(52);
+        sep.setStyle("-fx-background-color: #D5E4F0;");
+
         StackPane toothCircle = new StackPane();
-        Circle bgTooth = new Circle(28, Color.web("#E0F7FA"));
-        bgTooth.setStroke(Color.web("#7DD3FC"));
+        Circle bgTooth = new Circle(25, Color.web("#E0F7FA"));
+        bgTooth.setStroke(Color.web("#38BDF8"));
         bgTooth.setStrokeWidth(1.5);
-        Label toothGlyph = new Label("🦷");
-        toothGlyph.setStyle("-fx-font-size: 24px;");
-        toothCircle.getChildren().addAll(bgTooth, toothGlyph);
+        toothCircle.getChildren().addAll(bgTooth, svgIcon(SVG_TOOTH, 1.15, "#0284C7"));
 
         VBox motifBox = new VBox(2);
         Label lblMotifTitle = new Label("Motif");
         lblMotifTitle.getStyleClass().add("hero-motif-label");
-        lblHeroMotif = new Label("—");
+        lblHeroMotif = skipI18n(new Label("—"));
         lblHeroMotif.getStyleClass().add("hero-motif-value");
         motifBox.getChildren().addAll(lblMotifTitle, lblHeroMotif);
 
         heroCard.getChildren().addAll(avatarWrap, heroInfo, spacer, sep, toothCircle, motifBox);
 
         // Carte droite : Temps d'attente ≈ X min
-        VBox waitCard = new VBox(10);
+        VBox waitCard = new VBox(8);
         waitCard.getStyleClass().add("wait-card");
-        waitCard.setPrefWidth(300);
-        waitCard.setMinWidth(270);
-        waitCard.setMaxWidth(330);
+        waitCard.setPrefWidth(305);
+        waitCard.setMinWidth(285);
+        waitCard.setMaxWidth(335);
         waitCard.setAlignment(Pos.CENTER_LEFT);
 
-        HBox waitTop = new HBox(14);
+        HBox waitTop = new HBox(12);
         waitTop.setAlignment(Pos.CENTER_LEFT);
         StackPane clockBadge = new StackPane();
-        Circle clockBg = new Circle(24, Color.web("#D5F3F6"));
-        Label clockIcon = new Label("⏱");
-        clockIcon.setStyle("-fx-font-size: 22px; -fx-text-fill: #0F4C81;");
-        clockBadge.getChildren().addAll(clockBg, clockIcon);
+        Circle clockBg = new Circle(22, Color.web("#D5F3F6"));
+        clockBadge.getChildren().addAll(clockBg, svgIcon(SVG_CLOCK, 1.0, "#0F4C81"));
 
         VBox waitTexts = new VBox(1);
         Label lblWaitTitle = new Label("Temps d'attente");
         lblWaitTitle.getStyleClass().add("hero-motif-label");
-        lblWaitMinutes = new Label("≈ 0 min");
+        lblWaitMinutes = skipI18n(new Label("≈ 0 min"));
         lblWaitMinutes.getStyleClass().add("wait-big-value");
         waitTexts.getChildren().addAll(lblWaitTitle, lblWaitMinutes);
         waitTop.getChildren().addAll(clockBadge, waitTexts);
 
         waitProgress = new ProgressBar(0.35);
         waitProgress.setMaxWidth(Double.MAX_VALUE);
-        waitProgress.setPrefHeight(8);
+        waitProgress.setPrefHeight(7);
         waitProgress.getStyleClass().add("wait-progress");
 
         waitCard.getChildren().addAll(waitTop, waitProgress);
@@ -305,14 +329,15 @@ public class FileAttentePanel extends JPanel {
     }
 
     private VBox creerCarteListeAttente() {
-        VBox card = new VBox(10);
+        VBox card = new VBox(8);
         card.getStyleClass().add("white-card");
 
         // Header : Titre + Recherche + Filtre statut
         HBox topBar = new HBox(10);
         topBar.setAlignment(Pos.CENTER_LEFT);
-        Label title = new Label("👥  Liste d'attente");
-        title.getStyleClass().add("section-title");
+        HBox titleBox = new HBox(8, svgIcon(SVG_PEOPLE, 0.9, "#0F3559"), new Label("Liste d'attente"));
+        titleBox.setAlignment(Pos.CENTER_LEFT);
+        titleBox.getChildren().get(1).getStyleClass().add("section-title");
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -320,7 +345,7 @@ public class FileAttentePanel extends JPanel {
         txtSearch = new TextField();
         txtSearch.setPromptText("Rechercher un patient...");
         txtSearch.getStyleClass().add("search-input");
-        txtSearch.setPrefWidth(210);
+        txtSearch.setPrefWidth(200);
         txtSearch.textProperty().addListener((o, ov, nv) -> afficherListeFiltree());
 
         comboFiltreStatut = new ComboBox<>();
@@ -328,29 +353,30 @@ public class FileAttentePanel extends JPanel {
         comboFiltreStatut.setValue("Tous");
         comboFiltreStatut.setOnAction(e -> afficherListeFiltree());
 
-        topBar.getChildren().addAll(title, spacer, txtSearch, comboFiltreStatut);
+        topBar.getChildren().addAll(titleBox, spacer, txtSearch, comboFiltreStatut);
 
         // En-tête de colonnes
         HBox colHeader = new HBox(10);
         colHeader.setAlignment(Pos.CENTER_LEFT);
         colHeader.getStyleClass().add("table-header-row");
         colHeader.getChildren().addAll(
-                colLabel("Position", 62),
-                colLabel("N° RDV", 74),
-                colLabelGrow("Nom du patient", 150),
-                colLabelGrow("Motif", 160),
-                colLabel("Heure du RDV", 92),
-                colLabel("Statut", 130),
-                colLabel("Action", 115)
+                colLabel("Position", 56),
+                colLabel("N° RDV", 64),
+                colLabelGrow("Nom du patient", 130),
+                colLabelGrow("Motif & Salle", 180),
+                colLabel("Heure", 62),
+                colLabel("Statut", 118),
+                colLabel("Action", 96)
         );
 
-        rowsContainer = new VBox(6);
+        rowsContainer = new VBox(5);
+        rowsContainer.setPadding(new Insets(2, 2, 4, 2));
         ScrollPane scroll = new ScrollPane(rowsContainer);
         scroll.setFitToWidth(true);
         scroll.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
         VBox.setVgrow(scroll, Priority.ALWAYS);
 
-        lblTotalFile = new Label("Total : 0 patients dans la file");
+        lblTotalFile = skipI18n(new Label("Total : 0 patients dans la file"));
         lblTotalFile.getStyleClass().add("queue-subtitle");
 
         card.getChildren().addAll(topBar, colHeader, scroll, lblTotalFile);
@@ -358,17 +384,15 @@ public class FileAttentePanel extends JPanel {
     }
 
     private VBox creerColonneDroite() {
-        VBox col = new VBox(14);
+        VBox col = new VBox(12);
 
         // 1. Carte Navy : X Patients en attente
         HBox navyCard = new HBox(14);
         navyCard.setAlignment(Pos.CENTER_LEFT);
         navyCard.getStyleClass().add("navy-kpi-card");
 
-        Label peopleIcon = new Label("👥");
-        peopleIcon.setStyle("-fx-font-size: 28px; -fx-text-fill: white;");
         VBox navyTexts = new VBox(1);
-        lblNbEnAttente = new Label("0");
+        lblNbEnAttente = skipI18n(new Label("0"));
         lblNbEnAttente.getStyleClass().add("navy-kpi-value");
         Label lblWaitSub = new Label("Patients en attente");
         lblWaitSub.getStyleClass().add("navy-kpi-label");
@@ -376,76 +400,80 @@ public class FileAttentePanel extends JPanel {
 
         Region sp = new Region();
         HBox.setHgrow(sp, Priority.ALWAYS);
-        Label toothWatermark = new Label("🦷");
-        toothWatermark.setStyle("-fx-font-size: 28px; -fx-opacity: 0.45;");
-        navyCard.getChildren().addAll(peopleIcon, navyTexts, sp, toothWatermark);
+        Node toothWatermark = svgIcon(SVG_TOOTH, 1.35, "#7DD3FC");
+        toothWatermark.setOpacity(0.45);
+        navyCard.getChildren().addAll(svgIcon(SVG_PEOPLE, 1.25, "#FFFFFF"), navyTexts, sp, toothWatermark);
 
         // 2. Carte Prochain rendez-vous
-        VBox nextCard = new VBox(10);
+        VBox nextCard = new VBox(8);
         nextCard.getStyleClass().add("white-card");
-        Label lblNextTitle = new Label("📅  Prochain rendez-vous");
-        lblNextTitle.getStyleClass().add("section-title");
+        HBox nextHeader = new HBox(8, svgIcon(SVG_CALENDAR, 0.8, "#0F3559"), new Label("Prochain rendez-vous"));
+        nextHeader.setAlignment(Pos.CENTER_LEFT);
+        nextHeader.getChildren().get(1).getStyleClass().add("section-title");
 
-        HBox nextBody = new HBox(12);
+        HBox nextBody = new HBox(10);
         nextBody.setAlignment(Pos.CENTER_LEFT);
-        lblNextTime = new Label("--:--");
+        lblNextTime = skipI18n(new Label("--:--"));
         lblNextTime.getStyleClass().add("next-time-pill");
+        lblNextTime.setMinWidth(Region.USE_PREF_SIZE);
         VBox nextInfo = new VBox(2);
-        lblNextPatient = new Label("Aucun");
+        lblNextPatient = skipI18n(new Label("Aucun"));
         lblNextPatient.getStyleClass().add("row-text-bold");
-        lblNextMotif = new Label("—");
+        lblNextMotif = skipI18n(new Label("—"));
         lblNextMotif.getStyleClass().add("queue-subtitle");
         nextInfo.getChildren().addAll(lblNextPatient, lblNextMotif);
         HBox.setHgrow(nextInfo, Priority.ALWAYS);
-        Label chevron = new Label("›");
-        chevron.setStyle("-fx-font-size: 22px; -fx-text-fill: #64748B;");
+        Label chevron = skipI18n(new Label("›"));
+        chevron.setStyle("-fx-font-size: 20px; -fx-text-fill: #64748B;");
         nextBody.getChildren().addAll(lblNextTime, nextInfo, chevron);
-        nextCard.getChildren().addAll(lblNextTitle, nextBody);
+        nextCard.getChildren().addAll(nextHeader, nextBody);
 
         // 3. Carte Répartition des motifs (Donut Chart JavaFX)
-        VBox donutCard = new VBox(10);
+        VBox donutCard = new VBox(8);
         donutCard.getStyleClass().add("white-card");
         VBox.setVgrow(donutCard, Priority.ALWAYS);
-        Label lblDonutTitle = new Label("🧩  Répartition des motifs");
-        lblDonutTitle.getStyleClass().add("section-title");
+        HBox donutHeader = new HBox(8, svgIcon(SVG_PIE, 0.8, "#0F3559"), new Label("Répartition des motifs"));
+        donutHeader.setAlignment(Pos.CENTER_LEFT);
+        donutHeader.getChildren().get(1).getStyleClass().add("section-title");
 
-        HBox donutBody = new HBox(14);
+        HBox donutBody = new HBox(12);
         donutBody.setAlignment(Pos.CENTER_LEFT);
         donutContainer = new StackPane();
-        donutContainer.setMinSize(104, 104);
-        donutContainer.setPrefSize(104, 104);
+        donutContainer.setMinSize(96, 96);
+        donutContainer.setPrefSize(96, 96);
         donutLegend = new VBox(6);
         donutLegend.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(donutLegend, Priority.ALWAYS);
         donutBody.getChildren().addAll(donutContainer, donutLegend);
-        donutCard.getChildren().addAll(lblDonutTitle, donutBody);
+        donutCard.getChildren().addAll(donutHeader, donutBody);
 
         col.getChildren().addAll(navyCard, nextCard, donutCard);
         return col;
     }
 
     private HBox creerBarreActions() {
-        HBox bar = new HBox(12);
+        HBox bar = new HBox(10);
         bar.setAlignment(Pos.CENTER_LEFT);
-        bar.setPadding(new Insets(4, 0, 0, 0));
+        bar.setPadding(new Insets(2, 0, 0, 0));
 
-        btnAppelerProchain = new Button("📢  Appeler le prochain  ›");
+        btnAppelerProchain = new Button("Appeler le prochain  ›", svgIcon(SVG_MEGAPHONE, 0.8, "#FFFFFF"));
+        btnAppelerProchain.setGraphicTextGap(8);
         btnAppelerProchain.getStyleClass().add("btn-call-next");
         btnAppelerProchain.setOnAction(e -> actionAppelerProchain());
 
-        btnSuivant = new Button("⏩  Suivant");
+        btnSuivant = new Button("»  Suivant");
         btnSuivant.getStyleClass().add("btn-pill-secondary");
         btnSuivant.setOnAction(e -> actionSuivant());
 
-        btnPause = new Button("⏸  Mettre en pause");
+        btnPause = new Button("||  Mettre en pause");
         btnPause.getStyleClass().add("btn-pill-secondary");
         btnPause.setOnAction(e -> {
             enPause = !enPause;
-            btnPause.setText(enPause ? "▶  Reprendre" : "⏸  Mettre en pause");
+            btnPause.setText(enPause ? "▶  Reprendre" : "||  Mettre en pause");
             afficherToast(enPause ? "Actualisation automatique mise en pause." : "Actualisation automatique reprise.");
         });
 
-        Button btnRefresh = new Button("🔄  Actualiser");
+        Button btnRefresh = new Button("↻  Actualiser");
         btnRefresh.getStyleClass().add("btn-pill-secondary");
         btnRefresh.setOnAction(e -> rafraichir());
 
@@ -509,10 +537,10 @@ public class FileAttentePanel extends JPanel {
             lblHeroBadge.setText("EN_CONSULTATION".equals(hero.statut())
                     ? "▶  Actuellement en consultation"
                     : ("APPELE".equals(hero.statut()) ? "▶  Patient appelé — " + hero.salleAffichage()
-                    : "⏱  Prochain en attente"));
+                    : "●  Prochain en attente"));
             lblHeroName.setText(hero.patientNomComplet());
             String heure = hero.debut() != null ? hero.debut().format(HEURE_FMT) : "--:--";
-            lblHeroMeta.setText(String.format("📅 RDV #%04d   |   ⏱ %s   |   🏥 %s",
+            lblHeroMeta.setText(String.format("RDV #%04d   |   %s   |   %s",
                     hero.rdvId(), heure, hero.salleAffichage()));
             lblHeroMotif.setText((hero.motif() == null || hero.motif().isBlank()) ? "Consultation" : hero.motif());
         } else {
@@ -561,7 +589,7 @@ public class FileAttentePanel extends JPanel {
         }
         long avg = count > 0 ? Math.round(totalMin / (double) count) : 0;
         lblWaitMinutes.setText("≈ " + avg + " min");
-        waitProgress.setProgress(count == 0 ? 0.1 : Math.min(1.0, avg / 30.0));
+        waitProgress.setProgress(count == 0 ? 0.12 : Math.min(1.0, avg / 30.0));
     }
 
     private void mettreAJourDonutMotifs() {
@@ -571,7 +599,7 @@ public class FileAttentePanel extends JPanel {
         Map<String, Integer> counts = new LinkedHashMap<>();
         for (FileAttenteItemDTO it : allItems) {
             String m = (it.motif() == null || it.motif().isBlank()) ? "Consultation" : it.motif().trim();
-            if (m.length() > 18) m = m.substring(0, 17) + "…";
+            if (m.length() > 14) m = m.substring(0, 13) + "…";
             counts.merge(m, 1, Integer::sum);
         }
 
@@ -582,11 +610,11 @@ public class FileAttentePanel extends JPanel {
         for (var entry : counts.entrySet()) {
             if (idx >= 4) break;
             double sweep = (entry.getValue() * 360.0) / total;
-            Arc arc = new Arc(52, 52, 42, 42, startAngle, -sweep);
+            Arc arc = new Arc(48, 48, 38, 38, startAngle, -sweep);
             arc.setType(ArcType.OPEN);
             arc.setFill(Color.TRANSPARENT);
             arc.setStroke(DONUT_COLORS[idx % DONUT_COLORS.length]);
-            arc.setStrokeWidth(13);
+            arc.setStrokeWidth(12);
             arcs.getChildren().add(arc);
             startAngle -= sweep;
 
@@ -594,26 +622,25 @@ public class FileAttentePanel extends JPanel {
             HBox legRow = new HBox(6);
             legRow.setAlignment(Pos.CENTER_LEFT);
             Circle dot = new Circle(4.5, DONUT_COLORS[idx % DONUT_COLORS.length]);
-            Label lblName = new Label(entry.getKey());
+            Label lblName = skipI18n(new Label(entry.getKey()));
             lblName.getStyleClass().add("row-text");
             Region sp = new Region();
             HBox.setHgrow(sp, Priority.ALWAYS);
-            Label lblPct = new Label(pct + "%");
+            Label lblPct = skipI18n(new Label(pct + "%"));
             lblPct.getStyleClass().add("row-text-bold");
+            lblPct.setMinWidth(Region.USE_PREF_SIZE);
             legRow.getChildren().addAll(dot, lblName, sp, lblPct);
             donutLegend.getChildren().add(legRow);
             idx++;
         }
 
         if (counts.isEmpty()) {
-            Circle emptyRing = new Circle(52, 52, 42, Color.TRANSPARENT);
+            Circle emptyRing = new Circle(48, 48, 38, Color.TRANSPARENT);
             emptyRing.setStroke(Color.web("#E2E8F0"));
-            emptyRing.setStrokeWidth(13);
+            emptyRing.setStrokeWidth(12);
             arcs.getChildren().add(emptyRing);
         }
-        Label centerTooth = new Label("🦷");
-        centerTooth.setStyle("-fx-font-size: 20px;");
-        donutContainer.getChildren().addAll(arcs, centerTooth);
+        donutContainer.getChildren().addAll(arcs, svgIcon(SVG_TOOTH, 0.95, "#0F3559"));
     }
 
     private void afficherListeFiltree() {
@@ -680,56 +707,58 @@ public class FileAttentePanel extends JPanel {
         });
 
         // 1. Position (badge circulaire)
-        Label posLbl = new Label(String.valueOf(position));
+        Label posLbl = skipI18n(new Label(String.valueOf(position)));
         posLbl.getStyleClass().add("pos-circle");
         if (position == 1) posLbl.getStyleClass().add("pos-circle-first");
         HBox posWrap = new HBox(posLbl);
         posWrap.setAlignment(Pos.CENTER_LEFT);
-        posWrap.setMinWidth(62);
-        posWrap.setPrefWidth(62);
+        posWrap.setMinWidth(56);
+        posWrap.setPrefWidth(56);
 
         // 2. N° RDV
-        Label rdvNum = new Label(String.format("#%04d", item.rdvId()));
+        Label rdvNum = skipI18n(new Label(String.format("#%04d", item.rdvId())));
         rdvNum.getStyleClass().add("row-text");
-        rdvNum.setMinWidth(74);
-        rdvNum.setPrefWidth(74);
+        rdvNum.setMinWidth(64);
+        rdvNum.setPrefWidth(64);
 
         // 3. Nom du patient
-        Label patName = new Label(item.patientNomComplet());
+        Label patName = skipI18n(new Label(item.patientNomComplet()));
         patName.getStyleClass().add("row-text-bold");
-        patName.setMinWidth(150);
+        patName.setMinWidth(130);
         HBox.setHgrow(patName, Priority.ALWAYS);
 
-        // 4. Motif + Salle
-        HBox motifWrap = new HBox(6);
+        // 4. Motif + Salle (sans troncature du badge Salle)
+        HBox motifWrap = new HBox(7);
         motifWrap.setAlignment(Pos.CENTER_LEFT);
-        motifWrap.setMinWidth(160);
+        motifWrap.setMinWidth(180);
         HBox.setHgrow(motifWrap, Priority.ALWAYS);
-        Label motifLbl = new Label("🦷  " + ((item.motif() == null || item.motif().isBlank()) ? "Consultation" : item.motif()));
+        Label motifLbl = skipI18n(new Label((item.motif() == null || item.motif().isBlank()) ? "Consultation" : item.motif()));
         motifLbl.getStyleClass().add("row-text");
-        Label salleChip = new Label(item.salleAffichage());
+        Label salleChip = skipI18n(new Label(item.salleAffichage()));
         salleChip.getStyleClass().add("room-chip");
-        motifWrap.getChildren().addAll(motifLbl, salleChip);
+        salleChip.setMinWidth(Region.USE_PREF_SIZE);
+        motifWrap.getChildren().addAll(svgIcon(SVG_TOOTH, 0.68, "#0EA5E9"), motifLbl, salleChip);
 
         // 5. Heure du RDV
-        Label heureLbl = new Label(item.debut() != null ? item.debut().format(HEURE_FMT) : "--:--");
+        Label heureLbl = skipI18n(new Label(item.debut() != null ? item.debut().format(HEURE_FMT) : "--:--"));
         heureLbl.getStyleClass().add("row-text-bold");
-        heureLbl.setMinWidth(92);
-        heureLbl.setPrefWidth(92);
+        heureLbl.setMinWidth(62);
+        heureLbl.setPrefWidth(62);
 
         // 6. Badge statut
         Label statusPill = new Label(badgeStatut(item.statut()));
         statusPill.getStyleClass().addAll("status-pill", "status-" + item.statut());
+        statusPill.setMinWidth(Region.USE_PREF_SIZE);
         HBox statusWrap = new HBox(statusPill);
         statusWrap.setAlignment(Pos.CENTER_LEFT);
-        statusWrap.setMinWidth(130);
-        statusWrap.setPrefWidth(130);
+        statusWrap.setMinWidth(118);
+        statusWrap.setPrefWidth(118);
 
         // 7. Action contextuelle
         HBox actionWrap = new HBox();
         actionWrap.setAlignment(Pos.CENTER_RIGHT);
-        actionWrap.setMinWidth(115);
-        actionWrap.setPrefWidth(115);
+        actionWrap.setMinWidth(96);
+        actionWrap.setPrefWidth(96);
         boolean estMedecin = session.aLeRole(Role.MEDECIN);
 
         if ("PLANIFIE".equals(item.statut()) || "CONFIRME".equals(item.statut())) {
@@ -752,7 +781,7 @@ public class FileAttentePanel extends JPanel {
             b.setOnAction(e -> ouvrirConsultationDepuisFile(item));
             actionWrap.getChildren().add(b);
         } else {
-            Label chev = new Label("›");
+            Label chev = skipI18n(new Label("›"));
             chev.setStyle("-fx-font-size: 18px; -fx-text-fill: #94A3B8;");
             actionWrap.getChildren().add(chev);
         }
@@ -846,6 +875,24 @@ public class FileAttentePanel extends JPanel {
                 Platform.runLater(() -> afficherToast("Erreur : " + ex.getMessage()));
             }
         });
+    }
+
+    private static Node svgIcon(String pathData, double scale, String hexColor) {
+        SVGPath svg = new SVGPath();
+        svg.setContent(pathData);
+        svg.setFill(Color.web(hexColor));
+        svg.setScaleX(scale);
+        svg.setScaleY(scale);
+        Group g = new Group(svg);
+        StackPane wrap = new StackPane(g);
+        wrap.setMinSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+        wrap.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+        return wrap;
+    }
+
+    private static <T extends Node> T skipI18n(T node) {
+        node.getProperties().put("dentalsoft.i18n.skip", Boolean.TRUE);
+        return node;
     }
 
     private static Label colLabel(String text, double width) {
@@ -969,8 +1016,8 @@ public class FileAttentePanel extends JPanel {
 
     private static String badgeStatut(String statut) {
         return switch (statut) {
-            case "PLANIFIE", "CONFIRME" -> "📅  Planifié";
-            case "EN_ATTENTE" -> "⏱  En attente";
+            case "PLANIFIE", "CONFIRME" -> "●  Planifié";
+            case "EN_ATTENTE" -> "●  En attente";
             case "APPELE" -> "▶  Appelé";
             case "EN_CONSULTATION" -> "●  En cours";
             case "CLOTURE", "TERMINE" -> "✓  Clôturé";

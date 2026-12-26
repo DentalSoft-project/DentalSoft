@@ -98,13 +98,26 @@ public class PatientPanel extends JPanel {
 
     public PatientPanel(PatientController controller) {
         this.controller = controller;
-        setLayout(new BorderLayout(0, 14));
-        setBorder(new EmptyBorder(18, 24, 18, 24));
+        setLayout(new BorderLayout());
         setBackground(UiColors.BACKGROUND);
 
-        add(creerEnTeteMaquette(), BorderLayout.NORTH);
-        add(creerCarteListe(), BorderLayout.CENTER);
-        add(creerCarteFormulaire(), BorderLayout.SOUTH);
+        JPanel page = new JPanel(new BorderLayout(0, 14));
+        page.setBorder(new EmptyBorder(16, 22, 18, 22));
+        page.setBackground(UiColors.BACKGROUND);
+
+        JPanel carteListe = creerCarteListe();
+        carteListe.setPreferredSize(new java.awt.Dimension(760, 320));
+        carteListe.setMinimumSize(new java.awt.Dimension(480, 260));
+
+        page.add(creerEnTeteMaquette(), BorderLayout.NORTH);
+        page.add(carteListe, BorderLayout.CENTER);
+        page.add(creerCarteFormulaire(), BorderLayout.SOUTH);
+
+        JScrollPane scrollPage = new JScrollPane(page);
+        scrollPage.setBorder(null);
+        scrollPage.getViewport().setBackground(UiColors.BACKGROUND);
+        scrollPage.getVerticalScrollBar().setUnitIncrement(16);
+        add(scrollPage, BorderLayout.CENTER);
 
         champSexe.setSelectedIndex(-1); // aucun choix par défaut : le sexe est obligatoire
         champDate.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "jj/mm/aaaa");
