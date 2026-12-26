@@ -67,6 +67,7 @@ public final class MainPanel extends JPanel {
 
     private static final List<Entree> ADMIN_ENTREES = List.of(
             new Entree("ACCUEIL", "Tableau de bord", Permission.UTILISATEURS_CONSULTER),
+            new Entree("CABINETS", "Cabinets & équipes", Permission.UTILISATEURS_CONSULTER),
             new Entree("UTILISATEURS", "Gestion des utilisateurs", Permission.UTILISATEURS_CONSULTER),
             new Entree("MEDECINS", "Gestion des médecins", Permission.UTILISATEURS_CONSULTER),
             new Entree("ROLES", "Rôles et permissions", Permission.ROLES_CONSULTER),
@@ -78,31 +79,33 @@ public final class MainPanel extends JPanel {
             new Entree("SESSIONS", "Sessions actives", Permission.LOGS_CONSULTER),
             new Entree("MESSAGES", "Messages", Permission.UTILISATEURS_CONSULTER),
             new Entree("PARAMETRES", "Paramètres", Permission.UTILISATEURS_CONSULTER),
-            new Entree("PROFIL", "Mon profil", null));
+            new Entree("PROFIL", "Mon profil", null),
+            new Entree("APROPOS", "À propos", null));
     private static final List<Entree> SECRETAIRE_ENTREES = List.of(
-            new Entree("ACCUEIL", "Tableau de bord", Permission.DASHBOARD_CONSULTER),
-            new Entree("PATIENTS", "Patients", Permission.PATIENTS_CONSULTER),
-            new Entree("RDV", "Rendez-vous", Permission.RDV_CONSULTER),
             new Entree("AGENDA", "Agenda", Permission.AGENDA_CONSULTER),
-            new Entree("CAISSE", "Caisse / Facturation", Permission.CAISSE_CONSULTER),
-            new Entree("RAPPORTS", "Rapports", Permission.DASHBOARD_CONSULTER),
+            new Entree("PATIENTS", "Patients", Permission.PATIENTS_CONSULTER),
+            new Entree("FILE_ATTENTE", "File d'attente", Permission.RDV_CONSULTER),
+            new Entree("SITUATION_FINANCIERE", "Situation financière", Permission.CAISSE_CONSULTER),
+            new Entree("CAISSE", "Caisse", Permission.CAISSE_CONSULTER),
+            new Entree("ACCUEIL", "Tableau de bord", Permission.DASHBOARD_CONSULTER),
+            new Entree("RDV", "Rendez-vous", Permission.RDV_CONSULTER),
             new Entree("MESSAGES", "Messages", Permission.DASHBOARD_CONSULTER),
             new Entree("PARAMETRES", "Paramètres", Permission.DASHBOARD_CONSULTER),
-            new Entree("PROFIL", "Mon profil", null));
+            new Entree("PROFIL", "Mon profil", null),
+            new Entree("APROPOS", "À propos", null));
     private static final List<Entree> MEDECIN_ENTREES = List.of(
-            new Entree("ACCUEIL", "Tableau de bord", Permission.DASHBOARD_CONSULTER),
-            new Entree("PATIENTS", "Patients", Permission.PATIENTS_CONSULTER),
-            new Entree("RDV", "Rendez-vous", Permission.RDV_CONSULTER),
             new Entree("AGENDA", "Agenda", Permission.AGENDA_CONSULTER),
-            new Entree("CAISSE", "Caisse / Facturation", Permission.CAISSE_CONSULTER),
-            new Entree("DOSSIER_CLINIQUE", "Dossier clinique",
-                    Permission.DOSSIER_CLINIQUE_CONSULTER),
-            new Entree("CONSULTATIONS", "Consultations", Permission.CONSULTATIONS_CONSULTER),
-            new Entree("ORDONNANCES", "Ordonnances", Permission.ORDONNANCES_CONSULTER),
-            new Entree("CERTIFICATS", "Certificats", Permission.CERTIFICATS_CONSULTER),
+            new Entree("PATIENTS", "Patients", Permission.PATIENTS_CONSULTER),
+            new Entree("FILE_ATTENTE", "File d'attente", Permission.RDV_CONSULTER),
+            new Entree("DOSSIER_CLINIQUE", "Dossier médical", Permission.DOSSIER_CLINIQUE_CONSULTER),
+            new Entree("SITUATION_FINANCIERE", "Situation financière", Permission.CAISSE_CONSULTER),
+            new Entree("CAISSE", "Caisse", Permission.CAISSE_CONSULTER),
+            new Entree("ACCUEIL", "Tableau de bord", Permission.DASHBOARD_CONSULTER),
+            new Entree("RDV", "Rendez-vous", Permission.RDV_CONSULTER),
             new Entree("MESSAGES", "Messages", Permission.DASHBOARD_CONSULTER),
             new Entree("PARAMETRES", "Paramètres", Permission.DASHBOARD_CONSULTER),
-            new Entree("PROFIL", "Mon profil", null));
+            new Entree("PROFIL", "Mon profil", null),
+            new Entree("APROPOS", "À propos", null));
     private static final Color NAV_BACKGROUND = UiColors.PRIMARY;
     private static final Color NAV_ACTIVE = new Color(0x37658A);
     private static final Color NAV_HOVER = new Color(0x2D5D82);
@@ -195,7 +198,10 @@ public final class MainPanel extends JPanel {
                 session.aLeRole(Role.ADMIN) ? "ADMINISTRATION" : "CLINIQUE & MON ESPACE"));
         boolean sectionGestionAjoutee = false;
         for (var entree : entreesPour(session)) {
-            if (!session.peut(entree.requise())) {
+            if (entree.requise() != null && !session.peut(entree.requise())) {
+                continue;
+            }
+            if ("PROFIL".equals(entree.cle())) {
                 continue;
             }
             if (!sectionGestionAjoutee
@@ -672,24 +678,26 @@ public final class MainPanel extends JPanel {
                         actionsRafraichissement.put("AGENDA", panel::chargerDonneesAgenda);
                         return panel;
                     });
+            case "CABINETS" -> securise(() -> {
+                var ctx = ma.dentalsoft.config.ApplicationContext.getInstance();
+                return new CabinetsPanel(
+                        new ma.dentalsoft.ui.controllers.CabinetController(
+                                ctx.getBean(ma.dentalsoft.service.api.CabinetService.class)),
+                        ctx.getBean(ma.dentalsoft.service.api.UtilisateurService.class));
+            });
+            case "FILE_ATTENTE" -> texteCentre("Salle d'attente interactive — chargement…");
+            case "SITUATION_FINANCIERE" -> securise(() -> {
+                var sfPanel = new SituationFinancierePanel(new SituationFinanciereController(), session);
+                actionsRafraichissement.put("SITUATION_FINANCIERE", () -> sfPanel.chargerSituations(null));
+                return sfPanel;
+            });
             case "CAISSE" -> (factureController == null || caisseController == null)
-                    ? texteCentre("Module « Caisse / Facturation » indisponible.")
+                    ? texteCentre("Module « Caisse » indisponible.")
                     : securise(() -> creerEspaceCaisse(factureController, caisseController));
             case "DOSSIER_CLINIQUE" -> patientController == null
-                    ? texteCentre("Module « Dossier clinique » indisponible.")
+                    ? texteCentre("Module « Dossier médical » indisponible.")
                     : securise(() -> new DossierCliniquePanel(session, patientController));
-            case "CONSULTATIONS" -> patientController == null
-                    ? texteCentre("Module « Consultations » indisponible.")
-                    : new EspaceCliniquePanel(
-                            session, patientController, EspaceCliniquePanel.Parcours.CONSULTATIONS);
-            case "ORDONNANCES" -> patientController == null
-                    ? texteCentre("Module « Ordonnances » indisponible.")
-                    : new EspaceCliniquePanel(
-                            session, patientController, EspaceCliniquePanel.Parcours.ORDONNANCES);
-            case "CERTIFICATS" -> patientController == null
-                    ? texteCentre("Module « Certificats » indisponible.")
-                    : new EspaceCliniquePanel(
-                            session, patientController, EspaceCliniquePanel.Parcours.CERTIFICATS);
+            case "APROPOS" -> texteCentre("DentalSoft — Suite de gestion de cabinets dentaires (v2.0)");
             default -> texteCentre("Module « " + entree.libelle() + " » : à venir.");
         };
     }
@@ -697,24 +705,19 @@ public final class MainPanel extends JPanel {
     private JComponent creerEspaceCaisse(
             FactureController factureController, CaisseController caisseController) {
         var onglets = new JTabbedPane();
-        var sfController = new SituationFinanciereController();
 
         var facturePanel = new FacturePanel(factureController);
         var paiementPanel = new PaiementPanel(caisseController);
-        var sfPanel = new SituationFinancierePanel(sfController, session);
         var caissePanel = new CaissePanel(caisseController);
 
         onglets.addTab("Facturation", facturePanel);
         onglets.addTab("Paiements", paiementPanel);
-        onglets.addTab("Situation financière", sfPanel);
         onglets.addTab("Caisse & Rapports", caissePanel);
 
         onglets.addChangeListener(e -> {
             var selection = onglets.getSelectedComponent();
             if (selection == paiementPanel) {
                 paiementPanel.chargerFactures(null);
-            } else if (selection == sfPanel) {
-                sfPanel.chargerSituations(null);
             } else if (selection == caissePanel) {
                 caissePanel.chargerSynthese();
             }

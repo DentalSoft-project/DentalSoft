@@ -73,6 +73,8 @@ public class ConsultationPanel extends JPanel {
     private JButton btnReprendre;
     private JButton btnTerminer;
     private JButton btnAnnuler;
+    private JButton btnOrdonnance;
+    private JButton btnCertificat;
     private JButton btnEnregistrerObservation;
     private JButton btnAjouter;
     private List<Intervention> interventionsCourantes = List.of();
@@ -140,10 +142,14 @@ public class ConsultationPanel extends JPanel {
         JButton btnHistorique = ButtonFactory.create("Historique", ButtonStyles.OUTLINED);
         btnHistorique.addActionListener(event -> ouvrirHistorique());
         metadonnees.add(btnHistorique);
-        JButton btnOrdonnance = ButtonFactory.create("Ordonnance", ButtonStyles.OUTLINED);
+        btnOrdonnance = ButtonFactory.create("Ordonnance", ButtonStyles.OUTLINED);
+        btnOrdonnance.setToolTipText("Disponible uniquement après clôture de la consultation");
+        btnOrdonnance.setEnabled(false);
         btnOrdonnance.addActionListener(event -> ouvrirOrdonnances());
         metadonnees.add(btnOrdonnance);
-        JButton btnCertificat = ButtonFactory.create("Certificat", ButtonStyles.OUTLINED);
+        btnCertificat = ButtonFactory.create("Certificat", ButtonStyles.OUTLINED);
+        btnCertificat.setToolTipText("Disponible uniquement après clôture de la consultation");
+        btnCertificat.setEnabled(false);
         btnCertificat.addActionListener(event -> ouvrirCertificats());
         metadonnees.add(btnCertificat);
 
@@ -285,7 +291,7 @@ public class ConsultationPanel extends JPanel {
         btnReprendre.setEnabled(false);
         btnReprendre.addActionListener(event -> reprendreConsultation());
 
-        btnTerminer = ButtonFactory.create("Terminer", ButtonStyles.PRIMARY);
+        btnTerminer = ButtonFactory.create("Clôturer la consultation", ButtonStyles.PRIMARY);
         btnTerminer.addActionListener(event -> terminerConsultation());
 
         btnAnnuler = ButtonFactory.create("Annuler", ButtonStyles.DANGER);
@@ -861,6 +867,9 @@ public class ConsultationPanel extends JPanel {
     private void actualiserStatut() {
         String statut = consultationCourante.getStatut();
         lblConsultation.setText("Consultation #" + consultationCourante.getId());
+        boolean cloturee = "TERMINEE".equals(statut) || "CLOTURE".equals(statut);
+        if (btnOrdonnance != null) btnOrdonnance.setEnabled(cloturee);
+        if (btnCertificat != null) btnCertificat.setEnabled(cloturee);
 
         if ("SUSPENDUE".equals(statut)) {
             actualiserBadge("SUSPENDUE", UiColors.WARNING);
@@ -870,8 +879,8 @@ public class ConsultationPanel extends JPanel {
             btnAnnuler.setEnabled(true);
             btnAjouter.setEnabled(false);
             btnEnregistrerObservation.setEnabled(true);
-        } else if ("TERMINEE".equals(statut)) {
-            actualiserBadge("TERMINÉE", UiColors.SUCCESS);
+        } else if (cloturee) {
+            actualiserBadge("CLÔTURÉE", UiColors.SUCCESS);
             btnSuspendre.setEnabled(false);
             btnReprendre.setEnabled(false);
             btnTerminer.setEnabled(false);

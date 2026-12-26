@@ -182,6 +182,10 @@ public final class OrdonnanceService implements ma.dentalsoft.service.api.Ordonn
         if ("ANNULEE".equals(consultation.getStatut())) {
             throw new IllegalStateException("Un document médical ne peut pas être lié à une consultation annulée.");
         }
+        if (!"TERMINEE".equals(consultation.getStatut()) && !"CLOTURE".equals(consultation.getStatut())) {
+            throw new IllegalStateException(
+                    "L'ordonnance ne peut être rédigée qu'après la clôture de la consultation.");
+        }
         return consultation;
     }
 

@@ -65,6 +65,9 @@ public class DossierCliniquePanel extends JPanel {
     private final JLabel lblEnTeteDossier = new JLabel("Sélectionnez un patient dans la liste");
     private final JTextArea txtNotesCliniques = new JTextArea(8, 36);
     private final JButton btnEnregistrerNotes = ButtonFactory.create("Enregistrer les notes", ButtonStyles.PRIMARY);
+    private final JButton btnNouvelleConsultation = ButtonFactory.create("+ Nouvelle consultation", ButtonStyles.PRIMARY);
+    private final JButton btnOuvrirConsultation = ButtonFactory.create("Ouvrir la consultation", ButtonStyles.OUTLINED);
+    private JTable tableConsultations;
     private DefaultTableModel consultationsModel;
 
     private PatientRow patientCourant;
@@ -152,15 +155,28 @@ public class DossierCliniquePanel extends JPanel {
                 return false;
             }
         };
-        JTable tableConsultations = new JTable(consultationsModel);
+        tableConsultations = new JTable(consultationsModel);
+        tableConsultations.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         TableStyler.applyTo(tableConsultations);
 
         JPanel blocHistorique = new JPanel(new BorderLayout(0, 6));
         blocHistorique.setOpaque(false);
+        JPanel headerHist = new JPanel(new BorderLayout(8, 0));
+        headerHist.setOpaque(false);
         JLabel lblHist = new JLabel("Consultations associées au dossier :");
         lblHist.setFont(UiTypography.bold(12));
         lblHist.setForeground(UiColors.SECONDARY);
-        blocHistorique.add(lblHist, BorderLayout.NORTH);
+        JPanel actionsConsult = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        actionsConsult.setOpaque(false);
+        btnNouvelleConsultation.setEnabled(false);
+        btnOuvrirConsultation.setEnabled(false);
+        btnNouvelleConsultation.addActionListener(e -> ouvrirNouvelleConsultation());
+        btnOuvrirConsultation.addActionListener(e -> ouvrirConsultationSelectionnee());
+        actionsConsult.add(btnNouvelleConsultation);
+        actionsConsult.add(btnOuvrirConsultation);
+        headerHist.add(lblHist, BorderLayout.WEST);
+        headerHist.add(actionsConsult, BorderLayout.EAST);
+        blocHistorique.add(headerHist, BorderLayout.NORTH);
         blocHistorique.add(new JScrollPane(tableConsultations), BorderLayout.CENTER);
 
         JSplitPane droiteVerticale = new JSplitPane(
@@ -249,6 +265,9 @@ public class DossierCliniquePanel extends JPanel {
                     boolean modifiable = session.peut(Permission.DOSSIER_CLINIQUE_MODIFIER);
                     txtNotesCliniques.setEditable(modifiable);
                     btnEnregistrerNotes.setEnabled(modifiable);
+                    boolean peutConsulter = session.peut(Permission.CONSULTATIONS_CONSULTER);
+                    btnNouvelleConsultation.setEnabled(peutConsulter);
+                    btnOuvrirConsultation.setEnabled(peutConsulter && !snap.consultations().isEmpty());
 
                     consultationsModel.setRowCount(0);
                     for (Consultation c : snap.consultations()) {
@@ -307,6 +326,48 @@ public class DossierCliniquePanel extends JPanel {
                 }
             }
         }.execute();
+    }
+
+    private void ouvrirNouvelleConsultation() {
+        if (dossierCourant == null) return;
+        Utilisateur u = session.getUtilisateur();
+        if (u == null) return;
+        try {
+            javax.swing.JFrame frame = new javax.swing.JFrame(
+                    "DentalSoft — Nouvelle consultation (Dossier #" + dossierCourant.getId() + ")");
+            frame.setDefaultCloseOperation(javax.swing.JFrame.DISPOSE_ON_CLOSE);
+            frame.setSize(new java.awt.Dimension(1080, 760));
+            frame.setLocationRelativeTo(this);
+            frame.setContentPane(new ConsultationPanel(dossierCourant.getId(), u.getIdUtilisateur(), null));
+            frame.addWindowListener(new java.awt.event.WindowAdapter() {
+                @Override public void windowClosed(java.awt.event.WindowEvent e) { chargerDossierSelectionne(); }
+            });
+            frame.setVisible(true);
+        } catch (Exception ex) {
+            afficherErreur(ex);
+        }
+    }
+
+    private void ouvrirConsultationSelectionnee() {
+        int row = tableConsultations.getSelectedRow();
+        if (row < 0) {
+            JOptionPane.showMessageDialog(this, "Sélectionnez une consultation dans l'historique.");
+            return;
+        }
+        Long consultationId = (Long) consultationsModel.getValueAt(tableConsultations.convertRowIndexToModel(row), 0);
+        try {
+            javax.swing.JFrame frame = new javax.swing.JFrame("DentalSoft — Consultation #" + consultationId);
+            frame.setDefaultCloseOperation(javax.swing.JFrame.DISPOSE_ON_CLOSE);
+            frame.setSize(new java.awt.Dimension(1080, 760));
+            frame.setLocationRelativeTo(this);
+            frame.setContentPane(new ConsultationPanel(consultationId));
+            frame.addWindowListener(new java.awt.event.WindowAdapter() {
+                @Override public void windowClosed(java.awt.event.WindowEvent e) { chargerDossierSelectionne(); }
+            });
+            frame.setVisible(true);
+        } catch (Exception ex) {
+            afficherErreur(ex);
+        }
     }
 
     private void afficherErreur(Throwable cause) {

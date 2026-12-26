@@ -91,39 +91,33 @@ class MainPanelTest {
                     session, () -> { }, null, null, null,
                     patientController, rdvController, agendaController, indispoController,
                     factureController, caisseController, statistiqueController, notificationController);
-            assertEquals("ACCUEIL", panel.getPageCourante());
-
-            panel.naviguerVers("PATIENTS");
-
-            assertEquals("PATIENTS", panel.getPageCourante());
-
-            panel.naviguerVers("RDV");
-
-            assertEquals("RDV", panel.getPageCourante());
-
-            panel.naviguerVers("AGENDA");
-
+            // Agenda est désormais la page de départ (§2)
             assertEquals("AGENDA", panel.getPageCourante());
 
-            panel.naviguerVers("CAISSE");
+            panel.naviguerVers("PATIENTS");
+            assertEquals("PATIENTS", panel.getPageCourante());
 
+            panel.naviguerVers("FILE_ATTENTE");
+            assertEquals("FILE_ATTENTE", panel.getPageCourante());
+
+            panel.naviguerVers("SITUATION_FINANCIERE");
+            assertEquals("SITUATION_FINANCIERE", panel.getPageCourante());
+
+            panel.naviguerVers("CAISSE");
             assertEquals("CAISSE", panel.getPageCourante());
 
-            panel.naviguerVers("DOSSIER_CLINIQUE");
+            panel.naviguerVers("ACCUEIL");
+            assertEquals("ACCUEIL", panel.getPageCourante());
 
+            panel.naviguerVers("DOSSIER_CLINIQUE");
             assertEquals("DOSSIER_CLINIQUE", panel.getPageCourante());
 
+            // CONSULTATIONS n'est plus dans la barre latérale (§2 : dans le dossier médical)
             panel.naviguerVers("CONSULTATIONS");
+            assertEquals("DOSSIER_CLINIQUE", panel.getPageCourante());
 
-            assertEquals("CONSULTATIONS", panel.getPageCourante());
-
-            panel.naviguerVers("ORDONNANCES");
-
-            assertEquals("ORDONNANCES", panel.getPageCourante());
-
-            panel.naviguerVers("CERTIFICATS");
-
-            assertEquals("CERTIFICATS", panel.getPageCourante());
+            panel.naviguerVers("APROPOS");
+            assertEquals("APROPOS", panel.getPageCourante());
         });
     }
 

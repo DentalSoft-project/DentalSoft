@@ -178,6 +178,10 @@ public final class CertificatMedicalService implements ma.dentalsoft.service.api
         if ("ANNULEE".equals(consultation.getStatut())) {
             throw new IllegalStateException("Un certificat ne peut pas être lié à une consultation annulée.");
         }
+        if (!"TERMINEE".equals(consultation.getStatut()) && !"CLOTURE".equals(consultation.getStatut())) {
+            throw new IllegalStateException(
+                    "Le certificat médical ne peut être rédigé qu'après la clôture de la consultation.");
+        }
         return consultation;
     }
 
