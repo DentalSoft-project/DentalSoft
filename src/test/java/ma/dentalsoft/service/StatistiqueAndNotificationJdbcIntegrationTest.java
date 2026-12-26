@@ -8,12 +8,10 @@ import ma.dentalsoft.dto.FactureDTO;
 import ma.dentalsoft.dto.NotificationDTO;
 import ma.dentalsoft.dto.StatistiqueDTO;
 import ma.dentalsoft.exceptions.ValidationException;
-import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcChargeRepository;
 import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcFactureRepository;
 import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcNotificationRepository;
 import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcPaiementRepository;
 import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcStatistiqueRepository;
-import ma.dentalsoft.service.impl.ChargeServiceImpl;
 import ma.dentalsoft.service.impl.ConsultationServiceImpl;
 import ma.dentalsoft.service.impl.FactureServiceImpl;
 import ma.dentalsoft.service.impl.NotificationServiceImpl;
@@ -113,13 +111,6 @@ class StatistiqueAndNotificationJdbcIntegrationTest {
         };
     }
 
-    private ChargeServiceImpl chargeService() {
-        return new ChargeServiceImpl(new JdbcChargeRepository()) {
-            @Override
-            protected Connection ouvrirConnexion() throws SQLException { return connexion(); }
-        };
-    }
-
     private StatistiqueServiceImpl statService() {
         return new StatistiqueServiceImpl(new JdbcStatistiqueRepository()) {
             @Override
@@ -135,12 +126,11 @@ class StatistiqueAndNotificationJdbcIntegrationTest {
     }
 
     @Test
-    void calculeRecettesChargesSoldeEtIndicateursSelonRole() throws Exception {
+    void calculeRecettesEtIndicateursSelonRole() throws Exception {
         ouvrirSession(medecinId, "MEDECIN", Set.of(Permission.GERER_CAISSE));
         FactureDTO brouillon = factureService().genererBrouillon(consultationId, "STAT-" + UUID.randomUUID());
         FactureDTO validee = factureService().validerFacture(brouillon.id());
         paiementService().enregistrerPaiement(validee.id(), new BigDecimal("300.00"), "ESPECES", UUID.randomUUID().toString());
-        chargeService().enregistrerCharge("Matériel", null, new BigDecimal("200.00"), LocalDateTime.now());
 
         LocalDateTime debutRdv = LocalDate.now().atTime(10, 0);
         try (var cn = connexion()) {
@@ -158,8 +148,6 @@ class StatistiqueAndNotificationJdbcIntegrationTest {
 
         StatistiqueDTO statsMedecin = statService().obtenirTableauDeBordDuJour();
         assertTrue(statsMedecin.totalRecettes().compareTo(new BigDecimal("300.00")) >= 0);
-        assertTrue(statsMedecin.totalCharges().compareTo(new BigDecimal("200.00")) >= 0);
-        assertEquals(statsMedecin.totalRecettes().subtract(statsMedecin.totalCharges()), statsMedecin.solde());
         assertTrue(statsMedecin.nombreFacturesImpayees() >= 1);
         assertTrue(statsMedecin.montantImpayes().compareTo(new BigDecimal("550.00")) >= 0);
         assertTrue(statsMedecin.rdvDuJour() >= 1);
@@ -167,8 +155,6 @@ class StatistiqueAndNotificationJdbcIntegrationTest {
 
         ouvrirSession(secretaireId, "SECRETAIRE", Set.of(Permission.GERER_CAISSE));
         StatistiqueDTO statsSecretaire = statService().obtenirTableauDeBordDuJour();
-        assertNull(statsSecretaire.totalCharges());
-        assertNull(statsSecretaire.solde());
         assertEquals(statsMedecin.totalRecettes(), statsSecretaire.totalRecettes());
 
         assertThrows(ValidationException.class, () -> statService().obtenirStatistiques(

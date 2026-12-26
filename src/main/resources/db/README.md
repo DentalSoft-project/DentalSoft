@@ -47,7 +47,7 @@ Ordre de développement : `install.sql`, puis `seed/dev_seed.sql`, puis éventue
 | `06_documents_medicaux.sql` | ordonnance, prescription, certificat, document_medical |
 | `07_factures.sql` | situation_financiere, facture |
 | `08_paiements.sql` | paiement |
-| `09_caisse.sql` | charge, revenu |
+| `09_caisse.sql` | revenu |
 | `10_notifications.sql` | notification |
 | `11_vues_financieres.sql` | v_facture_reglement : total payé, reste et statut de règlement calculés |
 | `12_audit_sessions.sql` | session_utilisateur, journal_audit append-only |
@@ -65,7 +65,7 @@ Le diagramme blanc fournit la structure de référence. Le diagramme sombre four
 | cabinet_medical, utilisateurs, roles et attributs Staff | Diagramme blanc ; héritage Utilisateur/Staff/Médecin/Secrétaire dans utilisateurs, profil Admin issu du sombre |
 | patient, dossier_medical, antecedent, affectation_antecedent | Diagramme blanc ; table d'association pour Patient/Antécédent |
 | acte, intervention, medicament, ordonnance, prescription, certificat | Diagramme blanc |
-| situation_financiere, facture, charge, revenu | Diagramme blanc ; SF persistée |
+| situation_financiere, facture, revenu | Diagramme blanc ; SF persistée |
 | paiement, document_medical, notification | Compléments présents dans le diagramme sombre ; notification.objet correspond à l'attribut dessiné |
 | assurance, role_permissions et champs applicatifs préexistants | Structure existante conservée |
 | agenda_mensuel, jour_indisponible | Décomposition de l'attribut agendaMensuel ; détail à valider |
@@ -85,7 +85,7 @@ Le diagramme blanc fournit la structure de référence. Le diagramme sombre four
 - Statuts documentaires facture BROUILLON/VALIDEE/ANNULEE. Le statut de règlement et les montants payé/reste sont exposés par `v_facture_reglement`, sans les stocker une deuxième fois dans facture. Le service ne doit pas accepter de paiement sur une facture inéligible.
 - SF persistée : `total_actes` désigne le total des factures VALIDEE, `total_paye` les paiements associés et `credit` le reste dû. Le CHECK impose la cohérence arithmétique de la ligne, pas sa correspondance avec les autres tables.
 - Les codes métier non définis par les diagrammes sont stockés provisoirement en VARCHAR(30), sans liste ou défaut inventés. Leurs valeurs applicatives restent à fixer avec les responsables concernés ; les valeurs TEST du script de vérification ne sont pas des codes métier.
-- Les colonnes d'audit communes traduisent Entité dans le diagramme blanc. `cree_par` et `modifie_par` restent des références logiques ; les auteurs métier (paiement, document, charge, revenu) ont des FK réelles, dont la présence reste à confirmer lors de la revue stricte des diagrammes.
+- Les colonnes d'audit communes traduisent Entité dans le diagramme blanc. `cree_par` et `modifie_par` restent des références logiques ; les auteurs métier (paiement, document, revenu) ont des FK réelles, dont la présence reste à confirmer lors de la revue stricte des diagrammes.
 - Les montants sont DECIMAL(12,2). Les prix des interventions sont des prix appliqués conservés avec les libellés ; aucun champ de remise séparé ni convention montant/pourcentage supplémentaire n'a été inventé.
 
 ## Adaptations Java à coordonner

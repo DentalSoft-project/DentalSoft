@@ -21,7 +21,7 @@ Connexion, Utilisateurs (+ modal création), Rôles et permissions, Profil. Vues
 ## Matrice des droits
 - Admin : comptes, rôles, sessions, logs, sauvegardes, paramètres autorisés.
 - Secrétaire : patients (identité), RDV, facturation, paiements, situation financière, dashboard.
-- Médecin : tout ce que fait la Secrétaire + dossier clinique, indisponibilités, consultations, actes, médicaments, ordonnances, certificats, charges, revenus/solde.
+- Médecin : tout ce que fait la Secrétaire + dossier clinique, indisponibilités, consultations, actes, médicaments, ordonnances, certificats, revenus.
 
 ## Base de données
 utilisateur (login unique, password_hash, actif, cin unique, + colonnes BaseEntity), role, utilisateur_role, staff/medecin/secretaire/admin, table de permissions, session_utilisateur, journal_audit. seed.sql 100 % fictif : 1 Admin, 1 Médecin, 1 Secrétaire.

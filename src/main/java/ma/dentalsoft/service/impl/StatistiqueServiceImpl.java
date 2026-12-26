@@ -48,16 +48,9 @@ public class StatistiqueServiceImpl implements StatistiqueService {
         LocalDate aujourdhui = LocalDate.now();
         LocalDateTime debutJour = aujourdhui.atStartOfDay();
         LocalDateTime finJourExcluse = aujourdhui.plusDays(1).atStartOfDay();
-        boolean estMedecin = "MEDECIN".equals(utilisateur.getRole().getCode());
 
         try (Connection cn = ouvrirConnexion()) {
             BigDecimal totalRecettes = statistiqueRepository.calculerRecettes(cn, debutPeriode, finPeriodeExcluse);
-            BigDecimal totalCharges = null;
-            BigDecimal solde = null;
-            if (estMedecin) {
-                totalCharges = statistiqueRepository.calculerCharges(cn, debutPeriode, finPeriodeExcluse);
-                solde = totalRecettes.subtract(totalCharges);
-            }
             long nombreImpayees = statistiqueRepository.compterFacturesImpayees(cn);
             BigDecimal montantImpayes = statistiqueRepository.calculerMontantImpayes(cn);
             long rdvDuJour = statistiqueRepository.compterRdvDuJour(cn, debutJour, finJourExcluse);
@@ -67,8 +60,6 @@ public class StatistiqueServiceImpl implements StatistiqueService {
                     dateDebut,
                     dateFin,
                     totalRecettes,
-                    totalCharges,
-                    solde,
                     nombreImpayees,
                     montantImpayes,
                     rdvDuJour,

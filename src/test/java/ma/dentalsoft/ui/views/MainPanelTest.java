@@ -323,7 +323,7 @@ class MainPanelTest {
             public StatistiqueDTO obtenirStatistiques(LocalDate dateDebut, LocalDate dateFin) {
                 return new StatistiqueDTO(
                         dateDebut, dateFin,
-                        BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+                        BigDecimal.ZERO,
                         0L, BigDecimal.ZERO, 0L, 0L);
             }
 

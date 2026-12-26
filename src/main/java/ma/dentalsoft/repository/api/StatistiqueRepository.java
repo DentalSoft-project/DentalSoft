@@ -10,9 +10,6 @@ public interface StatistiqueRepository {
     BigDecimal calculerRecettes(Connection cn, LocalDateTime debut, LocalDateTime finExcluse)
             throws SQLException;
 
-    BigDecimal calculerCharges(Connection cn, LocalDateTime debut, LocalDateTime finExcluse)
-            throws SQLException;
-
     long compterFacturesImpayees(Connection cn) throws SQLException;
 
     BigDecimal calculerMontantImpayes(Connection cn) throws SQLException;

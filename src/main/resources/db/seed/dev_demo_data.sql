@@ -212,13 +212,3 @@ INSERT IGNORE INTO paiement (facture_id, auteur_id, reference, date_paiement, mo
     (@f1, @id_sec, '11111111-1111-4111-8111-111111111101', DATE_SUB(NOW(), INTERVAL 6 DAY),  950.00, 'CARTE',    @id_sec),
     (@f2, @id_sec, '11111111-1111-4111-8111-111111111102', DATE_SUB(NOW(), INTERVAL 3 DAY),  400.00, 'ESPECES',  @id_sec),
     (@f4, @id_sec, '11111111-1111-4111-8111-111111111104', DATE_SUB(NOW(), INTERVAL 1 DAY), 1400.00, 'VIREMENT', @id_sec);
-
--- Charges du cabinet sur le mois en cours (Total charges = 1 030,00 MAD ; Solde net = 1 720,00 MAD)
-INSERT INTO charge (cabinet_id, auteur_id, titre, description, montant, date_charge, cree_par)
-SELECT * FROM (
-    SELECT @id_cabinet AS cabinet_id, @id_medecin AS auteur_id, 'Fournitures dentaires & consommables' AS titre, 'Composites, gants, anesthésiques locaux' AS description, 580.00 AS montant, DATE_SUB(NOW(), INTERVAL 5 DAY) AS date_charge, @id_medecin AS cree_par
-    UNION ALL SELECT @id_cabinet, @id_medecin, 'Stérilisation & maintenance autoclave', 'Contrôle mensuel et sachets de stérilisation', 250.00, DATE_SUB(NOW(), INTERVAL 3 DAY), @id_medecin
-    UNION ALL SELECT @id_cabinet, @id_medecin, 'Électricité & fibre cabinet', 'Abonnement mensuel du cabinet YOU SMILE', 200.00, DATE_SUB(NOW(), INTERVAL 1 DAY), @id_medecin
-) AS seed_charges
-WHERE @id_cabinet IS NOT NULL AND @id_medecin IS NOT NULL
-  AND NOT EXISTS (SELECT 1 FROM charge WHERE titre = 'Fournitures dentaires & consommables');

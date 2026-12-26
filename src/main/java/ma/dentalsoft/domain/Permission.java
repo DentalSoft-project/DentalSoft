@@ -68,12 +68,6 @@ public enum Permission {
     PAIEMENTS_SUPPRIMER(Ressource.PAIEMENTS, Action.SUPPRIMER),
     PAIEMENTS_ARCHIVER(Ressource.PAIEMENTS, Action.ARCHIVER),
     PAIEMENTS_IMPRIMER(Ressource.PAIEMENTS, Action.IMPRIMER),
-    CHARGES_CONSULTER(Ressource.CHARGES, Action.CONSULTER),
-    CHARGES_CREER(Ressource.CHARGES, Action.CREER),
-    CHARGES_MODIFIER(Ressource.CHARGES, Action.MODIFIER),
-    CHARGES_SUPPRIMER(Ressource.CHARGES, Action.SUPPRIMER),
-    CHARGES_ARCHIVER(Ressource.CHARGES, Action.ARCHIVER),
-    CHARGES_IMPRIMER(Ressource.CHARGES, Action.IMPRIMER),
     CAISSE_CONSULTER(Ressource.CAISSE, Action.CONSULTER),
     CAISSE_CREER(Ressource.CAISSE, Action.CREER),
     CAISSE_MODIFIER(Ressource.CAISSE, Action.MODIFIER),
@@ -121,7 +115,6 @@ public enum Permission {
         CERTIFICATS,
         FACTURES,
         PAIEMENTS,
-        CHARGES,
         CAISSE,
         DASHBOARD,
         REFERENTIELS,
@@ -162,7 +155,6 @@ public enum Permission {
             case CERTIFICATS -> "Certificats";
             case FACTURES -> "Factures";
             case PAIEMENTS -> "Paiements";
-            case CHARGES -> "Charges";
             case CAISSE -> "Caisse";
             case DASHBOARD -> "Tableau de bord";
             case REFERENTIELS -> "Référentiels";

@@ -103,7 +103,7 @@ INSERT INTO paiement (facture_id, auteur_id, reference, montant, mode)
 VALUES (@facture, @auteur, '00000000-0000-0000-0000-000000000001', 300.00, 'ESPECES');
 SET @paiement = LAST_INSERT_ID();
 INSERT INTO revenu (cabinet_id, auteur_id, paiement_id, titre, montant) VALUES (@cabinet, @auteur, @paiement, 'Fixture', 300.00);
-INSERT INTO charge (cabinet_id, auteur_id, titre, montant) VALUES (@cabinet, @medecin, 'Fixture', 200.00);
+-- Module charges retiré (§8)
 INSERT INTO notification (utilisateur_id, message, type) VALUES (@auteur, 'Fixture', 'TEST');
 SET @notification = LAST_INSERT_ID();
 CALL test_assert((SELECT date_lecture IS NULL FROM notification WHERE id = @notification), 'New notification must be unread');

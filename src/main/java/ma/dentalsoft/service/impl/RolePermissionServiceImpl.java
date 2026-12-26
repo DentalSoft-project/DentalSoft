@@ -22,8 +22,7 @@ public class RolePermissionServiceImpl implements RolePermissionService {
             Ressource.DASHBOARD);
     private static final Set<Ressource> RESSOURCES_CLINIQUES = Set.of(
             Ressource.DOSSIER_CLINIQUE, Ressource.CONSULTATIONS,
-            Ressource.ORDONNANCES, Ressource.CERTIFICATS,
-            Ressource.CHARGES);
+            Ressource.ORDONNANCES, Ressource.CERTIFICATS);
     private static final Set<Ressource> RESSOURCES_MEDECIN_SUPPLEMENTAIRES = Set.of(
             Ressource.REFERENTIELS);
 

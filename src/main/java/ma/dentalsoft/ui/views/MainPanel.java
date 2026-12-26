@@ -46,7 +46,6 @@ import ma.dentalsoft.ui.components.buttons.ButtonFactory;
 import ma.dentalsoft.ui.components.buttons.ButtonStyles;
 import ma.dentalsoft.ui.controllers.AgendaController;
 import ma.dentalsoft.ui.controllers.CaisseController;
-import ma.dentalsoft.ui.controllers.ChargeController;
 import ma.dentalsoft.ui.controllers.FactureController;
 import ma.dentalsoft.ui.controllers.IndisponibiliteController;
 import ma.dentalsoft.ui.controllers.NotificationController;
@@ -710,13 +709,6 @@ public final class MainPanel extends JPanel {
         onglets.addTab("Situation financière", sfPanel);
         onglets.addTab("Caisse & Rapports", caissePanel);
 
-        ChargePanel chargePanel = null;
-        if (session.aLeRole(Role.MEDECIN)) {
-            chargePanel = new ChargePanel(new ChargeController());
-            onglets.addTab("Charges", chargePanel);
-        }
-
-        final ChargePanel chargePanelRef = chargePanel;
         onglets.addChangeListener(e -> {
             var selection = onglets.getSelectedComponent();
             if (selection == paiementPanel) {
@@ -725,8 +717,6 @@ public final class MainPanel extends JPanel {
                 sfPanel.chargerSituations(null);
             } else if (selection == caissePanel) {
                 caissePanel.chargerSynthese();
-            } else if (chargePanelRef != null && selection == chargePanelRef) {
-                chargePanelRef.chargerCharges();
             }
         });
         return onglets;

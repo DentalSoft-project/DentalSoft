@@ -32,7 +32,7 @@ class RolePermissionServiceImplTest {
                         Ressource.FACTURES, Ressource.PAIEMENTS, Ressource.CAISSE,
                         Ressource.DASHBOARD, Ressource.DOSSIER_CLINIQUE,
                         Ressource.CONSULTATIONS, Ressource.ORDONNANCES,
-                        Ressource.CERTIFICATS, Ressource.CHARGES,
+                        Ressource.CERTIFICATS,
                         Ressource.REFERENTIELS),
                 service.permissionsParRole(Role.MEDECIN));
     }

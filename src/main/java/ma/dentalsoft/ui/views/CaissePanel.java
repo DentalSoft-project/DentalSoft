@@ -82,8 +82,6 @@ public class CaissePanel extends JPanel {
     private final JButton boutonAppliquer = ButtonFactory.create("Appliquer", ButtonStyles.PRIMARY);
 
     private final JLabel kpiRecettes = creerValeurKpi();
-    private final JLabel kpiCharges = creerValeurKpi();
-    private final JLabel kpiSolde = creerValeurKpi();
     private final JLabel kpiImpayes = creerValeurKpi();
 
     private final GraphiqueCaissePanel graphiquePanel = new GraphiqueCaissePanel();
@@ -140,7 +138,7 @@ public class CaissePanel extends JPanel {
         JLabel titre = new JLabel("Caisse et synthèse financière");
         titre.setFont(UiTypography.pageTitle());
         titre.setForeground(UiColors.PRIMARY);
-        JLabel sousTitre = new JLabel("Recettes issues des paiements, charges du cabinet et solde par période (RG-12)");
+        JLabel sousTitre = new JLabel("Recettes issues des paiements et factures impayées par période");
         sousTitre.setFont(UiTypography.caption());
         sousTitre.setForeground(UiColors.SECONDARY);
         titres.add(titre);
@@ -179,11 +177,9 @@ public class CaissePanel extends JPanel {
     }
 
     private JPanel creerCartesKpi() {
-        JPanel grille = new JPanel(new GridLayout(1, 4, 12, 0));
+        JPanel grille = new JPanel(new GridLayout(1, 2, 12, 0));
         grille.setOpaque(false);
         grille.add(creerCarteKpi("Recettes (paiements)", kpiRecettes, COULEUR_SUCCES));
-        grille.add(creerCarteKpi("Charges de la période", kpiCharges, COULEUR_DANGER));
-        grille.add(creerCarteKpi("Solde net (Recettes − Charges)", kpiSolde, UiColors.PRIMARY));
         grille.add(creerCarteKpi("Factures impayées", kpiImpayes, UiColors.WARNING));
         return grille;
     }
@@ -310,21 +306,6 @@ public class CaissePanel extends JPanel {
             return;
         }
         kpiRecettes.setText(formaterMontant(derniereSynthese.totalRecettes()));
-        if (derniereSynthese.totalCharges() == null) {
-            kpiCharges.setText("Réservé au médecin");
-            kpiCharges.setForeground(UiColors.SECONDARY);
-        } else {
-            kpiCharges.setText(formaterMontant(derniereSynthese.totalCharges()));
-            kpiCharges.setForeground(COULEUR_DANGER);
-        }
-        if (derniereSynthese.solde() == null) {
-            kpiSolde.setText("Réservé au médecin");
-            kpiSolde.setForeground(UiColors.SECONDARY);
-        } else {
-            kpiSolde.setText(formaterMontant(derniereSynthese.solde()));
-            kpiSolde.setForeground(derniereSynthese.solde().compareTo(BigDecimal.ZERO) >= 0
-                    ? COULEUR_SUCCES : COULEUR_DANGER);
-        }
         kpiImpayes.setText(derniereSynthese.nombreFacturesImpayees()
                 + " (" + formaterMontant(derniereSynthese.montantImpayes()) + ")");
         graphiquePanel.setStatistique(derniereSynthese);
@@ -353,10 +334,6 @@ public class CaissePanel extends JPanel {
         csv.append("Date début;").append(FORMAT_DATE.format(derniereSynthese.dateDebut())).append('\n');
         csv.append("Date fin;").append(FORMAT_DATE.format(derniereSynthese.dateFin())).append('\n');
         csv.append("Recettes (DH);").append(valeurBrute(derniereSynthese.totalRecettes())).append('\n');
-        csv.append("Charges (DH);").append(derniereSynthese.totalCharges() == null
-                ? "Réservé au médecin" : valeurBrute(derniereSynthese.totalCharges())).append('\n');
-        csv.append("Solde net (DH);").append(derniereSynthese.solde() == null
-                ? "Réservé au médecin" : valeurBrute(derniereSynthese.solde())).append('\n');
         csv.append("Factures impayées (nombre);").append(derniereSynthese.nombreFacturesImpayees()).append('\n');
         csv.append("Montant impayés (DH);").append(valeurBrute(derniereSynthese.montantImpayes())).append('\n');
         csv.append("\nFactures impayées\n");
@@ -405,12 +382,6 @@ public class CaissePanel extends JPanel {
                 y += 24;
                 g2.setFont(new Font("SansSerif", Font.BOLD, 12));
                 g2.drawString("Recettes (paiements) : " + formaterMontant(stats.totalRecettes()), 20, y);
-                y += 18;
-                g2.drawString("Charges : " + (stats.totalCharges() == null
-                        ? "Réservé au médecin" : formaterMontant(stats.totalCharges())), 20, y);
-                y += 18;
-                g2.drawString("Solde net : " + (stats.solde() == null
-                        ? "Réservé au médecin" : formaterMontant(stats.solde())), 20, y);
                 y += 18;
                 g2.drawString("Factures impayées : " + stats.nombreFacturesImpayees()
                         + " (" + formaterMontant(stats.montantImpayes()) + ")", 20, y);
@@ -528,13 +499,6 @@ public class CaissePanel extends JPanel {
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 List<Barre> barres = new ArrayList<>();
                 barres.add(new Barre("Recettes", nonNull(stat.totalRecettes()), COULEUR_SUCCES));
-                if (stat.totalCharges() != null) {
-                    barres.add(new Barre("Charges", nonNull(stat.totalCharges()), COULEUR_DANGER));
-                }
-                if (stat.solde() != null) {
-                    barres.add(new Barre("Solde net", nonNull(stat.solde()).abs(),
-                            stat.solde().compareTo(BigDecimal.ZERO) >= 0 ? UiColors.PRIMARY : COULEUR_DANGER));
-                }
                 barres.add(new Barre("Impayés", nonNull(stat.montantImpayes()), UiColors.WARNING));
 
                 BigDecimal max = BigDecimal.ONE;
@@ -566,10 +530,7 @@ public class CaissePanel extends JPanel {
                     }
 
                     g2.setColor(UiColors.SECONDARY);
-                    String valTexte = b.libelle().equals("Solde net") && stat.solde() != null
-                            ? formaterMontant(stat.solde())
-                            : formaterMontant(b.valeur());
-                    g2.drawString(valTexte, labelWidth + trackWidth + 12, y + 16);
+                    g2.drawString(formaterMontant(b.valeur()), labelWidth + trackWidth + 12, y + 16);
                     y += rowHeight;
                 }
             } finally {

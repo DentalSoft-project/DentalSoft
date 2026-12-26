@@ -442,7 +442,6 @@ public final class RoleManagementPanel extends JPanel {
             case CERTIFICATS -> "Certificats";
             case FACTURES -> "Factures";
             case PAIEMENTS -> "Paiements";
-            case CHARGES -> "Charges";
             case CAISSE -> "Caisse";
             case DASHBOARD -> "Tableau de bord";
             case REFERENTIELS -> "Référentiels";

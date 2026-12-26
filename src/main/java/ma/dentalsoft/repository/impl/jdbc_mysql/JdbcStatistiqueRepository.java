@@ -29,22 +29,6 @@ public class JdbcStatistiqueRepository implements StatistiqueRepository {
     }
 
     @Override
-    public BigDecimal calculerCharges(Connection cn, LocalDateTime debut, LocalDateTime finExcluse)
-            throws SQLException {
-        try (var ps = cn.prepareStatement("""
-                SELECT COALESCE(SUM(montant), 0.00)
-                FROM charge
-                WHERE date_charge >= ? AND date_charge < ?
-                """)) {
-            ps.setTimestamp(1, Timestamp.valueOf(debut));
-            ps.setTimestamp(2, Timestamp.valueOf(finExcluse));
-            try (var rs = ps.executeQuery()) {
-                return rs.next() ? rs.getBigDecimal(1) : new BigDecimal("0.00");
-            }
-        }
-    }
-
-    @Override
     public long compterFacturesImpayees(Connection cn) throws SQLException {
         try (var ps = cn.prepareStatement("""
                 SELECT COUNT(*)
