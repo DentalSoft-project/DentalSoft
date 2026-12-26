@@ -125,7 +125,22 @@ public final class LoginPanel extends JPanel {
         acces.setFont(UiTypography.caption());
         acces.setBorder(BorderFactory.createEmptyBorder(6, 9, 6, 9));
         acces.setHorizontalAlignment(SwingConstants.CENTER);
-        identite.add(acces, BorderLayout.EAST);
+        JButton btnEnglishLogin = ButtonFactory.create(
+                ma.dentalsoft.ui.i18n.I18nManager.isEnglish() ? "🌐 Français" : "🌐 English",
+                ButtonStyles.OUTLINED);
+        btnEnglishLogin.putClientProperty("dentalsoft.i18n.skip", Boolean.TRUE);
+        btnEnglishLogin.setForeground(Color.WHITE);
+        btnEnglishLogin.addActionListener(e -> {
+            var nouvelle = ma.dentalsoft.ui.i18n.I18nManager.toggleEnglish();
+            btnEnglishLogin.setText(nouvelle == ma.dentalsoft.ui.i18n.I18nManager.Langue.EN
+                    ? "🌐 Français" : "🌐 English");
+            ma.dentalsoft.ui.i18n.I18nManager.translateTree(LoginPanel.this);
+        });
+        JPanel droiteIdentite = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 6, 0));
+        droiteIdentite.setOpaque(false);
+        droiteIdentite.add(btnEnglishLogin);
+        droiteIdentite.add(acces);
+        identite.add(droiteIdentite, BorderLayout.EAST);
 
         JPanel centre = new JPanel();
         centre.setOpaque(false);

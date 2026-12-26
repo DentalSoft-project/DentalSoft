@@ -327,7 +327,7 @@ public class AgendaPanel extends JPanel {
                         barreFx.setStyle("-fx-background-color: #F4F7FA; -fx-border-color: #DCE3EB; -fx-border-width: 0 0 1 0;");
                     }
                 }
-                ma.dentalsoft.ui.i18n.I18nManager.applyFxOrientation(conteneur);
+                ma.dentalsoft.ui.i18n.I18nManager.translateFxTree(conteneur);
             });
             ma.dentalsoft.ui.theme.UserAppearancePrefs.addListener(syncThemeAndRtl);
             ma.dentalsoft.ui.i18n.I18nManager.addListener(syncThemeAndRtl);

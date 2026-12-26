@@ -408,6 +408,9 @@ public final class MainPanel extends JPanel {
         }
         filAriane.setForeground(UiColors.SECONDARY);
         boutonsNavigation.forEach((key, bouton) -> styleBoutonNavigation(bouton, key.equals(cle)));
+        if (ma.dentalsoft.ui.i18n.I18nManager.getLangue() != ma.dentalsoft.ui.i18n.I18nManager.Langue.FR) {
+            ma.dentalsoft.ui.i18n.I18nManager.translateTree(this);
+        }
     }
 
     public String getPageCourante() {
@@ -486,15 +489,33 @@ public final class MainPanel extends JPanel {
             apresDeconnexion.run();
         });
 
+        // Bouton dédié Mode Anglais (1 clic pour tout convertir en anglais / retour français)
+        JButton btnEnglish = ButtonFactory.create(
+                ma.dentalsoft.ui.i18n.I18nManager.isEnglish() ? "🌐 Français" : "🌐 English",
+                ButtonStyles.OUTLINED);
+        btnEnglish.putClientProperty("dentalsoft.i18n.skip", Boolean.TRUE);
+        btnEnglish.setToolTipText("Convertir toute l'interface en anglais / Switch full UI to English");
+
         // Sélecteur de langue (FR / EN / AR + RTL dynamique §6)
         javax.swing.JComboBox<ma.dentalsoft.ui.i18n.I18nManager.Langue> comboLangue =
                 new javax.swing.JComboBox<>(ma.dentalsoft.ui.i18n.I18nManager.Langue.values());
         comboLangue.setSelectedItem(ma.dentalsoft.ui.i18n.I18nManager.getLangue());
         comboLangue.setFocusable(false);
+
+        btnEnglish.addActionListener(e -> {
+            var nouvelle = ma.dentalsoft.ui.i18n.I18nManager.toggleEnglish();
+            comboLangue.setSelectedItem(nouvelle);
+            btnEnglish.setText(nouvelle == ma.dentalsoft.ui.i18n.I18nManager.Langue.EN
+                    ? "🌐 Français" : "🌐 English");
+            appliquerLangueNavigation(deconnexion);
+        });
+
         comboLangue.addActionListener(e -> {
             var sel = (ma.dentalsoft.ui.i18n.I18nManager.Langue) comboLangue.getSelectedItem();
             if (sel != null) {
                 ma.dentalsoft.ui.i18n.I18nManager.setLangue(sel);
+                btnEnglish.setText(sel == ma.dentalsoft.ui.i18n.I18nManager.Langue.EN
+                        ? "🌐 Français" : "🌐 English");
                 appliquerLangueNavigation(deconnexion);
             }
         });
@@ -506,6 +527,7 @@ public final class MainPanel extends JPanel {
                 modeSombreInit ? "☀ " + ma.dentalsoft.ui.i18n.I18nManager.get("header.theme_light")
                         : "🌙 " + ma.dentalsoft.ui.i18n.I18nManager.get("header.theme_dark"),
                 ButtonStyles.OUTLINED);
+        btnTheme.putClientProperty("dentalsoft.i18n.skip", Boolean.TRUE);
         btnTheme.addActionListener(e -> {
             var actuel = UserAppearancePrefs.getThemeMode(utilisateur.getLogin());
             var suivant = actuel == UserAppearancePrefs.ThemeMode.SOMBRE
@@ -517,6 +539,7 @@ public final class MainPanel extends JPanel {
                     : "🌙 " + ma.dentalsoft.ui.i18n.I18nManager.get("header.theme_dark"));
         });
 
+        droite.add(btnEnglish);
         droite.add(comboLangue);
         droite.add(btnTheme);
         droite.add(badgeVue);
@@ -772,18 +795,10 @@ public final class MainPanel extends JPanel {
     }
 
     private void appliquerLangueNavigation(JButton btnDeconnexion) {
-        for (var entree : entreesVisibles) {
-            JButton btn = boutonsNavigation.get(entree.cle());
-            if (btn != null) {
-                String cleI18n = "nav." + entree.cle().toLowerCase(java.util.Locale.ROOT);
-                String traduit = ma.dentalsoft.ui.i18n.I18nManager.get(cleI18n);
-                btn.setText(traduit.equals(cleI18n) ? entree.libelle() : traduit);
-            }
-        }
         if (btnDeconnexion != null) {
             btnDeconnexion.setText(ma.dentalsoft.ui.i18n.I18nManager.get("header.logout"));
         }
-        ma.dentalsoft.ui.i18n.I18nManager.applyOrientation(this);
+        ma.dentalsoft.ui.i18n.I18nManager.translateTree(this);
     }
 
     private void rafraichirBadgeMessages() {

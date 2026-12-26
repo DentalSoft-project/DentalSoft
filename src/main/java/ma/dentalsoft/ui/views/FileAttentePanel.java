@@ -270,6 +270,7 @@ public class FileAttentePanel extends JPanel {
             index++;
         }
         mettreAJourChronos();
+        ma.dentalsoft.ui.i18n.I18nManager.translateFxTree(mainLayout);
     }
 
     private HBox creerCartePatient(FileAttenteItemDTO item) {
@@ -484,7 +485,7 @@ public class FileAttentePanel extends JPanel {
             if (sombre) {
                 mainLayout.getStyleClass().add("dark-theme");
             }
-            ma.dentalsoft.ui.i18n.I18nManager.applyFxOrientation(mainLayout);
+            ma.dentalsoft.ui.i18n.I18nManager.translateFxTree(mainLayout);
         });
     }
 
