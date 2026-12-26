@@ -106,9 +106,9 @@ public class ConsultationPanel extends JPanel {
         service = new ConsultationController();
         catalogueActesService = new CatalogueActesController();
 
-        setLayout(new BorderLayout(0, 16));
-        setBorder(BorderFactory.createEmptyBorder(22, 24, 22, 24));
-        setBackground(UiColors.BACKGROUND);
+        setLayout(new BorderLayout(0, 8));
+        setBorder(BorderFactory.createEmptyBorder(4, 0, 4, 0));
+        setOpaque(false);
 
         add(creerEnTete(), BorderLayout.NORTH);
         add(creerContenu(), BorderLayout.CENTER);
@@ -117,46 +117,20 @@ public class ConsultationPanel extends JPanel {
     }
 
     private JPanel creerEnTete() {
-        JPanel header = new JPanel(new BorderLayout());
+        JPanel header = new JPanel(new BorderLayout(8, 0));
         header.setOpaque(false);
-
-        JLabel titre = new JLabel("Consultation médicale");
-        titre.setFont(UiTypography.pageTitle());
-        titre.setForeground(UiColors.PRIMARY);
-
-        JLabel sousTitre = new JLabel("Interventions, suivi clinique et récapitulatif");
-        sousTitre.setFont(UiTypography.body());
-        sousTitre.setForeground(UiColors.SECONDARY);
-
-        JPanel titres = new JPanel(new GridLayout(2, 1, 0, 2));
-        titres.setOpaque(false);
-        titres.add(titre);
-        titres.add(sousTitre);
 
         lblStatut = creerBadge("EN COURS", UiColors.SUCCESS);
         lblConsultation = new JLabel("Consultation");
-        lblConsultation.setFont(UiTypography.caption());
-        lblConsultation.setForeground(UiColors.SECONDARY);
+        lblConsultation.setFont(UiTypography.bold(16));
+        lblConsultation.setForeground(UiColors.PRIMARY);
 
-        JPanel metadonnees = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
-        metadonnees.setOpaque(false);
-        metadonnees.add(lblConsultation);
-        metadonnees.add(lblStatut);
-        JButton btnHistorique = new ma.dentalsoft.ui.components.PillButton("Historique", ma.dentalsoft.ui.components.PillButton.Style.OUTLINED);
-        btnHistorique.addActionListener(event -> ouvrirHistorique());
-        metadonnees.add(btnHistorique);
-        btnOrdonnance = new ma.dentalsoft.ui.components.PillButton("Ordonnance", ma.dentalsoft.ui.components.PillButton.Style.OUTLINED);
-        btnOrdonnance.setToolTipText("Disponible uniquement après clôture de la consultation");
-        btnOrdonnance.setEnabled(false);
-        btnOrdonnance.addActionListener(event -> ouvrirOrdonnances());
-        metadonnees.add(btnOrdonnance);
-        btnCertificat = new ma.dentalsoft.ui.components.PillButton("Certificat", ma.dentalsoft.ui.components.PillButton.Style.OUTLINED);
-        btnCertificat.setToolTipText("Disponible uniquement après clôture de la consultation");
-        btnCertificat.setEnabled(false);
-        btnCertificat.addActionListener(event -> ouvrirCertificats());
-        metadonnees.add(btnCertificat);
+        JPanel gauche = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
+        gauche.setOpaque(false);
+        gauche.add(lblConsultation);
+        gauche.add(lblStatut);
 
-        // Barre du cycle de vie de la consultation (TOUJOURS visible en haut, sans scroller)
+        // Tous les boutons (Cycle de vie + Historique/Ordonnance/Certificat) sur UNE seule barre compacte
         btnSuspendre = new ma.dentalsoft.ui.components.PillButton("⏸ Suspendre", ma.dentalsoft.ui.components.PillButton.Style.OUTLINED);
         btnSuspendre.addActionListener(event -> suspendreConsultation());
 
@@ -170,24 +144,28 @@ public class ConsultationPanel extends JPanel {
         btnAnnuler = new ma.dentalsoft.ui.components.PillButton("✕ Annuler", ma.dentalsoft.ui.components.PillButton.Style.DANGER_SOFT);
         btnAnnuler.addActionListener(event -> annulerConsultation());
 
-        JPanel ligneCycle = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 4));
-        ligneCycle.setOpaque(false);
-        JLabel lblCycle = new JLabel("Cycle de consultation :");
-        lblCycle.setFont(UiTypography.caption());
-        lblCycle.setForeground(UiColors.SECONDARY);
-        ligneCycle.add(lblCycle);
-        ligneCycle.add(btnSuspendre);
-        ligneCycle.add(btnReprendre);
-        ligneCycle.add(btnTerminer);
-        ligneCycle.add(btnAnnuler);
+        JButton btnHistorique = new ma.dentalsoft.ui.components.PillButton("Historique", ma.dentalsoft.ui.components.PillButton.Style.OUTLINED);
+        btnHistorique.addActionListener(event -> ouvrirHistorique());
 
-        JPanel ligneHaut = new JPanel(new BorderLayout(12, 0));
-        ligneHaut.setOpaque(false);
-        ligneHaut.add(titres, BorderLayout.WEST);
-        ligneHaut.add(metadonnees, BorderLayout.EAST);
+        btnOrdonnance = new ma.dentalsoft.ui.components.PillButton("Ordonnance", ma.dentalsoft.ui.components.PillButton.Style.OUTLINED);
+        btnOrdonnance.setToolTipText("Disponible uniquement après clôture de la consultation");
+        btnOrdonnance.setEnabled(false);
+        btnOrdonnance.addActionListener(event -> ouvrirOrdonnances());
 
-        header.add(ligneHaut, BorderLayout.NORTH);
-        header.add(ligneCycle, BorderLayout.SOUTH);
+        btnCertificat = new ma.dentalsoft.ui.components.PillButton("Certificat", ma.dentalsoft.ui.components.PillButton.Style.OUTLINED);
+        btnCertificat.setToolTipText("Disponible uniquement après clôture de la consultation");
+        btnCertificat.setEnabled(false);
+        btnCertificat.addActionListener(event -> ouvrirCertificats());
+
+        JPanel droite = new JPanel(new FlowLayout(FlowLayout.RIGHT, 5, 2));
+        droite.setOpaque(false);
+        for (JButton b : new JButton[]{btnSuspendre, btnReprendre, btnTerminer, btnAnnuler, btnHistorique, btnOrdonnance, btnCertificat}) {
+            b.setBorder(BorderFactory.createEmptyBorder(5, 11, 5, 11));
+            droite.add(b);
+        }
+
+        header.add(gauche, BorderLayout.WEST);
+        header.add(droite, BorderLayout.EAST);
         return header;
     }
 
@@ -271,17 +249,28 @@ public class ConsultationPanel extends JPanel {
         droite.insets = new Insets(0, 0, 0, 0);
         hautTravail.add(formulaire, droite);
 
-        // Partie inférieure : Historique des soins / Interventions avec style tableau moderne
+        hautTravail.setPreferredSize(new Dimension(900, 345));
+        hautTravail.setMinimumSize(new Dimension(700, 320));
+
+        // Partie inférieure : Historique des soins / Interventions + Radio panoramique
         CardPanel recapitulatif = creerRecapitulatif();
+        recapitulatif.setPreferredSize(new Dimension(900, 220));
+        recapitulatif.setMinimumSize(new Dimension(700, 190));
 
-        javax.swing.JSplitPane split = new javax.swing.JSplitPane(
-                javax.swing.JSplitPane.VERTICAL_SPLIT, hautTravail, recapitulatif);
-        split.setResizeWeight(0.62);
-        split.setDividerSize(5);
-        split.setBorder(null);
-        split.setOpaque(false);
+        // Empilage vertical dans un JScrollPane fluide : JAMAIS d'écrasement du schéma dentaire ni du formulaire !
+        JPanel pile = new JPanel(new BorderLayout(0, 12));
+        pile.setOpaque(false);
+        pile.add(hautTravail, BorderLayout.NORTH);
+        pile.add(recapitulatif, BorderLayout.CENTER);
 
-        contenu.add(split, BorderLayout.CENTER);
+        JScrollPane scrollGlobal = new JScrollPane(pile);
+        scrollGlobal.setBorder(BorderFactory.createEmptyBorder());
+        scrollGlobal.setOpaque(false);
+        scrollGlobal.getViewport().setOpaque(false);
+        scrollGlobal.getVerticalScrollBar().setUnitIncrement(18);
+        scrollGlobal.setHorizontalScrollBarPolicy(javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+
+        contenu.add(scrollGlobal, BorderLayout.CENTER);
         return contenu;
     }
 

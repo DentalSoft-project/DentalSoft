@@ -395,9 +395,9 @@ public class PatientDetailPanel extends JPanel {
     }
 
     private void construireInterface() {
-        setLayout(new BorderLayout(0, 12));
+        setLayout(new BorderLayout(0, 8));
         setBackground(new Color(0xEFF6FC));
-        setBorder(BorderFactory.createEmptyBorder(16, 22, 16, 22));
+        setBorder(BorderFactory.createEmptyBorder(10, 18, 8, 18));
 
         // --- TOP : Barre retour + Bandeau Identité & KPIs + Barre d'onglets pilules (maquette) ---
         JPanel top = new JPanel(new BorderLayout(0, 10));
@@ -491,7 +491,7 @@ public class PatientDetailPanel extends JPanel {
     }
 
     private JPanel creerBandeauPatient() {
-        CardPanel card = new CardPanel(new BorderLayout(18, 0), 18, 14);
+        CardPanel card = new CardPanel(new BorderLayout(16, 0), 14, 10);
 
         // Gauche : Avatar circulaire + Nom + badge Actif + Meta
         JPanel left = new JPanel(new BorderLayout(14, 0));

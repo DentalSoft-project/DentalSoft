@@ -37,14 +37,14 @@ public class SchemaDentairePanel extends JPanel {
     private static final int[] ARCADE_SUP = {18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28};
     private static final int[] ARCADE_INF = {48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38};
 
-    private static final Color TOOTH_FILL = new Color(0xF8FAFC);
-    private static final Color TOOTH_STROKE = new Color(0x94A3B8);
+    private static final Color TOOTH_FILL = Color.WHITE;
+    private static final Color TOOTH_STROKE = new Color(0x64748B);
     private static final Color TOOTH_TREATED_FILL = new Color(0xCCFBF1);
-    private static final Color TOOTH_TREATED_STROKE = new Color(0x14B8A6);
+    private static final Color TOOTH_TREATED_STROKE = new Color(0x0D9488);
     private static final Color TOOTH_SELECTED_FILL = new Color(0x1D6FE8);
     private static final Color TOOTH_SELECTED_GLOW = new Color(0x93C5FD);
-    private static final Color TOOTH_HOVER_STROKE = new Color(0x0EA5E9);
-    private static final Color TEXT_NUM = new Color(0x1E3A5F);
+    private static final Color TOOTH_HOVER_STROKE = new Color(0x0284C7);
+    private static final Color TEXT_NUM = new Color(0x0F2942);
     private static final Color WATERMARK_BLUE = new Color(0xD8EAFA);
 
     private static final Map<Integer, String> NOMS_DENTS = creerNomsDents();
@@ -58,8 +58,8 @@ public class SchemaDentairePanel extends JPanel {
 
     public SchemaDentairePanel() {
         setOpaque(false);
-        setPreferredSize(new Dimension(370, 275));
-        setMinimumSize(new Dimension(310, 240));
+        setPreferredSize(new Dimension(430, 300));
+        setMinimumSize(new Dimension(360, 275));
 
         MouseAdapter mouse = new MouseAdapter() {
             @Override
@@ -238,17 +238,17 @@ public class SchemaDentairePanel extends JPanel {
             int h = getHeight();
             double cx = w / 2.0;
             double cy = h / 2.0;
-            // Marges généreuses pour qu'aucun numéro FDI (11/21 en haut, 42/32 en bas) ne soit coupé
-            double rx = Math.min(w * 0.32, 118);
-            double ry = Math.min(h * 0.31, 86);
+            // Grand odontogramme bien rond et ultra-lisible avec marges propres pour les numéros FDI
+            double rx = Math.min(w * 0.34, 138);
+            double ry = Math.min(h * 0.34, 102);
 
             // 1. Filigrane dent centrale
-            dessinerFiligraneDent(g2, cx, cy, Math.min(rx, ry) * 0.42);
+            dessinerFiligraneDent(g2, cx, cy, Math.min(rx, ry) * 0.44);
 
             // 2. Calcul & dessin des 32 dents (16 sup + 16 inf)
             hits.clear();
-            dessinerArcade(g2, ARCADE_SUP, cx, cy - 10, rx, ry * 0.88, true);
-            dessinerArcade(g2, ARCADE_INF, cx, cy + 10, rx, ry * 0.88, false);
+            dessinerArcade(g2, ARCADE_SUP, cx, cy - 12, rx, ry * 0.88, true);
+            dessinerArcade(g2, ARCADE_INF, cx, cy + 12, rx, ry * 0.88, false);
 
             // 3. Bulle d'appel (callout) sur la dernière dent cliquée
             if (derniereDentCliquee != null && dentsSelectionnees.contains(derniereDentCliquee)) {
@@ -272,7 +272,7 @@ public class SchemaDentairePanel extends JPanel {
         double startDeg = superieure ? 176.0 : 184.0;
         double endDeg = superieure ? 4.0 : 356.0;
 
-        Font numFont = new Font("Segoe UI", Font.BOLD, 10);
+        Font numFont = new Font("Segoe UI", Font.BOLD, 11);
         g2.setFont(numFont);
         FontMetrics fm = g2.getFontMetrics();
 
@@ -286,8 +286,8 @@ public class SchemaDentairePanel extends JPanel {
 
             int fdi = fdis[i];
             int unit = fdi % 10;
-            double tw = (unit >= 6) ? 21 : (unit >= 4 ? 18 : 16);
-            double th = (unit >= 6) ? 19 : 17;
+            double tw = (unit >= 6) ? 23 : (unit >= 4 ? 20 : 18);
+            double th = (unit >= 6) ? 21 : 19;
 
             Shape toothShape = new RoundRectangle2D.Double(x - tw / 2.0, y - th / 2.0, tw, th, 9, 9);
             hits.add(new ToothHit(fdi, x, y, toothShape));
@@ -297,24 +297,34 @@ public class SchemaDentairePanel extends JPanel {
             boolean treated = dentsTraitees.contains(fdi);
 
             if (selected) {
-                g2.setColor(new Color(0x93, 0xC5, 0xFD, 110));
-                g2.fill(new Ellipse2D.Double(x - tw * 0.78, y - th * 0.78, tw * 1.56, th * 1.56));
+                g2.setColor(new Color(0x93, 0xC5, 0xFD, 125));
+                g2.fill(new Ellipse2D.Double(x - tw * 0.76, y - th * 0.76, tw * 1.52, th * 1.52));
                 g2.setColor(TOOTH_SELECTED_FILL);
                 g2.fill(toothShape);
                 g2.setColor(Color.WHITE);
                 g2.setStroke(new BasicStroke(2f));
                 g2.draw(toothShape);
             } else {
+                // Légère ombre sous la dent pour la faire ressortir clairement
+                g2.setColor(new Color(15, 41, 66, 22));
+                g2.fill(new RoundRectangle2D.Double(x - tw / 2.0, y - th / 2.0 + 1.5, tw, th, 9, 9));
                 g2.setColor(treated ? TOOTH_TREATED_FILL : TOOTH_FILL);
                 g2.fill(toothShape);
                 g2.setColor(hovered ? TOOTH_HOVER_STROKE : (treated ? TOOTH_TREATED_STROKE : TOOTH_STROKE));
-                g2.setStroke(new BasicStroke(hovered || treated ? 1.8f : 1.2f));
+                g2.setStroke(new BasicStroke(hovered || treated ? 2.0f : 1.5f));
                 g2.draw(toothShape);
+                // Petit relief occlusal (croix douce sur les molaires / prémolaires comme sur la maquette)
+                if (unit >= 4) {
+                    g2.setColor(new Color(148, 163, 184, 130));
+                    g2.setStroke(new BasicStroke(1.0f));
+                    g2.drawLine((int) (x - 3), (int) (y - 3), (int) (x + 3), (int) (y + 3));
+                    g2.drawLine((int) (x + 3), (int) (y - 3), (int) (x - 3), (int) (y + 3));
+                }
             }
 
             // Numéro FDI à l'extérieur de l'arcade
-            double lx = cx + (rx + 19) * Math.cos(rad);
-            double ly = cy - (ry + 18) * Math.sin(rad);
+            double lx = cx + (rx + 23) * Math.cos(rad);
+            double ly = cy - (ry + 21) * Math.sin(rad);
             String label = String.valueOf(fdi);
             g2.setColor(selected ? TOOTH_SELECTED_FILL : TEXT_NUM);
             g2.drawString(label, (float) (lx - fm.stringWidth(label) / 2.0), (float) (ly + fm.getAscent() / 2.0 - 1));
