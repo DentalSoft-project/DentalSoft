@@ -55,10 +55,13 @@ public class ConsultationServiceImpl implements ConsultationService {
             Optional<String> statutRdv = consultations.trouverStatutRdv(rdvId);
             if (statutRdv.isPresent()) {
                 String code = statutRdv.get().trim().toUpperCase();
-                if (!"CONFIRME".equals(code) && !"EN_ATTENTE".equals(code)) {
+                if (!"CONFIRME".equals(code)
+                        && !"EN_ATTENTE".equals(code)
+                        && !"APPELE".equals(code)
+                        && !"EN_CONSULTATION".equals(code)) {
                     throw new IllegalStateException(
                             "Le rendez-vous #" + rdvId + " n'est pas confirmé (statut actuel : "
-                                    + statutRdv.get() + "). Confirmez-le avant de démarrer la consultation.");
+                                    + statutRdv.get() + "). Confirmez ou appelez le patient avant de démarrer la consultation.");
                 }
             }
         }
