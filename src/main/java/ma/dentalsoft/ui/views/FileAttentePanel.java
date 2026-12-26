@@ -93,6 +93,7 @@ public class FileAttentePanel extends JPanel {
 
         this.themeListener = this::appliquerThemeFx;
         UserAppearancePrefs.addListener(this.themeListener);
+        ma.dentalsoft.ui.i18n.I18nManager.addListener(this.themeListener);
 
         Platform.setImplicitExit(false);
         Platform.runLater(this::initialiserSceneFx);
@@ -483,6 +484,7 @@ public class FileAttentePanel extends JPanel {
             if (sombre) {
                 mainLayout.getStyleClass().add("dark-theme");
             }
+            ma.dentalsoft.ui.i18n.I18nManager.applyFxOrientation(mainLayout);
         });
     }
 
@@ -501,6 +503,7 @@ public class FileAttentePanel extends JPanel {
     public void removeNotify() {
         super.removeNotify();
         UserAppearancePrefs.removeListener(themeListener);
+        ma.dentalsoft.ui.i18n.I18nManager.removeListener(themeListener);
         Platform.runLater(() -> {
             if (clockTimeline != null) clockTimeline.stop();
             if (autoRefreshTimeline != null) autoRefreshTimeline.stop();

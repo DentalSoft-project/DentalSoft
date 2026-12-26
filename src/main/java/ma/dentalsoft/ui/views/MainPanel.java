@@ -384,9 +384,11 @@ public final class MainPanel extends JPanel {
         boolean autorise = "PROFIL".equals(cle)
                 || entreesVisibles.stream().anyMatch(entree -> entree.cle().equals(cle));
         if (!autorise) {
-            JOptionPane.showMessageDialog(this,
-                    "Accès refusé : vous n'êtes pas autorisé à consulter cet écran.",
-                    "Accès refusé", JOptionPane.WARNING_MESSAGE);
+            if (isShowing()) {
+                JOptionPane.showMessageDialog(this,
+                        "Accès refusé : vous n'êtes pas autorisé à consulter cet écran.",
+                        "Accès refusé", JOptionPane.WARNING_MESSAGE);
+            }
             return;
         }
         pageCourante = cle;
@@ -472,7 +474,8 @@ public final class MainPanel extends JPanel {
         blocProfil.add(avatarEntete, BorderLayout.WEST);
         blocProfil.add(identite, BorderLayout.CENTER);
 
-        JButton deconnexion = ButtonFactory.create("Déconnexion", ButtonStyles.OUTLINED);
+        JButton deconnexion = ButtonFactory.create(
+                ma.dentalsoft.ui.i18n.I18nManager.get("header.logout"), ButtonStyles.OUTLINED);
         deconnexion.addActionListener(e -> {
             if (deconnexionEnCours) {
                 return;
@@ -482,6 +485,40 @@ public final class MainPanel extends JPanel {
             UserAppearancePrefs.removeListener(ecouteurApparence);
             apresDeconnexion.run();
         });
+
+        // Sélecteur de langue (FR / EN / AR + RTL dynamique §6)
+        javax.swing.JComboBox<ma.dentalsoft.ui.i18n.I18nManager.Langue> comboLangue =
+                new javax.swing.JComboBox<>(ma.dentalsoft.ui.i18n.I18nManager.Langue.values());
+        comboLangue.setSelectedItem(ma.dentalsoft.ui.i18n.I18nManager.getLangue());
+        comboLangue.setFocusable(false);
+        comboLangue.addActionListener(e -> {
+            var sel = (ma.dentalsoft.ui.i18n.I18nManager.Langue) comboLangue.getSelectedItem();
+            if (sel != null) {
+                ma.dentalsoft.ui.i18n.I18nManager.setLangue(sel);
+                appliquerLangueNavigation(deconnexion);
+            }
+        });
+
+        // Bascule Thème Clair / Sombre (synchronisée Swing + JavaFX §6)
+        boolean modeSombreInit = UserAppearancePrefs.getThemeMode(utilisateur.getLogin())
+                == UserAppearancePrefs.ThemeMode.SOMBRE;
+        JButton btnTheme = ButtonFactory.create(
+                modeSombreInit ? "☀ " + ma.dentalsoft.ui.i18n.I18nManager.get("header.theme_light")
+                        : "🌙 " + ma.dentalsoft.ui.i18n.I18nManager.get("header.theme_dark"),
+                ButtonStyles.OUTLINED);
+        btnTheme.addActionListener(e -> {
+            var actuel = UserAppearancePrefs.getThemeMode(utilisateur.getLogin());
+            var suivant = actuel == UserAppearancePrefs.ThemeMode.SOMBRE
+                    ? UserAppearancePrefs.ThemeMode.CLAIR
+                    : UserAppearancePrefs.ThemeMode.SOMBRE;
+            UserAppearancePrefs.setThemeMode(utilisateur.getLogin(), suivant);
+            btnTheme.setText(suivant == UserAppearancePrefs.ThemeMode.SOMBRE
+                    ? "☀ " + ma.dentalsoft.ui.i18n.I18nManager.get("header.theme_light")
+                    : "🌙 " + ma.dentalsoft.ui.i18n.I18nManager.get("header.theme_dark"));
+        });
+
+        droite.add(comboLangue);
+        droite.add(btnTheme);
         droite.add(badgeVue);
         droite.add(blocProfil);
         droite.add(deconnexion);
@@ -706,7 +743,7 @@ public final class MainPanel extends JPanel {
             case "DOSSIER_CLINIQUE" -> patientController == null
                     ? texteCentre("Module « Dossier médical » indisponible.")
                     : securise(() -> new DossierCliniquePanel(session, patientController));
-            case "APROPOS" -> texteCentre("DentalSoft — Suite de gestion de cabinets dentaires (v2.0)");
+            case "APROPOS" -> new AProposPanel();
             default -> texteCentre("Module « " + entree.libelle() + " » : à venir.");
         };
     }
@@ -732,6 +769,21 @@ public final class MainPanel extends JPanel {
             }
         });
         return onglets;
+    }
+
+    private void appliquerLangueNavigation(JButton btnDeconnexion) {
+        for (var entree : entreesVisibles) {
+            JButton btn = boutonsNavigation.get(entree.cle());
+            if (btn != null) {
+                String cleI18n = "nav." + entree.cle().toLowerCase(java.util.Locale.ROOT);
+                String traduit = ma.dentalsoft.ui.i18n.I18nManager.get(cleI18n);
+                btn.setText(traduit.equals(cleI18n) ? entree.libelle() : traduit);
+            }
+        }
+        if (btnDeconnexion != null) {
+            btnDeconnexion.setText(ma.dentalsoft.ui.i18n.I18nManager.get("header.logout"));
+        }
+        ma.dentalsoft.ui.i18n.I18nManager.applyOrientation(this);
     }
 
     private void rafraichirBadgeMessages() {

@@ -311,6 +311,28 @@ public class AgendaPanel extends JPanel {
             if (cssUrl != null) {
                 scene.getStylesheets().add(cssUrl.toExternalForm());
             }
+            var darkCssUrl = AgendaPanel.class.getResource("/styles/agenda-dark.css");
+            Runnable syncThemeAndRtl = () -> Platform.runLater(() -> {
+                var u = session.getUtilisateur();
+                boolean sombre = ma.dentalsoft.ui.theme.UserAppearancePrefs.getThemeMode(
+                        u != null ? u.getLogin() : null)
+                        == ma.dentalsoft.ui.theme.UserAppearancePrefs.ThemeMode.SOMBRE;
+                if (darkCssUrl != null) {
+                    String darkUri = darkCssUrl.toExternalForm();
+                    scene.getStylesheets().remove(darkUri);
+                    if (sombre) {
+                        scene.getStylesheets().add(darkUri);
+                        barreFx.setStyle("-fx-background-color: #252C38; -fx-border-color: #334155; -fx-border-width: 0 0 1 0;");
+                    } else {
+                        barreFx.setStyle("-fx-background-color: #F4F7FA; -fx-border-color: #DCE3EB; -fx-border-width: 0 0 1 0;");
+                    }
+                }
+                ma.dentalsoft.ui.i18n.I18nManager.applyFxOrientation(conteneur);
+            });
+            ma.dentalsoft.ui.theme.UserAppearancePrefs.addListener(syncThemeAndRtl);
+            ma.dentalsoft.ui.i18n.I18nManager.addListener(syncThemeAndRtl);
+            syncThemeAndRtl.run();
+
             jfxPanel.setScene(scene);
             agendaFx.skinProperty().addListener((obs, oldSkin, newSkin) -> appliquerHauteurHoraire(newSkin));
             Platform.runLater(() -> appliquerHauteurHoraire(agendaFx.getSkin()));

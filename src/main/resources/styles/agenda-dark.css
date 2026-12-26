@@ -1,0 +1,36 @@
+/* Thème sombre synchronisé pour AgendaFX (§6) */
+.Agenda {
+    -fx-background-color: #1E242E;
+    -fx-control-inner-background: #1E242E;
+}
+
+.Agenda .DayHeader {
+    -fx-background-color: #252C38;
+    -fx-text-fill: #E2E8F0;
+}
+
+.Agenda .DayHeader .Label {
+    -fx-text-fill: #E2E8F0;
+}
+
+.Agenda .HourLabel {
+    -fx-fill: #94A3B8;
+}
+
+.Agenda .HourLine {
+    -fx-stroke: #334155;
+}
+
+.Agenda .HalfHourLine {
+    -fx-stroke: #263042;
+}
+
+.Agenda .DayBody {
+    -fx-background-color: #1E242E;
+    -fx-border-color: #334155;
+}
+
+.Agenda .AppointmentTimeLabel,
+.Agenda .AppointmentLabel {
+    -fx-fill: #0F172A;
+}
