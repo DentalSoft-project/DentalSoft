@@ -85,7 +85,6 @@ public final class MainPanel extends JPanel {
             new Entree("AGENDA", "Agenda", Permission.AGENDA_CONSULTER),
             new Entree("PATIENTS", "Patients", Permission.PATIENTS_CONSULTER),
             new Entree("FILE_ATTENTE", "File d'attente", Permission.RDV_CONSULTER),
-            new Entree("SITUATION_FINANCIERE", "Situation financière", Permission.CAISSE_CONSULTER),
             new Entree("CAISSE", "Caisse", Permission.CAISSE_CONSULTER),
             new Entree("ACCUEIL", "Tableau de bord", Permission.DASHBOARD_CONSULTER),
             new Entree("RDV", "Rendez-vous", Permission.RDV_CONSULTER),
@@ -97,8 +96,6 @@ public final class MainPanel extends JPanel {
             new Entree("AGENDA", "Agenda", Permission.AGENDA_CONSULTER),
             new Entree("PATIENTS", "Patients", Permission.PATIENTS_CONSULTER),
             new Entree("FILE_ATTENTE", "File d'attente", Permission.RDV_CONSULTER),
-            new Entree("DOSSIER_CLINIQUE", "Dossier médical", Permission.DOSSIER_CLINIQUE_CONSULTER),
-            new Entree("SITUATION_FINANCIERE", "Situation financière", Permission.CAISSE_CONSULTER),
             new Entree("CAISSE", "Caisse", Permission.CAISSE_CONSULTER),
             new Entree("ACCUEIL", "Tableau de bord", Permission.DASHBOARD_CONSULTER),
             new Entree("RDV", "Rendez-vous", Permission.RDV_CONSULTER),
@@ -721,7 +718,7 @@ public final class MainPanel extends JPanel {
             case "LOGS" -> new JournalAuditPanel(sessionAuditController);
             case "PATIENTS" -> patientController == null
                     ? texteCentre("Module « Patients » indisponible.")
-                    : new PatientPanel(patientController);
+                    : new PatientPanel(patientController, this::naviguerVers);
             case "RDV" -> rendezVousController == null
                     ? texteCentre("Module « Rendez-vous » indisponible.")
                     : securise(() -> {

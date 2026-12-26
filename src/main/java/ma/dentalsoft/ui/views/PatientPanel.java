@@ -95,10 +95,17 @@ public class PatientPanel extends JPanel {
     private final JLabel kpiTotalActifs = new JLabel("0");
     private final JLabel kpiSurPage = new JLabel("0");
     private final JLabel kpiAssures = new JLabel("0");
+    private final JButton boutonOuvrirDossier = ButtonFactory.create("Ouvrir le dossier patient →", ButtonStyles.PRIMARY);
+    private final java.awt.CardLayout vueCartes = new java.awt.CardLayout();
+    private PatientDetailPanel detailPanel;
 
     public PatientPanel(PatientController controller) {
+        this(controller, null);
+    }
+
+    public PatientPanel(PatientController controller, java.util.function.Consumer<String> onNavigate) {
         this.controller = controller;
-        setLayout(new BorderLayout());
+        setLayout(vueCartes);
         setBackground(UiColors.BACKGROUND);
 
         JPanel page = new JPanel(new BorderLayout(0, 14));
@@ -117,7 +124,24 @@ public class PatientPanel extends JPanel {
         scrollPage.setBorder(null);
         scrollPage.getViewport().setBackground(UiColors.BACKGROUND);
         scrollPage.getVerticalScrollBar().setUnitIncrement(16);
-        add(scrollPage, BorderLayout.CENTER);
+        add(scrollPage, "LISTE");
+
+        detailPanel = new PatientDetailPanel(
+                ma.dentalsoft.session.SessionManager.getInstance(),
+                () -> vueCartes.show(this, "LISTE"),
+                onNavigate);
+        add(detailPanel, "DOSSIER");
+        vueCartes.show(this, "LISTE");
+
+        boutonOuvrirDossier.addActionListener(e -> ouvrirDossierSelectionne());
+        tableau.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent e) {
+                if (e.getClickCount() == 2) {
+                    ouvrirDossierSelectionne();
+                }
+            }
+        });
 
         champSexe.setSelectedIndex(-1); // aucun choix par défaut : le sexe est obligatoire
         champDate.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "jj/mm/aaaa");
@@ -192,7 +216,11 @@ public class PatientPanel extends JPanel {
         var barre = new JPanel(new BorderLayout(10, 0));
         barre.setOpaque(false);
         barre.add(champRecherche, BorderLayout.CENTER);
-        barre.add(boutonRechercher, BorderLayout.EAST);
+        var boutonsBarre = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        boutonsBarre.setOpaque(false);
+        boutonsBarre.add(boutonRechercher);
+        boutonsBarre.add(boutonOuvrirDossier);
+        barre.add(boutonsBarre, BorderLayout.EAST);
 
         TableStyler.applyTo(tableau);
         tableau.setRowHeight(48);
@@ -445,6 +473,23 @@ public class PatientPanel extends JPanel {
     private void afficherMessage(String texte, Color couleur) {
         message.setText(texte == null || texte.isBlank() ? " " : texte);
         message.setForeground(couleur);
+    }
+
+    private void ouvrirDossierSelectionne() {
+        int row = tableau.getSelectedRow();
+        if (row < 0) {
+            if (modele.getRowCount() > 0) {
+                tableau.setRowSelectionInterval(0, 0);
+                row = 0;
+            } else {
+                javax.swing.JOptionPane.showMessageDialog(this, "Sélectionnez un patient dans la liste.",
+                        "Dossier patient", javax.swing.JOptionPane.INFORMATION_MESSAGE);
+                return;
+            }
+        }
+        PatientRow p = modele.getRow(tableau.convertRowIndexToModel(row));
+        detailPanel.chargerPatient(p);
+        vueCartes.show(this, "DOSSIER");
     }
 
     private final class PatientIdentiteRenderer extends JPanel implements TableCellRenderer {

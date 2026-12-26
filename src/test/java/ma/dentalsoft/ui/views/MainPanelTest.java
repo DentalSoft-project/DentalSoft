@@ -100,21 +100,15 @@ class MainPanelTest {
             panel.naviguerVers("FILE_ATTENTE");
             assertEquals("FILE_ATTENTE", panel.getPageCourante());
 
-            panel.naviguerVers("SITUATION_FINANCIERE");
-            assertEquals("SITUATION_FINANCIERE", panel.getPageCourante());
-
             panel.naviguerVers("CAISSE");
             assertEquals("CAISSE", panel.getPageCourante());
 
             panel.naviguerVers("ACCUEIL");
             assertEquals("ACCUEIL", panel.getPageCourante());
 
-            panel.naviguerVers("DOSSIER_CLINIQUE");
-            assertEquals("DOSSIER_CLINIQUE", panel.getPageCourante());
-
-            // CONSULTATIONS n'est plus dans la barre latérale (§2 : dans le dossier médical)
+            // CONSULTATIONS n'est plus dans la barre latérale (dans le dossier du patient)
             panel.naviguerVers("CONSULTATIONS");
-            assertEquals("DOSSIER_CLINIQUE", panel.getPageCourante());
+            assertEquals("ACCUEIL", panel.getPageCourante());
 
             panel.naviguerVers("APROPOS");
             assertEquals("APROPOS", panel.getPageCourante());
