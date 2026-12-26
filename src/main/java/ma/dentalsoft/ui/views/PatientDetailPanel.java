@@ -110,13 +110,13 @@ public class PatientDetailPanel extends JPanel {
     // Onglet 1 : Informations & Notes cliniques
     private final JLabel lblInfoIdentite = new JLabel("—");
     private final JTextArea txtNotesCliniques = new JTextArea(6, 40);
-    private final JButton btnEnregistrerNotes = ButtonFactory.create("Enregistrer les notes", ButtonStyles.PRIMARY);
+    private final JButton btnEnregistrerNotes = new ma.dentalsoft.ui.components.PillButton("✓ Enregistrer les notes", ma.dentalsoft.ui.components.PillButton.Style.TEAL_PRIMARY);
 
     // Onglet 2 : Consultations
     private final DefaultTableModel consultModel = nonEditableModel("ID", "Date", "RDV #", "Statut", "Observation");
     private final JTable tableConsults = new JTable(consultModel);
-    private final JButton btnNouvelleConsult = ButtonFactory.create("+ Nouvelle consultation", ButtonStyles.PRIMARY);
-    private final JButton btnOuvrirConsult = ButtonFactory.create("Ouvrir la consultation", ButtonStyles.OUTLINED);
+    private final JButton btnNouvelleConsult = new ma.dentalsoft.ui.components.PillButton("+ Nouvelle consultation", ma.dentalsoft.ui.components.PillButton.Style.TEAL_PRIMARY);
+    private final JButton btnOuvrirConsult = new ma.dentalsoft.ui.components.PillButton("Ouvrir la consultation", ma.dentalsoft.ui.components.PillButton.Style.NAVY_PRIMARY);
 
     // Onglet 3 : Rendez-vous
     private final DefaultTableModel rdvModel = nonEditableModel("N° RDV", "Date & Heure", "Médecin", "Motif", "Statut");
@@ -125,12 +125,12 @@ public class PatientDetailPanel extends JPanel {
     // Onglet 4 : Certificats
     private final DefaultTableModel certModel = nonEditableModel("ID", "Consultation #", "Émission", "Du", "Au", "Durée (j)", "Motif", "Statut");
     private final JTable tableCerts = new JTable(certModel);
-    private final JButton btnGererCert = ButtonFactory.create("Rédiger / Gérer certificat", ButtonStyles.PRIMARY);
+    private final JButton btnGererCert = new ma.dentalsoft.ui.components.PillButton("Rédiger / Gérer certificat", ma.dentalsoft.ui.components.PillButton.Style.TEAL_PRIMARY);
 
     // Onglet 5 : Ordonnances
     private final DefaultTableModel ordModel = nonEditableModel("ID", "Consultation #", "Date", "Nb médicaments", "Statut");
     private final JTable tableOrds = new JTable(ordModel);
-    private final JButton btnGererOrd = ButtonFactory.create("Rédiger / Gérer ordonnance", ButtonStyles.PRIMARY);
+    private final JButton btnGererOrd = new ma.dentalsoft.ui.components.PillButton("Rédiger / Gérer ordonnance", ma.dentalsoft.ui.components.PillButton.Style.TEAL_PRIMARY);
 
     // Onglet 6 : Situation financière (maquette)
     private final JLabel lblSfTotalSoins = new JLabel("0,00 DH");
@@ -573,10 +573,11 @@ public class PatientDetailPanel extends JPanel {
         header.add(title, BorderLayout.WEST);
         header.add(actions, BorderLayout.EAST);
 
-        TableStyler.applyTo(tableConsults);
         tableConsults.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        JScrollPane spConsults = new JScrollPane(tableConsults);
+        ma.dentalsoft.ui.components.ModernTableStyler.apply(tableConsults, spConsults);
         cardListe.add(header, BorderLayout.NORTH);
-        cardListe.add(new JScrollPane(tableConsults), BorderLayout.CENTER);
+        cardListe.add(spConsults, BorderLayout.CENTER);
 
         consultDetailHolder.setOpaque(false);
         consultVueConteneur.add(cardListe, "LISTE_CONSULTS");
@@ -590,9 +591,10 @@ public class PatientDetailPanel extends JPanel {
         JLabel title = new JLabel("Rendez-vous du patient");
         title.setFont(UiTypography.bold(15));
         title.setForeground(UiColors.PRIMARY);
-        TableStyler.applyTo(tableRdvs);
+        JScrollPane spRdvs = new JScrollPane(tableRdvs);
+        ma.dentalsoft.ui.components.ModernTableStyler.apply(tableRdvs, spRdvs);
         card.add(title, BorderLayout.NORTH);
-        card.add(new JScrollPane(tableRdvs), BorderLayout.CENTER);
+        card.add(spRdvs, BorderLayout.CENTER);
         return card;
     }
 
@@ -607,9 +609,10 @@ public class PatientDetailPanel extends JPanel {
         header.add(title, BorderLayout.WEST);
         header.add(btnGererCert, BorderLayout.EAST);
 
-        TableStyler.applyTo(tableCerts);
+        JScrollPane spCerts = new JScrollPane(tableCerts);
+        ma.dentalsoft.ui.components.ModernTableStyler.apply(tableCerts, spCerts);
         card.add(header, BorderLayout.NORTH);
-        card.add(new JScrollPane(tableCerts), BorderLayout.CENTER);
+        card.add(spCerts, BorderLayout.CENTER);
         return card;
     }
 
@@ -624,9 +627,10 @@ public class PatientDetailPanel extends JPanel {
         header.add(title, BorderLayout.WEST);
         header.add(btnGererOrd, BorderLayout.EAST);
 
-        TableStyler.applyTo(tableOrds);
+        JScrollPane spOrds = new JScrollPane(tableOrds);
+        ma.dentalsoft.ui.components.ModernTableStyler.apply(tableOrds, spOrds);
         card.add(header, BorderLayout.NORTH);
-        card.add(new JScrollPane(tableOrds), BorderLayout.CENTER);
+        card.add(spOrds, BorderLayout.CENTER);
         return card;
     }
 
@@ -662,26 +666,27 @@ public class PatientDetailPanel extends JPanel {
         JLabel lblHist = new JLabel("Historique des factures & paiements");
         lblHist.setFont(UiTypography.bold(15));
         lblHist.setForeground(UiColors.PRIMARY);
-        TableStyler.applyTo(tableSfFactures);
+        JScrollPane spSf = new JScrollPane(tableSfFactures);
+        ma.dentalsoft.ui.components.ModernTableStyler.apply(tableSfFactures, spSf);
         lblSfTotalPied.setFont(UiTypography.bold(14));
         lblSfTotalPied.setForeground(UiColors.PRIMARY);
         histWrap.add(lblHist, BorderLayout.NORTH);
-        histWrap.add(new JScrollPane(tableSfFactures), BorderLayout.CENTER);
+        histWrap.add(spSf, BorderLayout.CENTER);
         histWrap.add(lblSfTotalPied, BorderLayout.SOUTH);
 
         left.add(resumeWrap, BorderLayout.NORTH);
         left.add(histWrap, BorderLayout.CENTER);
 
-        // Droite (32%) : Boutons d'action Caisse + Carte Donut "État de la situation"
+        // Droite (32%) : Boutons pilules d'action Caisse + Carte Donut "État de la situation"
         JPanel right = new JPanel(new BorderLayout(0, 12));
         right.setOpaque(false);
 
-        CardPanel actionsCard = new CardPanel(new GridLayout(3, 1, 0, 8), 14, 14);
-        JButton btnPaiement = ButtonFactory.create("Ajouter un paiement +", ButtonStyles.PRIMARY);
+        CardPanel actionsCard = new CardPanel(new GridLayout(3, 1, 0, 10), 14, 14);
+        JButton btnPaiement = new ma.dentalsoft.ui.components.PillButton("Ajouter un paiement +", ma.dentalsoft.ui.components.PillButton.Style.NAVY_PRIMARY);
         btnPaiement.addActionListener(e -> { if (onNavigate != null) onNavigate.accept("CAISSE"); });
-        JButton btnFacture = ButtonFactory.create("Générer une facture", ButtonStyles.OUTLINED);
+        JButton btnFacture = new ma.dentalsoft.ui.components.PillButton("Générer une facture", ma.dentalsoft.ui.components.PillButton.Style.OUTLINED);
         btnFacture.addActionListener(e -> { if (onNavigate != null) onNavigate.accept("CAISSE"); });
-        JButton btnRecu = ButtonFactory.create("Imprimer un reçu", ButtonStyles.OUTLINED);
+        JButton btnRecu = new ma.dentalsoft.ui.components.PillButton("Imprimer un reçu", ma.dentalsoft.ui.components.PillButton.Style.OUTLINED);
         btnRecu.addActionListener(e -> { if (onNavigate != null) onNavigate.accept("CAISSE"); });
         actionsCard.add(btnPaiement);
         actionsCard.add(btnFacture);

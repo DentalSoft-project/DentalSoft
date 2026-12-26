@@ -57,8 +57,8 @@ public class SchemaDentairePanel extends JPanel {
 
     public SchemaDentairePanel() {
         setOpaque(false);
-        setPreferredSize(new Dimension(420, 350));
-        setMinimumSize(new Dimension(340, 300));
+        setPreferredSize(new Dimension(370, 275));
+        setMinimumSize(new Dimension(310, 240));
 
         MouseAdapter mouse = new MouseAdapter() {
             @Override
@@ -143,8 +143,8 @@ public class SchemaDentairePanel extends JPanel {
             int h = getHeight();
             double cx = w / 2.0;
             double cy = h / 2.0;
-            double rx = Math.min(w * 0.36, 155);
-            double ry = Math.min(h * 0.39, 138);
+            double rx = Math.min(w * 0.36, 138);
+            double ry = Math.min(h * 0.37, 110);
 
             // 1. Filigrane dent centrale
             dessinerFiligraneDent(g2, cx, cy, Math.min(rx, ry) * 0.42);
