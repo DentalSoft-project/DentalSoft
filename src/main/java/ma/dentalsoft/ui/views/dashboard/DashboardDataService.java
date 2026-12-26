@@ -42,6 +42,15 @@ public final class DashboardDataService {
             String tag
     ) {}
 
+    public record CabinetStatsItem(
+            long id,
+            String nom,
+            long sessionsActives,
+            long nbSecretaires,
+            long nbMedecins,
+            long nbPatients
+    ) {}
+
     public record AdminDashboardData(
             long patientsInscrits,
             long rdvCeMois,
@@ -60,7 +69,8 @@ public final class DashboardDataService {
             long nbMedecins,
             long nbSecretaires,
             boolean dbEnLigne,
-            String derniereSauvegarde
+            String derniereSauvegarde,
+            List<CabinetStatsItem> statsParCabinet
     ) {}
 
     public record MedecinDashboardData(
@@ -76,7 +86,11 @@ public final class DashboardDataService {
             List<Integer> activiteMois,
             List<RdvItem> prochainsRdv,
             List<PatientRecentItem> patientsRecents,
-            Map<String, Integer> repartitionConsultations
+            Map<String, Integer> repartitionConsultations,
+            long patientsEnAttente,
+            java.math.BigDecimal recetteJour,
+            java.math.BigDecimal recetteSemaine,
+            java.math.BigDecimal recetteMois
     ) {}
 
     public record SecretaireDashboardData(
@@ -90,7 +104,11 @@ public final class DashboardDataService {
             LocalDate debutSemaine,
             List<RdvItem> rdvSemaine,
             List<RdvItem> prochainsRdv,
-            List<PatientRecentItem> derniersPatients
+            List<PatientRecentItem> derniersPatients,
+            long patientsEnAttente,
+            long facturesImprimees,
+            long rdvCrees,
+            long consultationsCloturees
     ) {}
 
     public AdminDashboardData chargerAdmin(int nbMois) {

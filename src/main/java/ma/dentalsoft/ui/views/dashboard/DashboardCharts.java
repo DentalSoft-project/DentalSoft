@@ -103,8 +103,47 @@ public final class DashboardCharts {
             add(centre, BorderLayout.CENTER);
         }
 
+        private javax.swing.Timer animTimer;
+        private long valeurCourante = 0L;
+
         public void setDonnees(long valeur, String trend) {
-            lblValeur.setText(String.valueOf(valeur));
+            if (animTimer != null && animTimer.isRunning()) {
+                animTimer.stop();
+            }
+            final long depart = valeurCourante;
+            final long cible = valeur;
+            if (depart == cible || !isShowing()) {
+                valeurCourante = cible;
+                lblValeur.setText(String.valueOf(cible));
+            } else {
+                final int steps = 14; // ~280 ms à 20 ms par frame (non bloquant sur EDT)
+                final int[] frame = {0};
+                animTimer = new javax.swing.Timer(20, e -> {
+                    frame[0]++;
+                    double t = Math.min(1.0, frame[0] / (double) steps);
+                    double eased = 1.0 - Math.pow(1.0 - t, 3);
+                    long v = Math.round(depart + (cible - depart) * eased);
+                    lblValeur.setText(String.valueOf(v));
+                    if (frame[0] >= steps) {
+                        valeurCourante = cible;
+                        lblValeur.setText(String.valueOf(cible));
+                        ((javax.swing.Timer) e.getSource()).stop();
+                    }
+                });
+                animTimer.start();
+            }
+            appliquerTrend(trend);
+        }
+
+        public void setDonneesTexte(String valeurTexte, String trend) {
+            if (animTimer != null && animTimer.isRunning()) {
+                animTimer.stop();
+            }
+            lblValeur.setText(valeurTexte == null ? "0" : valeurTexte);
+            appliquerTrend(trend);
+        }
+
+        private void appliquerTrend(String trend) {
             if (trend == null || trend.isBlank()) {
                 lblTrend.setText("");
             } else {

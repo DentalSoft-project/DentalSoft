@@ -83,6 +83,7 @@ public class DashboardPanel extends JPanel {
     private KpiCard admKpiMedecins;
     private KpiCard admKpiConsults;
     private JComboBox<String> admPeriodeCombo;
+    private javax.swing.table.DefaultTableModel admCabinetsModel;
     private LineChartPanel admStatsChart;
     private JPanel admActiviteList;
     private DonutChartPanel admRolesDonut;
@@ -297,6 +298,23 @@ public class DashboardPanel extends JPanel {
         bas.add(carteSysteme);
         bas.add(carteActions);
         root.add(bas);
+        root.add(Box.createVerticalStrut(16));
+
+        // 4. Synthèse multi-cabinets (§5 : par cabinet -> sessions actives, secrétaires, médecins, patients)
+        CardPanel carteCabinets = new CardPanel(new BorderLayout(0, 10), 18, 16);
+        carteCabinets.add(
+                DashboardCharts.sectionHeader(IconKind.CHART, "Indicateurs par cabinet", "Gérer", () -> naviguer("CABINETS")),
+                BorderLayout.NORTH);
+        admCabinetsModel = new javax.swing.table.DefaultTableModel(
+                new String[]{"Cabinet", "Sessions actives", "Secrétaires", "Médecins", "Patients"}, 0) {
+            @Override public boolean isCellEditable(int row, int col) { return false; }
+        };
+        javax.swing.JTable tblCabinets = new javax.swing.JTable(admCabinetsModel);
+        tblCabinets.setRowHeight(30);
+        JScrollPane spCab = new JScrollPane(tblCabinets);
+        spCab.setPreferredSize(new Dimension(400, 120));
+        carteCabinets.add(spCab, BorderLayout.CENTER);
+        root.add(carteCabinets);
         return root;
     }
 
@@ -309,13 +327,13 @@ public class DashboardPanel extends JPanel {
         root.setOpaque(false);
         root.setLayout(new BoxLayout(root, BoxLayout.Y_AXIS));
 
-        // 1. 4 KPI Cards
+        // 1. 4 KPI Cards (Médecin §5 : File d'attente + Recette Jour / Semaine / Mois)
         JPanel kpis = new JPanel(new GridLayout(1, 4, 14, 0));
         kpis.setOpaque(false);
-        medKpiPatients = new KpiCard(IconKind.PATIENTS, "Patients enregistrés", "0", "+0%");
-        medKpiConsults = new KpiCard(IconKind.CALENDAR, "Consultations aujourd'hui", "0", "+0%");
-        medKpiRdv = new KpiCard(IconKind.CLOCK, "Rendez-vous à venir", "0", "+0%");
-        medKpiOrdonnances = new KpiCard(IconKind.DOCUMENT, "Ordonnances émises", "0", "+0%");
+        medKpiPatients = new KpiCard(IconKind.CLOCK, "File d'attente (aujourd'hui)", "0", "");
+        medKpiConsults = new KpiCard(IconKind.CHART, "Recette du jour", "0,00 DH", "");
+        medKpiRdv = new KpiCard(IconKind.CALENDAR, "Recette de la semaine", "0,00 DH", "");
+        medKpiOrdonnances = new KpiCard(IconKind.DOCUMENT, "Recette du mois", "0,00 DH", "");
         kpis.add(medKpiPatients);
         kpis.add(medKpiConsults);
         kpis.add(medKpiRdv);
@@ -404,13 +422,13 @@ public class DashboardPanel extends JPanel {
         root.setOpaque(false);
         root.setLayout(new BoxLayout(root, BoxLayout.Y_AXIS));
 
-        // 1. 4 KPI Cards
+        // 1. 4 KPI Cards (Secrétaire §5 : File d'attente, Factures imprimées, RDV créés, Consultations clôturées)
         JPanel kpis = new JPanel(new GridLayout(1, 4, 14, 0));
         kpis.setOpaque(false);
-        secKpiRdv = new KpiCard(IconKind.CALENDAR, "Rendez-vous aujourd'hui", "0", "+0");
-        secKpiPatients = new KpiCard(IconKind.PATIENTS, "Patients enregistrés", "0", "+0");
-        secKpiConsults = new KpiCard(IconKind.CHECK, "Consultations du jour", "0", "+0");
-        secKpiOrdonnances = new KpiCard(IconKind.DOCUMENT, "Ordonnances récentes", "0", "");
+        secKpiRdv = new KpiCard(IconKind.CLOCK, "File d'attente (en cours)", "0", "");
+        secKpiPatients = new KpiCard(IconKind.DOCUMENT, "Factures imprimées", "0", "");
+        secKpiConsults = new KpiCard(IconKind.CALENDAR, "RDV créés", "0", "");
+        secKpiOrdonnances = new KpiCard(IconKind.CHECK, "Consultations clôturées", "0", "");
         kpis.add(secKpiRdv);
         kpis.add(secKpiPatients);
         kpis.add(secKpiConsults);
@@ -465,9 +483,9 @@ public class DashboardPanel extends JPanel {
         carteActions.add(DashboardCharts.sectionHeader(IconKind.BOLT, "Actions rapides", null, null), BorderLayout.NORTH);
         JPanel grilleActions = new JPanel(new GridLayout(1, 4, 10, 0));
         grilleActions.setOpaque(false);
-        grilleActions.add(DashboardCharts.quickActionTile(IconKind.CALENDAR, "Nouveau<br>rendez-vous", () -> naviguer("RDV")));
+        grilleActions.add(DashboardCharts.quickActionTile(IconKind.CLOCK, "Salle<br>d'attente", () -> naviguer("FILE_ATTENTE")));
         grilleActions.add(DashboardCharts.quickActionTile(IconKind.USER_PLUS, "Ajouter<br>un patient", () -> naviguer("PATIENTS")));
-        grilleActions.add(DashboardCharts.quickActionTile(IconKind.CLOCK, "Ouvrir<br>l'agenda", () -> naviguer("AGENDA")));
+        grilleActions.add(DashboardCharts.quickActionTile(IconKind.CALENDAR, "Ouvrir<br>l'agenda", () -> naviguer("AGENDA")));
         grilleActions.add(DashboardCharts.quickActionTile(IconKind.DOCUMENT, "Caisse &<br>Factures", () -> naviguer("CAISSE")));
         carteActions.add(grilleActions, BorderLayout.CENTER);
 
@@ -577,13 +595,22 @@ public class DashboardPanel extends JPanel {
 
         admDbBadge.setText(d.dbEnLigne() ? "En ligne" : "Hors ligne");
         admBackupBadge.setText(d.derniereSauvegarde());
+
+        if (admCabinetsModel != null) {
+            admCabinetsModel.setRowCount(0);
+            for (var c : d.statsParCabinet()) {
+                admCabinetsModel.addRow(new Object[]{
+                        c.nom(), c.sessionsActives(), c.nbSecretaires(), c.nbMedecins(), c.nbPatients()
+                });
+            }
+        }
     }
 
     private void appliquerMedecin(MedecinDashboardData d) {
-        medKpiPatients.setDonnees(d.patientsEnregistres(), d.trendPatients());
-        medKpiConsults.setDonnees(d.consultationsAujourdhui(), d.trendConsultations());
-        medKpiRdv.setDonnees(d.rdvAVenir(), d.trendRdv());
-        medKpiOrdonnances.setDonnees(d.ordonnancesEmises(), d.trendOrdonnances());
+        medKpiPatients.setDonnees(d.patientsEnAttente(), d.rdvAVenir() + " RDV");
+        medKpiConsults.setDonneesTexte(ma.dentalsoft.shared.formatting.DisplayFormats.formatAmount(d.recetteJour()), "");
+        medKpiRdv.setDonneesTexte(ma.dentalsoft.shared.formatting.DisplayFormats.formatAmount(d.recetteSemaine()), "");
+        medKpiOrdonnances.setDonneesTexte(ma.dentalsoft.shared.formatting.DisplayFormats.formatAmount(d.recetteMois()), "");
 
         medActiviteChart.setData(d.joursLabels(), List.of(
                 new Series("Activité", DashboardCharts.TEAL, d.activiteMois(), true)
@@ -622,10 +649,10 @@ public class DashboardPanel extends JPanel {
     }
 
     private void appliquerSecretaire(SecretaireDashboardData d) {
-        secKpiRdv.setDonnees(d.rdvAujourdhui(), d.trendRdv());
-        secKpiPatients.setDonnees(d.patientsEnregistres(), d.trendPatients());
-        secKpiConsults.setDonnees(d.consultationsDuJour(), d.trendConsultations());
-        secKpiOrdonnances.setDonnees(d.ordonnancesAPreparer(), "");
+        secKpiRdv.setDonnees(d.patientsEnAttente(), d.rdvAujourdhui() + " RDV jour");
+        secKpiPatients.setDonnees(d.facturesImprimees(), "");
+        secKpiConsults.setDonnees(d.rdvCrees(), d.trendRdv());
+        secKpiOrdonnances.setDonnees(d.consultationsCloturees(), d.trendConsultations());
 
         secMiniCal.setDonnees(d.debutSemaine(), d.rdvSemaine());
 
