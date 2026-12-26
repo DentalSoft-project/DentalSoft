@@ -124,6 +124,10 @@ public class PatientDetailPanel extends JPanel {
     private final DefaultTableModel rdvModel = nonEditableModel("N° RDV", "Date & Heure", "Médecin", "Motif", "Statut");
     private final JTable tableRdvs = new JTable(rdvModel);
 
+    // Signature manuscrite du praticien (partagée entre Ordonnances & Certificats + export PDF)
+    private java.io.File fichierSignature;
+    private long signatureVersion = System.currentTimeMillis();
+
     // Onglet 4 : Certificats (+ aperçu papier live fidèle à la maquette)
     private final DefaultTableModel certModel = nonEditableModel("ID", "Consultation #", "Émission", "Du", "Au", "Durée (j)", "Motif", "Statut");
     private final JTable tableCerts = new JTable(certModel);
@@ -653,17 +657,29 @@ public class PatientDetailPanel extends JPanel {
         left.add(spCerts, BorderLayout.CENTER);
         left.add(noteRegle, BorderLayout.SOUTH);
 
-        // Colonne droite (44%) : Aperçu papier du certificat + bouton Imprimer
+        // Colonne droite (44%) : Aperçu papier du certificat + Signer + PDF + Imprimer
         CardPanel right = new CardPanel(new BorderLayout(0, 10), 16, 14);
-        JPanel headPreview = new JPanel(new BorderLayout());
+        JPanel headPreview = new JPanel(new BorderLayout(6, 0));
         headPreview.setOpaque(false);
         JLabel titlePreview = new JLabel("Aperçu du certificat");
         titlePreview.setFont(UiTypography.bold(15));
         titlePreview.setForeground(UiColors.PRIMARY);
+
+        JButton btnSignerCert = new ma.dentalsoft.ui.components.PillButton("✍ Signer", ma.dentalsoft.ui.components.PillButton.Style.OUTLINED);
+        btnSignerCert.addActionListener(e -> ouvrirSignaturePad());
+        JButton btnPdfCert = new ma.dentalsoft.ui.components.PillButton("⬇ PDF", ma.dentalsoft.ui.components.PillButton.Style.NAVY_PRIMARY);
+        btnPdfCert.addActionListener(e -> exporterPdf(apercuCertificat, "Certificat_Medical"));
         JButton btnImprimerCert = new ma.dentalsoft.ui.components.PillButton("Imprimer", ma.dentalsoft.ui.components.PillButton.Style.TEAL_PRIMARY);
         btnImprimerCert.addActionListener(e -> imprimerDocument(apercuCertificat, "Certificat médical"));
+
+        JPanel actionsPreviewCert = new JPanel(new FlowLayout(FlowLayout.RIGHT, 5, 0));
+        actionsPreviewCert.setOpaque(false);
+        for (JButton b : new JButton[]{btnSignerCert, btnPdfCert, btnImprimerCert}) {
+            b.setBorder(BorderFactory.createEmptyBorder(5, 10, 5, 10));
+            actionsPreviewCert.add(b);
+        }
         headPreview.add(titlePreview, BorderLayout.WEST);
-        headPreview.add(btnImprimerCert, BorderLayout.EAST);
+        headPreview.add(actionsPreviewCert, BorderLayout.EAST);
 
         JScrollPane spPreview = new JScrollPane(apercuCertificat);
         spPreview.setBorder(BorderFactory.createLineBorder(new Color(0x7DD3FC), 2, true));
@@ -737,17 +753,29 @@ public class PatientDetailPanel extends JPanel {
         left.add(spOrds, BorderLayout.CENTER);
         left.add(blocConseils, BorderLayout.SOUTH);
 
-        // Colonne droite (44%) : Aperçu papier de l'ordonnance + bouton Imprimer
+        // Colonne droite (44%) : Aperçu papier de l'ordonnance + Signer + PDF + Imprimer
         CardPanel right = new CardPanel(new BorderLayout(0, 10), 16, 14);
-        JPanel headPreview = new JPanel(new BorderLayout());
+        JPanel headPreview = new JPanel(new BorderLayout(6, 0));
         headPreview.setOpaque(false);
         JLabel titlePreview = new JLabel("Aperçu de l'ordonnance");
         titlePreview.setFont(UiTypography.bold(15));
         titlePreview.setForeground(UiColors.PRIMARY);
+
+        JButton btnSignerOrd = new ma.dentalsoft.ui.components.PillButton("✍ Signer", ma.dentalsoft.ui.components.PillButton.Style.OUTLINED);
+        btnSignerOrd.addActionListener(e -> ouvrirSignaturePad());
+        JButton btnPdfOrd = new ma.dentalsoft.ui.components.PillButton("⬇ PDF", ma.dentalsoft.ui.components.PillButton.Style.NAVY_PRIMARY);
+        btnPdfOrd.addActionListener(e -> exporterPdf(apercuOrdonnance, "Ordonnance"));
         JButton btnImprimerOrd = new ma.dentalsoft.ui.components.PillButton("Imprimer", ma.dentalsoft.ui.components.PillButton.Style.TEAL_PRIMARY);
         btnImprimerOrd.addActionListener(e -> imprimerDocument(apercuOrdonnance, "Ordonnance médicale"));
+
+        JPanel actionsPreviewOrd = new JPanel(new FlowLayout(FlowLayout.RIGHT, 5, 0));
+        actionsPreviewOrd.setOpaque(false);
+        for (JButton b : new JButton[]{btnSignerOrd, btnPdfOrd, btnImprimerOrd}) {
+            b.setBorder(BorderFactory.createEmptyBorder(5, 10, 5, 10));
+            actionsPreviewOrd.add(b);
+        }
         headPreview.add(titlePreview, BorderLayout.WEST);
-        headPreview.add(btnImprimerOrd, BorderLayout.EAST);
+        headPreview.add(actionsPreviewOrd, BorderLayout.EAST);
 
         JScrollPane spPreview = new JScrollPane(apercuOrdonnance);
         spPreview.setBorder(BorderFactory.createLineBorder(new Color(0x7DD3FC), 2, true));
@@ -822,8 +850,9 @@ public class PatientDetailPanel extends JPanel {
                 + "<div style='background:#F8FAFC;border-left:3px solid #0D9488;padding:6px 10px;margin-top:8px;'>"
                 + "<b style='color:#0F3559;'>Conseils &amp; recommandations :</b><br>" + conseils
                 + "</div>"
-                + "<div style='margin-top:18px;text-align:right;'>"
+                + "<div style='margin-top:16px;text-align:right;'>"
                 + "<span style='color:#64748B;font-size:10px;'>Signature &amp; cachet du praticien</span><br>"
+                + blocSignatureHtml()
                 + "<b style='color:#0F3559;font-size:12px;'>" + medecin + "</b>"
                 + "</div></body></html>";
         apercuOrdonnance.setText(html);
@@ -869,12 +898,80 @@ public class PatientDetailPanel extends JPanel {
                 + "<b style='font-size:15px;color:#0F3559;letter-spacing:1px;'>CERTIFICAT MÉDICAL</b>"
                 + "</div>"
                 + corps
-                + "<div style='margin-top:18px;text-align:right;'>"
+                + "<div style='margin-top:16px;text-align:right;'>"
                 + "<span style='color:#64748B;font-size:10px;'>Signature &amp; cachet du médecin</span><br>"
+                + blocSignatureHtml()
                 + "<b style='color:#0F3559;font-size:12px;'>" + medecin + "</b>"
                 + "</div></body></html>";
         apercuCertificat.setText(html);
         apercuCertificat.setCaretPosition(0);
+    }
+
+    private String blocSignatureHtml() {
+        java.io.File sig = resoudreFichierSignature();
+        if (sig != null && sig.exists()) {
+            String uri = sig.toURI().toString() + "?v=" + signatureVersion;
+            return "<img src='" + uri + "' width='155' height='58'/><br>";
+        }
+        return "<div style='height:28px;'></div>";
+    }
+
+    private java.io.File resoudreFichierSignature() {
+        if (fichierSignature != null && fichierSignature.exists()) {
+            return fichierSignature;
+        }
+        String login = session.getUtilisateur() != null ? session.getUtilisateur().getLogin() : "praticien";
+        java.io.File defaut = ma.dentalsoft.ui.components.SignaturePadDialog.fichierParDefaut(login);
+        if (defaut.exists()) {
+            fichierSignature = defaut;
+            return defaut;
+        }
+        return null;
+    }
+
+    private void ouvrirSignaturePad() {
+        String login = session.getUtilisateur() != null ? session.getUtilisateur().getLogin() : "praticien";
+        ma.dentalsoft.ui.components.SignaturePadDialog dlg =
+                new ma.dentalsoft.ui.components.SignaturePadDialog(SwingUtilities.getWindowAncestor(this), login);
+        dlg.setVisible(true);
+        if (dlg.isValidee() && dlg.getFichierSignature() != null) {
+            fichierSignature = dlg.getFichierSignature();
+            signatureVersion = System.currentTimeMillis();
+            int rOrd = tableOrds.getSelectedRow();
+            mettreAJourApercuOrdonnance(rOrd >= 0 && rOrd < ordonnancesPatient.size() ? ordonnancesPatient.get(rOrd) : null);
+            int rCert = tableCerts.getSelectedRow();
+            mettreAJourApercuCertificat(rCert >= 0 && rCert < certificatsPatient.size() ? certificatsPatient.get(rCert) : null);
+        }
+    }
+
+    private void exporterPdf(javax.swing.JEditorPane pane, String prefixe) {
+        String nomPat = patient != null ? patient.nomComplet().replaceAll("[^a-zA-Z0-9_-]", "_") : "Patient";
+        String date = java.time.LocalDate.now().toString();
+        javax.swing.JFileChooser chooser = new javax.swing.JFileChooser();
+        chooser.setDialogTitle("Enregistrer en PDF");
+        chooser.setSelectedFile(new java.io.File(prefixe + "_" + nomPat + "_" + date + ".pdf"));
+        chooser.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("Fichier PDF (*.pdf)", "pdf"));
+        if (chooser.showSaveDialog(this) != javax.swing.JFileChooser.APPROVE_OPTION) {
+            return;
+        }
+        java.io.File cible = chooser.getSelectedFile();
+        if (!cible.getName().toLowerCase().endsWith(".pdf")) {
+            cible = new java.io.File(cible.getAbsolutePath() + ".pdf");
+        }
+        try {
+            ma.dentalsoft.ui.util.DocumentMedicalPdfExporter.exporterVersPdf(pane, cible);
+            int choix = JOptionPane.showConfirmDialog(
+                    this,
+                    "PDF enregistré avec succès :\n" + cible.getAbsolutePath() + "\n\nVoulez-vous l'ouvrir maintenant ?",
+                    "Export PDF", JOptionPane.YES_NO_OPTION, JOptionPane.INFORMATION_MESSAGE);
+            if (choix == JOptionPane.YES_OPTION && java.awt.Desktop.isDesktopSupported()) {
+                java.awt.Desktop.getDesktop().open(cible);
+            }
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this,
+                    "Erreur lors de la génération du PDF : " + ex.getMessage(),
+                    "Export PDF", JOptionPane.ERROR_MESSAGE);
+        }
     }
 
     private void imprimerDocument(javax.swing.JEditorPane pane, String titre) {
