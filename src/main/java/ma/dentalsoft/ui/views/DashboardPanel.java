@@ -121,7 +121,7 @@ public class DashboardPanel extends JPanel {
         setLayout(new BorderLayout());
         setBackground(UiColors.BACKGROUND);
 
-        JPanel body = new JPanel(new BorderLayout(0, 16));
+        JPanel body = new ScrollableDashboardBody(new BorderLayout(0, 16));
         body.setBackground(UiColors.BACKGROUND);
         body.setBorder(BorderFactory.createEmptyBorder(18, 22, 22, 22));
 
@@ -137,10 +137,43 @@ public class DashboardPanel extends JPanel {
         JScrollPane scroll = new JScrollPane(body);
         scroll.setBorder(BorderFactory.createEmptyBorder());
         scroll.getViewport().setBackground(UiColors.BACKGROUND);
+        scroll.setHorizontalScrollBarPolicy(javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.getVerticalScrollBar().setUnitIncrement(16);
         add(scroll, BorderLayout.CENTER);
 
         chargerDonnees();
+    }
+
+    /** Panneau Scrollable qui suit exactement la largeur du viewport (aucun scroll horizontal inutile). */
+    private static final class ScrollableDashboardBody extends JPanel implements javax.swing.Scrollable {
+        private ScrollableDashboardBody(java.awt.LayoutManager layout) {
+            super(layout);
+        }
+
+        @Override
+        public Dimension getPreferredScrollableViewportSize() {
+            return getPreferredSize();
+        }
+
+        @Override
+        public int getScrollableUnitIncrement(java.awt.Rectangle visibleRect, int orientation, int direction) {
+            return 16;
+        }
+
+        @Override
+        public int getScrollableBlockIncrement(java.awt.Rectangle visibleRect, int orientation, int direction) {
+            return 64;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportWidth() {
+            return true;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportHeight() {
+            return false;
+        }
     }
 
     private JPanel creerEntete() {

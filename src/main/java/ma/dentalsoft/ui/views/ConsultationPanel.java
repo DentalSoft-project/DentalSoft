@@ -915,6 +915,17 @@ public class ConsultationPanel extends JPanel {
 
         executerMutation("Impossible de clôturer la consultation", () -> {
             Consultation cloturee = service.terminerConsultation(id);
+            if (snap.getRdvId() != null) {
+                try {
+                    var fileAttenteService = ma.dentalsoft.config.ApplicationContext.getInstance()
+                            .getBean(ma.dentalsoft.service.api.FileAttenteService.class);
+                    if (fileAttenteService != null) {
+                        fileAttenteService.cloturerPassage(snap.getRdvId());
+                    }
+                } catch (Exception ignored) {
+                    // Ne pas bloquer la clôture clinique si le passage était déjà clôturé
+                }
+            }
             try {
                 var u = ma.dentalsoft.session.SessionManager.getInstance().getUtilisateur();
                 String medNom = u != null ? ("Dr. " + u.getNomComplet()) : "Médecin";

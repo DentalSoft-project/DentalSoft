@@ -179,15 +179,16 @@ public class FileAttentePanel extends JPanel {
         mainLayout.setTop(topSection);
 
         // --- CENTER : Liste d'attente (gauche) + KPIs droite ---
-        HBox centerSplit = new HBox(14);
-        centerSplit.setPadding(new Insets(12, 0, 10, 0));
+        HBox centerSplit = new HBox(12);
+        centerSplit.setPadding(new Insets(10, 0, 8, 0));
 
         VBox leftCard = creerCarteListeAttente();
         VBox rightColumn = creerColonneDroite();
         HBox.setHgrow(leftCard, Priority.ALWAYS);
-        rightColumn.setPrefWidth(305);
-        rightColumn.setMinWidth(285);
-        rightColumn.setMaxWidth(335);
+        leftCard.setMinWidth(0);
+        rightColumn.setPrefWidth(250);
+        rightColumn.setMinWidth(235);
+        rightColumn.setMaxWidth(268);
 
         centerSplit.getChildren().addAll(leftCard, rightColumn);
         mainLayout.setCenter(centerSplit);
@@ -195,13 +196,22 @@ public class FileAttentePanel extends JPanel {
         // --- BOTTOM : Barre d'actions pilules + slogan ---
         mainLayout.setBottom(creerBarreActions());
 
+        // --- ScrollPane adaptatif aligné TOP_LEFT (jamais coupé sous la sidebar ni à droite) ---
+        ScrollPane outerScroll = new ScrollPane(mainLayout);
+        outerScroll.setFitToWidth(true);
+        outerScroll.setFitToHeight(true);
+        outerScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        outerScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        outerScroll.setStyle("-fx-background-color: transparent; -fx-background: transparent; -fx-padding: 0;");
+
         // --- Toast superposé ---
         toastLabel = skipI18n(new Label());
         toastLabel.getStyleClass().add("toast-banner");
         toastLabel.setVisible(false);
         toastLabel.setManaged(false);
 
-        rootStack = new StackPane(mainLayout, toastLabel);
+        rootStack = new StackPane(outerScroll, toastLabel);
+        StackPane.setAlignment(outerScroll, Pos.TOP_LEFT);
         StackPane.setAlignment(toastLabel, Pos.TOP_RIGHT);
         StackPane.setMargin(toastLabel, new Insets(14, 22, 0, 0));
 
@@ -298,9 +308,9 @@ public class FileAttentePanel extends JPanel {
         // Carte droite : Temps d'attente ≈ X min
         VBox waitCard = new VBox(8);
         waitCard.getStyleClass().add("wait-card");
-        waitCard.setPrefWidth(305);
-        waitCard.setMinWidth(285);
-        waitCard.setMaxWidth(335);
+        waitCard.setPrefWidth(250);
+        waitCard.setMinWidth(235);
+        waitCard.setMaxWidth(268);
         waitCard.setAlignment(Pos.CENTER_LEFT);
 
         HBox waitTop = new HBox(12);
@@ -345,7 +355,7 @@ public class FileAttentePanel extends JPanel {
         txtSearch = new TextField();
         txtSearch.setPromptText("Rechercher un patient...");
         txtSearch.getStyleClass().add("search-input");
-        txtSearch.setPrefWidth(200);
+        txtSearch.setPrefWidth(155);
         txtSearch.textProperty().addListener((o, ov, nv) -> afficherListeFiltree());
 
         comboFiltreStatut = new ComboBox<>();
@@ -355,18 +365,18 @@ public class FileAttentePanel extends JPanel {
 
         topBar.getChildren().addAll(titleBox, spacer, txtSearch, comboFiltreStatut);
 
-        // En-tête de colonnes
-        HBox colHeader = new HBox(10);
+        // En-tête de colonnes (largeurs compactes pour tenir sans couper)
+        HBox colHeader = new HBox(6);
         colHeader.setAlignment(Pos.CENTER_LEFT);
         colHeader.getStyleClass().add("table-header-row");
         colHeader.getChildren().addAll(
-                colLabel("Position", 56),
-                colLabel("N° RDV", 64),
-                colLabelGrow("Nom du patient", 130),
-                colLabelGrow("Motif & Salle", 180),
-                colLabel("Heure", 62),
-                colLabel("Statut", 118),
-                colLabel("Action", 96)
+                colLabel("Pos.", 42),
+                colLabel("N° RDV", 54),
+                colLabelGrow("Nom du patient", 105),
+                colLabelGrow("Motif & Salle", 130),
+                colLabel("Heure", 50),
+                colLabel("Statut", 98),
+                colLabel("Action", 88)
         );
 
         rowsContainer = new VBox(5);
@@ -692,7 +702,7 @@ public class FileAttentePanel extends JPanel {
     }
 
     private HBox creerLigneTableau(FileAttenteItemDTO item, int position) {
-        HBox row = new HBox(10);
+        HBox row = new HBox(6);
         row.setAlignment(Pos.CENTER_LEFT);
         row.getStyleClass().add("queue-row");
         if (position == 1 || "APPELE".equals(item.statut()) || "EN_CONSULTATION".equals(item.statut())) {
@@ -712,25 +722,25 @@ public class FileAttentePanel extends JPanel {
         if (position == 1) posLbl.getStyleClass().add("pos-circle-first");
         HBox posWrap = new HBox(posLbl);
         posWrap.setAlignment(Pos.CENTER_LEFT);
-        posWrap.setMinWidth(56);
-        posWrap.setPrefWidth(56);
+        posWrap.setMinWidth(42);
+        posWrap.setPrefWidth(42);
 
         // 2. N° RDV
         Label rdvNum = skipI18n(new Label(String.format("#%04d", item.rdvId())));
         rdvNum.getStyleClass().add("row-text");
-        rdvNum.setMinWidth(64);
-        rdvNum.setPrefWidth(64);
+        rdvNum.setMinWidth(54);
+        rdvNum.setPrefWidth(54);
 
         // 3. Nom du patient
         Label patName = skipI18n(new Label(item.patientNomComplet()));
         patName.getStyleClass().add("row-text-bold");
-        patName.setMinWidth(130);
+        patName.setMinWidth(105);
         HBox.setHgrow(patName, Priority.ALWAYS);
 
         // 4. Motif + Salle (sans troncature du badge Salle)
-        HBox motifWrap = new HBox(7);
+        HBox motifWrap = new HBox(6);
         motifWrap.setAlignment(Pos.CENTER_LEFT);
-        motifWrap.setMinWidth(180);
+        motifWrap.setMinWidth(130);
         HBox.setHgrow(motifWrap, Priority.ALWAYS);
         Label motifLbl = skipI18n(new Label((item.motif() == null || item.motif().isBlank()) ? "Consultation" : item.motif()));
         motifLbl.getStyleClass().add("row-text");
@@ -742,8 +752,8 @@ public class FileAttentePanel extends JPanel {
         // 5. Heure du RDV
         Label heureLbl = skipI18n(new Label(item.debut() != null ? item.debut().format(HEURE_FMT) : "--:--"));
         heureLbl.getStyleClass().add("row-text-bold");
-        heureLbl.setMinWidth(62);
-        heureLbl.setPrefWidth(62);
+        heureLbl.setMinWidth(50);
+        heureLbl.setPrefWidth(50);
 
         // 6. Badge statut
         Label statusPill = new Label(badgeStatut(item.statut()));
@@ -751,14 +761,14 @@ public class FileAttentePanel extends JPanel {
         statusPill.setMinWidth(Region.USE_PREF_SIZE);
         HBox statusWrap = new HBox(statusPill);
         statusWrap.setAlignment(Pos.CENTER_LEFT);
-        statusWrap.setMinWidth(118);
-        statusWrap.setPrefWidth(118);
+        statusWrap.setMinWidth(98);
+        statusWrap.setPrefWidth(98);
 
         // 7. Action contextuelle
         HBox actionWrap = new HBox();
         actionWrap.setAlignment(Pos.CENTER_RIGHT);
-        actionWrap.setMinWidth(96);
-        actionWrap.setPrefWidth(96);
+        actionWrap.setMinWidth(88);
+        actionWrap.setPrefWidth(88);
         boolean estMedecin = session.aLeRole(Role.MEDECIN);
 
         if ("PLANIFIE".equals(item.statut()) || "CONFIRME".equals(item.statut())) {
