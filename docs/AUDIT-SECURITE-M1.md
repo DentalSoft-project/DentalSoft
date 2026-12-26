@@ -32,3 +32,10 @@ exhaustive de tout le dépôt.
 
 L'écart #1 et la limite #3 restent documentés uniquement ; aucun seed ni service
 d'enregistrement d'observation n'a été modifié.
+
+## Mise à jour Décembre 2026 (Audit global v2.0)
+
+- **Secrets & Docker** : `JdbcConnectionFactory` supporte désormais les variables d'environnement (`DENTALSOFT_DB_URL`, `DENTALSOFT_DB_USER`, `DENTALSOFT_DB_PASS`) ; le mot de passe en dur a été retiré de `docker/Dockerfile` au profit de `docker-compose.yml`.
+- **Isolation multi-cabinets** : ajout de `patient.cabinet_id` et filtrage automatique dans `PatientServiceImpl` et `FileAttenteServiceImpl` pour les profils non-Admin.
+- **Clôture clinique & anti-double-facturation** : `OrdonnanceService` et `CertificatMedicalService` exigent désormais une consultation clôturée (`TERMINEE`/`CLOTURE`), et `FactureServiceImpl.facturerConsultationCloturee` bloque toute double facturation.
+- Voir le rapport complet dans [`docs/RAPPORT-ARCHITECTURE-WORKFLOW-SECURITE.md`](RAPPORT-ARCHITECTURE-WORKFLOW-SECURITE.md).

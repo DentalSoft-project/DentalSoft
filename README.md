@@ -1,4 +1,16 @@
-# DentalSoft — consultations, dossiers et authentification
+# DentalSoft v2.0 — Gestion complète de cabinets dentaires
+
+Application desktop Java 17 (Swing FlatLaf + JavaFX `AgendaFX` / Salle d'attente animée + MySQL 8) respectant une architecture MVC stricte (zéro SQL dans l'UI).
+
+> **Rapport complet (Workflow Agenda → File d'attente → Consultation → Facturation/Caisse, Diagramme de cas d'utilisation, Sprints et Audit Sécurité)** : voir [`docs/RAPPORT-ARCHITECTURE-WORKFLOW-SECURITE.md`](docs/RAPPORT-ARCHITECTURE-WORKFLOW-SECURITE.md).
+
+## Nouveautés majeures (v2.0)
+- **Navigation centrée sur le parcours patient** : **Agenda** en page de départ, **Patients**, **File d'attente / Salle d'attente** (JavaFX animée), **Situation financière** et **Caisse** séparées, **Tableau de bord**, **Dossier médical** (point d'entrée des consultations), **Profil** et **À propos**.
+- **Multi-cabinet & multi-secrétaires** : l'administrateur gère plusieurs cabinets (`cabinet_medical`) et associe plusieurs secrétaires à un même médecin (`medecin_secretaire`) avec diffusion des notifications à toutes ses secrétaires.
+- **Règles cliniques & Facturation automatique** : ordonnances et certificats débloqués uniquement après clôture ; génération automatique du `FacturationClotureDTO`, mise à jour de la Situation financière et création automatique de la facture (anti-double-facturation).
+- **Transverse** : Thème Clair / Sombre synchronisé Swing + JavaFX, internationalisation **FR / EN / AR (RTL)** dynamique, module **Charges** retiré.
+
+---
 
 Ce document présente les modules Java disponibles pour les consultations, les
 dossiers médicaux, l'authentification, les rôles et la gestion du personnel, ainsi
