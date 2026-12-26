@@ -32,7 +32,7 @@ import java.util.Set;
 public class RendezVousServiceImpl implements RendezVousService {
 
     private static final Set<String> STATUTS_AUTORISES = Set.of(
-            "PLANIFIE", "CONFIRME", "EN_ATTENTE", "ANNULE", "TERMINE");
+            "PLANIFIE", "CONFIRME", "EN_ATTENTE", "APPELE", "EN_CONSULTATION", "CLOTURE", "ANNULE", "TERMINE");
 
     private final RendezVousRepository repository;
 

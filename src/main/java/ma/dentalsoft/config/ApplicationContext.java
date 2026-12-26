@@ -43,6 +43,7 @@ import ma.dentalsoft.service.impl.RendezVousServiceImpl;
 import ma.dentalsoft.repository.api.ActeCatalogueRepository;
 import ma.dentalsoft.repository.api.CabinetRepository;
 import ma.dentalsoft.repository.api.FactureRepository;
+import ma.dentalsoft.repository.api.FileAttenteRepository;
 import ma.dentalsoft.repository.api.NotificationRepository;
 import ma.dentalsoft.repository.api.PaiementRepository;
 import ma.dentalsoft.repository.api.SituationFinanciereRepository;
@@ -50,6 +51,7 @@ import ma.dentalsoft.repository.api.StatistiqueRepository;
 import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcActeCatalogueRepository;
 import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcCabinetRepository;
 import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcFactureRepository;
+import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcFileAttenteRepository;
 import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcNotificationRepository;
 import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcPaiementRepository;
 import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcSituationFinanciereRepository;
@@ -57,6 +59,7 @@ import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcStatistiqueRepository;
 import ma.dentalsoft.service.api.CabinetService;
 import ma.dentalsoft.service.api.ConsultationService;
 import ma.dentalsoft.service.api.FactureService;
+import ma.dentalsoft.service.api.FileAttenteService;
 import ma.dentalsoft.service.api.NotificationService;
 import ma.dentalsoft.service.api.PaiementService;
 import ma.dentalsoft.service.api.SituationFinanciereService;
@@ -64,6 +67,7 @@ import ma.dentalsoft.service.api.StatistiqueService;
 import ma.dentalsoft.service.impl.CabinetServiceImpl;
 import ma.dentalsoft.service.impl.ConsultationServiceImpl;
 import ma.dentalsoft.service.impl.FactureServiceImpl;
+import ma.dentalsoft.service.impl.FileAttenteServiceImpl;
 import ma.dentalsoft.service.impl.NotificationServiceImpl;
 import ma.dentalsoft.service.impl.PaiementServiceImpl;
 import ma.dentalsoft.service.impl.SituationFinanciereServiceImpl;
@@ -205,6 +209,14 @@ public final class ApplicationContext {
             beans.put(JdbcCabinetRepository.class, cabinetRepository);
             beans.put(CabinetService.class, cabinetService);
             beans.put(CabinetServiceImpl.class, cabinetService);
+
+            var fileAttenteRepository = new JdbcFileAttenteRepository();
+            var fileAttenteService = new FileAttenteServiceImpl(
+                    fileAttenteRepository, cabinetRepository, notificationRepository);
+            beans.put(FileAttenteRepository.class, fileAttenteRepository);
+            beans.put(JdbcFileAttenteRepository.class, fileAttenteRepository);
+            beans.put(FileAttenteService.class, fileAttenteService);
+            beans.put(FileAttenteServiceImpl.class, fileAttenteService);
         } catch (IllegalStateException e) {
             fermerConnexion();
             throw e;

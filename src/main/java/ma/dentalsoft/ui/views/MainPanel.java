@@ -685,7 +685,16 @@ public final class MainPanel extends JPanel {
                                 ctx.getBean(ma.dentalsoft.service.api.CabinetService.class)),
                         ctx.getBean(ma.dentalsoft.service.api.UtilisateurService.class));
             });
-            case "FILE_ATTENTE" -> texteCentre("Salle d'attente interactive — chargement…");
+            case "FILE_ATTENTE" -> securise(() -> {
+                var faService = new ma.dentalsoft.service.impl.FileAttenteServiceImpl(
+                        new ma.dentalsoft.repository.impl.jdbc_mysql.JdbcFileAttenteRepository(),
+                        new ma.dentalsoft.repository.impl.jdbc_mysql.JdbcCabinetRepository(),
+                        new ma.dentalsoft.repository.impl.jdbc_mysql.JdbcNotificationRepository());
+                var faPanel = new FileAttentePanel(
+                        new ma.dentalsoft.ui.controllers.FileAttenteController(faService), session);
+                actionsRafraichissement.put("FILE_ATTENTE", faPanel::rafraichir);
+                return faPanel;
+            });
             case "SITUATION_FINANCIERE" -> securise(() -> {
                 var sfPanel = new SituationFinancierePanel(new SituationFinanciereController(), session);
                 actionsRafraichissement.put("SITUATION_FINANCIERE", () -> sfPanel.chargerSituations(null));

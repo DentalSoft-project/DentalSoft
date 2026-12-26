@@ -1,0 +1,233 @@
+/* ==========================================================================
+   DentalSoft — Salle d'attente / File d'attente JavaFX (Clair & Sombre)
+   ========================================================================== */
+
+.queue-root {
+    -fx-background-color: #F6F8FB;
+    -fx-font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+.queue-root.dark-theme {
+    -fx-background-color: #1B1F27;
+}
+
+.queue-title {
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1F4E79;
+}
+
+.dark-theme .queue-title {
+    -fx-text-fill: #E2EEFA;
+}
+
+.queue-subtitle {
+    -fx-font-size: 12.5px;
+    -fx-text-fill: #64748B;
+}
+
+.dark-theme .queue-subtitle {
+    -fx-text-fill: #94A3B8;
+}
+
+/* KPI Pills */
+.kpi-chip {
+    -fx-background-color: #FFFFFF;
+    -fx-background-radius: 12;
+    -fx-border-color: #E3E8EE;
+    -fx-border-radius: 12;
+    -fx-padding: 10 16 10 16;
+    -fx-effect: dropshadow(gaussian, rgba(15, 23, 42, 0.05), 8, 0, 0, 2);
+}
+
+.dark-theme .kpi-chip {
+    -fx-background-color: #252B36;
+    -fx-border-color: #364152;
+}
+
+.kpi-value {
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1F4E79;
+}
+
+.dark-theme .kpi-value {
+    -fx-text-fill: #F1F5F9;
+}
+
+.kpi-label {
+    -fx-font-size: 11px;
+    -fx-text-fill: #64748B;
+}
+
+.dark-theme .kpi-label {
+    -fx-text-fill: #94A3B8;
+}
+
+/* Cartes patients */
+.patient-card {
+    -fx-background-color: #FFFFFF;
+    -fx-background-radius: 14;
+    -fx-border-color: #E3E8EE;
+    -fx-border-width: 1.5;
+    -fx-border-radius: 14;
+    -fx-padding: 14 18 14 18;
+    -fx-effect: dropshadow(gaussian, rgba(15, 23, 42, 0.06), 10, 0, 0, 3);
+}
+
+.dark-theme .patient-card {
+    -fx-background-color: #252B36;
+    -fx-border-color: #364152;
+}
+
+.patient-card:hover {
+    -fx-border-color: #14B8A6;
+    -fx-effect: dropshadow(gaussian, rgba(20, 184, 166, 0.18), 14, 0, 0, 4);
+}
+
+/* Mise en évidence du patient appelé (§1) */
+.patient-card-called {
+    -fx-background-color: #ECFEFF;
+    -fx-border-color: #14B8A6;
+    -fx-border-width: 2.5;
+    -fx-effect: dropshadow(gaussian, rgba(20, 184, 166, 0.32), 18, 0.15, 0, 4);
+}
+
+.dark-theme .patient-card-called {
+    -fx-background-color: #16373B;
+    -fx-border-color: #2DD4BF;
+}
+
+.patient-name {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #0F172A;
+}
+
+.dark-theme .patient-name {
+    -fx-text-fill: #F8FAFC;
+}
+
+.patient-meta {
+    -fx-font-size: 12px;
+    -fx-text-fill: #475569;
+}
+
+.dark-theme .patient-meta {
+    -fx-text-fill: #CBD5E1;
+}
+
+.wait-timer {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #0F766E;
+    -fx-background-color: #CCFBF1;
+    -fx-background-radius: 8;
+    -fx-padding: 4 10 4 10;
+}
+
+.dark-theme .wait-timer {
+    -fx-background-color: #134E4A;
+    -fx-text-fill: #99F6E4;
+}
+
+.room-badge {
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1F4E79;
+    -fx-background-color: #E0F2FE;
+    -fx-background-radius: 8;
+    -fx-padding: 4 10 4 10;
+}
+
+.dark-theme .room-badge {
+    -fx-background-color: #1E3A5F;
+    -fx-text-fill: #BAE6FD;
+}
+
+/* Badges de statut */
+.status-badge {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 999;
+    -fx-padding: 4 12 4 12;
+}
+
+.status-PLANIFIE, .status-CONFIRME {
+    -fx-background-color: #DBEAFE;
+    -fx-text-fill: #1D4ED8;
+}
+
+.status-EN_ATTENTE {
+    -fx-background-color: #FEF3C7;
+    -fx-text-fill: #B45309;
+}
+
+.status-APPELE {
+    -fx-background-color: #14B8A6;
+    -fx-text-fill: #FFFFFF;
+}
+
+.status-EN_CONSULTATION {
+    -fx-background-color: #E0E7FF;
+    -fx-text-fill: #4338CA;
+}
+
+.status-CLOTURE, .status-TERMINE {
+    -fx-background-color: #DCFCE7;
+    -fx-text-fill: #15803D;
+}
+
+/* Boutons d'action */
+.btn-primary {
+    -fx-background-color: #1F4E79;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-weight: bold;
+    -fx-background-radius: 10;
+    -fx-padding: 8 16 8 16;
+    -fx-cursor: hand;
+}
+
+.btn-primary:hover {
+    -fx-background-color: #2A6399;
+}
+
+.btn-accent {
+    -fx-background-color: #14B8A6;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-weight: bold;
+    -fx-background-radius: 10;
+    -fx-padding: 8 16 8 16;
+    -fx-cursor: hand;
+}
+
+.btn-accent:hover {
+    -fx-background-color: #0D9488;
+}
+
+.btn-secondary {
+    -fx-background-color: #FFFFFF;
+    -fx-text-fill: #1F4E79;
+    -fx-border-color: #CBD5E1;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-padding: 7 14 7 14;
+    -fx-cursor: hand;
+}
+
+.dark-theme .btn-secondary {
+    -fx-background-color: #2D3542;
+    -fx-text-fill: #E2E8F0;
+    -fx-border-color: #475569;
+}
+
+/* Toast animé */
+.toast-banner {
+    -fx-background-color: #1F4E79;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-weight: bold;
+    -fx-font-size: 13px;
+    -fx-background-radius: 12;
+    -fx-padding: 10 18 10 18;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.22), 14, 0, 0, 4);
+}
