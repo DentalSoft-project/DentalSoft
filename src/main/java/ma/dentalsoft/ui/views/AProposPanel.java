@@ -47,7 +47,7 @@ public class AProposPanel extends JPanel {
         setLayout(new BorderLayout());
         setOpaque(false);
 
-        JPanel content = new JPanel();
+        JPanel content = new ScrollableAProposBody();
         content.setOpaque(false);
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
         content.setBorder(BorderFactory.createEmptyBorder(22, 26, 24, 26));
@@ -84,12 +84,41 @@ public class AProposPanel extends JPanel {
         scroll.setBorder(null);
         scroll.setOpaque(false);
         scroll.getViewport().setOpaque(false);
+        scroll.setHorizontalScrollBarPolicy(javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.getVerticalScrollBar().setUnitIncrement(16);
         add(scroll, BorderLayout.CENTER);
 
         actualiserTextes();
         chargerInfosCabinet();
         I18nManager.addListener(i18nListener);
+    }
+
+    /** Panneau Scrollable épousant la largeur du viewport pour éviter tout scroll horizontal. */
+    private static final class ScrollableAProposBody extends JPanel implements javax.swing.Scrollable {
+        @Override
+        public Dimension getPreferredScrollableViewportSize() {
+            return getPreferredSize();
+        }
+
+        @Override
+        public int getScrollableUnitIncrement(java.awt.Rectangle visibleRect, int orientation, int direction) {
+            return 16;
+        }
+
+        @Override
+        public int getScrollableBlockIncrement(java.awt.Rectangle visibleRect, int orientation, int direction) {
+            return 64;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportWidth() {
+            return true;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportHeight() {
+            return false;
+        }
     }
 
     private void chargerInfosCabinet() {
