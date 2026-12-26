@@ -1,5 +1,8 @@
 package ma.dentalsoft.ui.views;
 
+import ma.dentalsoft.config.ApplicationContext;
+import ma.dentalsoft.domain.CabinetMedical;
+import ma.dentalsoft.service.api.CabinetService;
 import ma.dentalsoft.ui.components.CardPanel;
 import ma.dentalsoft.ui.i18n.I18nManager;
 import ma.dentalsoft.ui.theme.UiColors;
@@ -12,23 +15,32 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
+import javax.swing.SwingWorker;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.GridLayout;
+import java.util.List;
 
-/** Page « À propos » expliquant le rôle et le fonctionnement de DentalSoft (§6). */
+/**
+ * Page « À propos du Cabinet » présentant le cabinet dentaire, ses spécialités,
+ * ses horaires, ses coordonnées réelles (chargées depuis cabinet_medical) et ses engagements qualité.
+ */
 public class AProposPanel extends JPanel {
 
     private final JLabel lblTitle = new JLabel();
     private final JLabel lblSubtitle = new JLabel();
     private final JLabel lblMissionTitle = new JLabel();
     private final JTextArea txtMission = creerParagraphe();
-    private final JLabel lblWorkflowTitle = new JLabel();
-    private final JTextArea txtWorkflow = creerParagraphe();
-    private final JLabel lblTechTitle = new JLabel();
-    private final JTextArea txtTech = creerParagraphe();
-    private final JLabel lblVersion = new JLabel();
+    private final JLabel lblSpecialtiesTitle = new JLabel();
+    private final JTextArea txtSpecialties = creerParagraphe();
+    private final JLabel lblHoursTitle = new JLabel();
+    private final JTextArea txtHours = creerParagraphe();
+    private final JLabel lblContactTitle = new JLabel();
+    private final JTextArea txtContact = creerParagraphe();
+    private final JLabel lblFooter = new JLabel();
 
+    private CabinetMedical cabinetPrincipal;
     private final Runnable i18nListener = this::actualiserTextes;
 
     public AProposPanel() {
@@ -38,7 +50,7 @@ public class AProposPanel extends JPanel {
         JPanel content = new JPanel();
         content.setOpaque(false);
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
-        content.setBorder(BorderFactory.createEmptyBorder(24, 28, 24, 28));
+        content.setBorder(BorderFactory.createEmptyBorder(22, 26, 24, 26));
 
         lblTitle.setFont(new Font(UiTypography.pageTitle().getFamily(), Font.BOLD, 24));
         lblTitle.setForeground(UiColors.PRIMARY);
@@ -50,34 +62,68 @@ public class AProposPanel extends JPanel {
         content.add(lblSubtitle);
         content.add(Box.createVerticalStrut(18));
 
-        content.add(creerSection(lblMissionTitle, txtMission));
+        content.add(creerSection(lblMissionTitle, txtMission, 150));
         content.add(Box.createVerticalStrut(14));
-        content.add(creerSection(lblWorkflowTitle, txtWorkflow));
-        content.add(Box.createVerticalStrut(14));
-        content.add(creerSection(lblTechTitle, txtTech));
-        content.add(Box.createVerticalStrut(18));
 
-        lblVersion.setFont(UiTypography.bold(12));
-        lblVersion.setForeground(UiColors.ACCENT);
-        content.add(lblVersion);
+        JPanel twoCols = new JPanel(new GridLayout(1, 2, 14, 0));
+        twoCols.setOpaque(false);
+        twoCols.add(creerSection(lblSpecialtiesTitle, txtSpecialties, 210));
+        twoCols.add(creerSection(lblHoursTitle, txtHours, 210));
+        twoCols.setMaximumSize(new Dimension(Integer.MAX_VALUE, 220));
+        content.add(twoCols);
+        content.add(Box.createVerticalStrut(14));
+
+        content.add(creerSection(lblContactTitle, txtContact, 165));
+        content.add(Box.createVerticalStrut(16));
+
+        lblFooter.setFont(UiTypography.bold(12));
+        lblFooter.setForeground(UiColors.ACCENT);
+        content.add(lblFooter);
 
         JScrollPane scroll = new JScrollPane(content);
         scroll.setBorder(null);
         scroll.setOpaque(false);
         scroll.getViewport().setOpaque(false);
+        scroll.getVerticalScrollBar().setUnitIncrement(16);
         add(scroll, BorderLayout.CENTER);
 
         actualiserTextes();
+        chargerInfosCabinet();
         I18nManager.addListener(i18nListener);
     }
 
-    private JPanel creerSection(JLabel titre, JTextArea body) {
-        CardPanel card = new CardPanel(new BorderLayout(0, 8), 20, 18);
+    private void chargerInfosCabinet() {
+        new SwingWorker<CabinetMedical, Void>() {
+            @Override
+            protected CabinetMedical doInBackground() {
+                try {
+                    CabinetService service = ApplicationContext.getInstance().getBean(CabinetService.class);
+                    if (service == null) return null;
+                    List<CabinetMedical> cabinets = service.listerCabinets();
+                    return cabinets.isEmpty() ? null : cabinets.get(0);
+                } catch (Exception ignored) {
+                    return null;
+                }
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    cabinetPrincipal = get();
+                    actualiserTextes();
+                } catch (Exception ignored) {
+                }
+            }
+        }.execute();
+    }
+
+    private JPanel creerSection(JLabel titre, JTextArea body, int maxHeight) {
+        CardPanel card = new CardPanel(new BorderLayout(0, 8), 20, 16);
         titre.setFont(new Font(UiTypography.sectionTitle().getFamily(), Font.BOLD, 16));
         titre.setForeground(UiColors.PRIMARY);
         card.add(titre, BorderLayout.NORTH);
         card.add(body, BorderLayout.CENTER);
-        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 200));
+        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, maxHeight));
         return card;
     }
 
@@ -93,15 +139,51 @@ public class AProposPanel extends JPanel {
     }
 
     private void actualiserTextes() {
-        lblTitle.setText(I18nManager.get("about.title"));
+        String nomCabinet = (cabinetPrincipal != null && cabinetPrincipal.getNom() != null && !cabinetPrincipal.getNom().isBlank())
+                ? cabinetPrincipal.getNom()
+                : "Cabinet Dentaire YOU SMILE";
+
+        lblTitle.setText(I18nManager.get("about.title") + " — " + nomCabinet);
         lblSubtitle.setText(I18nManager.get("about.subtitle"));
         lblMissionTitle.setText(I18nManager.get("about.mission_title"));
-        txtMission.setText(I18nManager.get("about.mission_body"));
-        lblWorkflowTitle.setText(I18nManager.get("about.workflow_title"));
-        txtWorkflow.setText(I18nManager.get("about.workflow_body"));
-        lblTechTitle.setText(I18nManager.get("about.tech_title"));
-        txtTech.setText(I18nManager.get("about.tech_body"));
-        lblVersion.setText(I18nManager.get("about.version"));
+        String descDb = (cabinetPrincipal != null && cabinetPrincipal.getDescription() != null && !cabinetPrincipal.getDescription().isBlank())
+                ? cabinetPrincipal.getDescription() + "\n\n"
+                : "";
+        txtMission.setText(descDb + I18nManager.get("about.mission_body"));
+
+        lblSpecialtiesTitle.setText(I18nManager.get("about.specialties_title"));
+        txtSpecialties.setText(I18nManager.get("about.specialties_body"));
+
+        lblHoursTitle.setText(I18nManager.get("about.hours_title"));
+        txtHours.setText(I18nManager.get("about.hours_body"));
+
+        lblContactTitle.setText(I18nManager.get("about.contact_title"));
+        StringBuilder contact = new StringBuilder();
+        if (cabinetPrincipal != null) {
+            if (cabinetPrincipal.getAdresse() != null && !cabinetPrincipal.getAdresse().isBlank()) {
+                contact.append("Adresse : ").append(cabinetPrincipal.getAdresse()).append("\n");
+            }
+            if (cabinetPrincipal.getTelephone1() != null && !cabinetPrincipal.getTelephone1().isBlank()) {
+                contact.append("Téléphone : ").append(cabinetPrincipal.getTelephone1());
+                if (cabinetPrincipal.getTelephone2() != null && !cabinetPrincipal.getTelephone2().isBlank()) {
+                    contact.append(" / ").append(cabinetPrincipal.getTelephone2());
+                }
+                contact.append("\n");
+            }
+            if (cabinetPrincipal.getEmail() != null && !cabinetPrincipal.getEmail().isBlank()) {
+                contact.append("Email : ").append(cabinetPrincipal.getEmail()).append("\n");
+            }
+            if (cabinetPrincipal.getSiteWeb() != null && !cabinetPrincipal.getSiteWeb().isBlank()) {
+                contact.append("Site web : ").append(cabinetPrincipal.getSiteWeb()).append("\n");
+            }
+            if (!contact.isEmpty()) contact.append("\n");
+        } else {
+            contact.append("Adresse : Casablanca, Maroc  •  Tél : +212 5 22 00 00 00  •  contact@yousmile.ma\n\n");
+        }
+        contact.append(I18nManager.get("about.quality_body"));
+        txtContact.setText(contact.toString());
+
+        lblFooter.setText(I18nManager.get("about.version"));
         I18nManager.applyOrientation(this);
     }
 
