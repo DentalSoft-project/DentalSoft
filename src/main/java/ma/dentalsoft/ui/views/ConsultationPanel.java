@@ -77,6 +77,9 @@ public class ConsultationPanel extends JPanel {
     private JButton btnCertificat;
     private JButton btnEnregistrerObservation;
     private JButton btnAjouter;
+    private ma.dentalsoft.ui.components.SchemaDentairePanel schemaDentaire;
+    private JLabel lblDentSelectionneeTitre;
+    private JLabel lblDentSelectionneeNom;
     private List<Intervention> interventionsCourantes = List.of();
     private BigDecimal totalCourant = BigDecimal.ZERO;
     private boolean operationEnCours;
@@ -164,29 +167,61 @@ public class ConsultationPanel extends JPanel {
 
         contenu.add(creerResume(), BorderLayout.NORTH);
 
+        // Partie supérieure : Schéma dentaire interactif (gauche 52%) + Détails du soin (droite 48%)
+        CardPanel carteSchema = new CardPanel(new BorderLayout(0, 8));
+        JLabel titreSchema = new JLabel("Schéma dentaire interactif (FDI — cliquez sur une dent)");
+        titreSchema.setFont(UiTypography.sectionTitle());
+        titreSchema.setForeground(UiColors.PRIMARY);
+        schemaDentaire = new ma.dentalsoft.ui.components.SchemaDentairePanel();
+        carteSchema.add(titreSchema, BorderLayout.NORTH);
+        carteSchema.add(schemaDentaire, BorderLayout.CENTER);
+
         CardPanel formulaire = creerFormulaire();
-        CardPanel recapitulatif = creerRecapitulatif();
-        JPanel espaceTravail = new JPanel(new GridBagLayout());
-        espaceTravail.setOpaque(false);
+        schemaDentaire.setOnToothSelected(fdi -> {
+            if (txtDent != null) txtDent.setText(String.valueOf(fdi));
+            if (lblDentSelectionneeTitre != null) lblDentSelectionneeTitre.setText("Dent " + fdi);
+            if (lblDentSelectionneeNom != null) {
+                lblDentSelectionneeNom.setText(ma.dentalsoft.ui.components.SchemaDentairePanel.libelleAnatomique(fdi));
+            }
+        });
+
+        JPanel hautTravail = new JPanel(new GridBagLayout());
+        hautTravail.setOpaque(false);
 
         GridBagConstraints gauche = new GridBagConstraints();
         gauche.gridx = 0;
         gauche.gridy = 0;
-        gauche.weightx = 0.40;
+        gauche.weightx = 0.52;
         gauche.weighty = 1;
         gauche.fill = GridBagConstraints.BOTH;
         gauche.insets = new Insets(0, 0, 0, 12);
-        espaceTravail.add(formulaire, gauche);
+        hautTravail.add(carteSchema, gauche);
 
         GridBagConstraints droite = new GridBagConstraints();
         droite.gridx = 1;
         droite.gridy = 0;
-        droite.weightx = 0.60;
+        droite.weightx = 0.48;
         droite.weighty = 1;
         droite.fill = GridBagConstraints.BOTH;
-        droite.insets = new Insets(0, 12, 0, 0);
-        espaceTravail.add(recapitulatif, droite);
-        contenu.add(espaceTravail, BorderLayout.CENTER);
+        droite.insets = new Insets(0, 0, 0, 0);
+        hautTravail.add(formulaire, droite);
+
+        // Partie inférieure : Historique des soins / Interventions de la consultation
+        CardPanel recapitulatif = creerRecapitulatif();
+        recapitulatif.setPreferredSize(new Dimension(780, 250));
+
+        JPanel vertical = new JPanel(new BorderLayout(0, 14));
+        vertical.setOpaque(false);
+        vertical.add(hautTravail, BorderLayout.CENTER);
+        vertical.add(recapitulatif, BorderLayout.SOUTH);
+
+        JScrollPane scroll = new JScrollPane(vertical);
+        scroll.setBorder(null);
+        scroll.setOpaque(false);
+        scroll.getViewport().setOpaque(false);
+        scroll.getVerticalScrollBar().setUnitIncrement(16);
+
+        contenu.add(scroll, BorderLayout.CENTER);
         return contenu;
     }
 
@@ -224,18 +259,38 @@ public class ConsultationPanel extends JPanel {
     }
 
     private CardPanel creerFormulaire() {
-        CardPanel card = new CardPanel(new BorderLayout(0, 14));
+        CardPanel card = new CardPanel(new BorderLayout(0, 12));
 
-        JLabel titre = new JLabel("Ajouter une intervention");
+        JPanel enteteSoin = new JPanel(new BorderLayout(0, 8));
+        enteteSoin.setOpaque(false);
+        JLabel titre = new JLabel("Détails du soin");
         titre.setFont(UiTypography.sectionTitle());
-        titre.setForeground(UiColors.TEXT);
-        card.add(titre, BorderLayout.NORTH);
+        titre.setForeground(UiColors.PRIMARY);
+
+        // Bandeau dent sélectionnée (style maquette « Dent 16 — Première molaire... »)
+        JPanel bandeauDent = new JPanel(new BorderLayout(10, 2));
+        bandeauDent.setBackground(new Color(0xEEF6FC));
+        bandeauDent.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(0xCDE3F5), 1, true),
+                BorderFactory.createEmptyBorder(8, 12, 8, 12)));
+        lblDentSelectionneeTitre = new JLabel("Dent 16");
+        lblDentSelectionneeTitre.setFont(UiTypography.bold(15));
+        lblDentSelectionneeTitre.setForeground(UiColors.PRIMARY);
+        lblDentSelectionneeNom = new JLabel(ma.dentalsoft.ui.components.SchemaDentairePanel.libelleAnatomique(16));
+        lblDentSelectionneeNom.setFont(UiTypography.caption());
+        lblDentSelectionneeNom.setForeground(UiColors.SECONDARY);
+        bandeauDent.add(lblDentSelectionneeTitre, BorderLayout.NORTH);
+        bandeauDent.add(lblDentSelectionneeNom, BorderLayout.SOUTH);
+
+        enteteSoin.add(titre, BorderLayout.NORTH);
+        enteteSoin.add(bandeauDent, BorderLayout.SOUTH);
+        card.add(enteteSoin, BorderLayout.NORTH);
 
         JPanel champs = new JPanel(new GridBagLayout());
         champs.setOpaque(false);
 
         cmbActe = new JComboBox<>();
-        txtDent = new JTextField();
+        txtDent = new JTextField("16");
         txtQuantite = new JTextField("1");
         txtPrix = new JTextField();
         txtPrix.setEditable(false);
@@ -889,6 +944,15 @@ public class ConsultationPanel extends JPanel {
                 + " · Dossier #" + consultationCourante.getDossierId()
                 + (consultationCourante.getRdvId() == null ? " · Sans RDV" : " · RDV #" + consultationCourante.getRdvId()));
         lblTotalRecap.setText("Total : " + DisplayFormats.formatAmount(totalCourant));
+        if (schemaDentaire != null) {
+            java.util.Set<Integer> traitees = new java.util.HashSet<>();
+            for (Intervention inter : interventionsCourantes) {
+                if (inter.getDent() != null) {
+                    try { traitees.add(Integer.parseInt(inter.getDent().trim())); } catch (NumberFormatException ignored) {}
+                }
+            }
+            schemaDentaire.setDentsTraitees(traitees);
+        }
         actualiserBoutonsIntervention();
     }
 

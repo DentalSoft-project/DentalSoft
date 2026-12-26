@@ -1,0 +1,284 @@
+package ma.dentalsoft.ui.components;
+
+import javax.swing.JPanel;
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.Point;
+import java.awt.RenderingHints;
+import java.awt.Shape;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Path2D;
+import java.awt.geom.RoundRectangle2D;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Consumer;
+
+/**
+ * Odontogramme / Schéma dentaire interactif FDI à 32 dents (arcades supérieure & inférieure),
+ * fidèle à la maquette « Consultation du patient » :
+ * - Clic sur une dent : mise en évidence bleu royal + bulle numéro + callback vers le formulaire.
+ * - Dents déjà traitées dans la consultation : teinte turquoise douce.
+ */
+public class SchemaDentairePanel extends JPanel {
+
+    private static final int[] ARCADE_SUP = {18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28};
+    private static final int[] ARCADE_INF = {48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38};
+
+    private static final Color TOOTH_FILL = new Color(0xF8FAFC);
+    private static final Color TOOTH_STROKE = new Color(0x94A3B8);
+    private static final Color TOOTH_TREATED_FILL = new Color(0xCCFBF1);
+    private static final Color TOOTH_TREATED_STROKE = new Color(0x14B8A6);
+    private static final Color TOOTH_SELECTED_FILL = new Color(0x1D6FE8);
+    private static final Color TOOTH_SELECTED_GLOW = new Color(0x93C5FD);
+    private static final Color TOOTH_HOVER_STROKE = new Color(0x0EA5E9);
+    private static final Color TEXT_NUM = new Color(0x1E3A5F);
+    private static final Color WATERMARK_BLUE = new Color(0xD8EAFA);
+
+    private static final Map<Integer, String> NOMS_DENTS = creerNomsDents();
+
+    private final List<ToothHit> hits = new ArrayList<>();
+    private final Set<Integer> dentsTraitees = new HashSet<>();
+    private Integer dentSelectionnee = 16;
+    private Integer dentSurvolee;
+    private Consumer<Integer> onToothSelected;
+
+    public SchemaDentairePanel() {
+        setOpaque(false);
+        setPreferredSize(new Dimension(420, 350));
+        setMinimumSize(new Dimension(340, 300));
+
+        MouseAdapter mouse = new MouseAdapter() {
+            @Override
+            public void mouseMoved(MouseEvent e) {
+                Integer found = trouverDent(e.getPoint());
+                if (!java.util.Objects.equals(found, dentSurvolee)) {
+                    dentSurvolee = found;
+                    setCursor(Cursor.getPredefinedCursor(found != null ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
+                    repaint();
+                }
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                if (dentSurvolee != null) {
+                    dentSurvolee = null;
+                    setCursor(Cursor.getDefaultCursor());
+                    repaint();
+                }
+            }
+
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                Integer found = trouverDent(e.getPoint());
+                if (found != null) {
+                    dentSelectionnee = found;
+                    repaint();
+                    if (onToothSelected != null) {
+                        onToothSelected.accept(found);
+                    }
+                }
+            }
+        };
+        addMouseListener(mouse);
+        addMouseMotionListener(mouse);
+    }
+
+    public void setOnToothSelected(Consumer<Integer> listener) {
+        this.onToothSelected = listener;
+    }
+
+    public void setDentSelectionnee(Integer fdi) {
+        this.dentSelectionnee = fdi;
+        repaint();
+    }
+
+    public Integer getDentSelectionnee() {
+        return dentSelectionnee;
+    }
+
+    public void setDentsTraitees(Set<Integer> dents) {
+        dentsTraitees.clear();
+        if (dents != null) {
+            dentsTraitees.addAll(dents);
+        }
+        repaint();
+    }
+
+    public static String libelleAnatomique(Integer fdi) {
+        if (fdi == null) return "Aucune dent sélectionnée";
+        return NOMS_DENTS.getOrDefault(fdi, "Dent #" + fdi);
+    }
+
+    private Integer trouverDent(Point p) {
+        for (ToothHit hit : hits) {
+            if (hit.shape.contains(p)) {
+                return hit.fdi;
+            }
+        }
+        return null;
+    }
+
+    @Override
+    protected void paintComponent(Graphics g) {
+        super.paintComponent(g);
+        Graphics2D g2 = (Graphics2D) g.create();
+        try {
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+
+            int w = getWidth();
+            int h = getHeight();
+            double cx = w / 2.0;
+            double cy = h / 2.0;
+            double rx = Math.min(w * 0.36, 155);
+            double ry = Math.min(h * 0.39, 138);
+
+            // 1. Filigrane dent centrale
+            dessinerFiligraneDent(g2, cx, cy, Math.min(rx, ry) * 0.42);
+
+            // 2. Calcul & dessin des 32 dents (16 sup + 16 inf)
+            hits.clear();
+            dessinerArcade(g2, ARCADE_SUP, cx, cy - 8, rx, ry * 0.92, true);
+            dessinerArcade(g2, ARCADE_INF, cx, cy + 8, rx, ry * 0.92, false);
+
+            // 3. Bulle d'appel (callout) sur la dent sélectionnée
+            if (dentSelectionnee != null) {
+                for (ToothHit hit : hits) {
+                    if (hit.fdi == dentSelectionnee) {
+                        dessinerCallout(g2, hit, cx);
+                        break;
+                    }
+                }
+            }
+        } finally {
+            g2.dispose();
+        }
+    }
+
+    private void dessinerArcade(
+            Graphics2D g2, int[] fdis, double cx, double cy, double rx, double ry, boolean superieure) {
+        int n = fdis.length;
+        // Arcade supérieure : de 190° (droite/18) à -10° (gauche/28) en passant par le haut (90°)
+        // Arcade inférieure : de 170° (droite/48) à 370° (gauche/38) en passant par le bas (270°)
+        double startDeg = superieure ? 188.0 : 172.0;
+        double endDeg = superieure ? -8.0 : 368.0;
+
+        Font numFont = new Font("Segoe UI", Font.BOLD, 11);
+        g2.setFont(numFont);
+        FontMetrics fm = g2.getFontMetrics();
+
+        for (int i = 0; i < n; i++) {
+            double t = i / (double) (n - 1);
+            double deg = startDeg + (endDeg - startDeg) * t;
+            double rad = Math.toRadians(deg);
+
+            double x = cx + rx * Math.cos(rad);
+            double y = cy - ry * Math.sin(rad);
+
+            int fdi = fdis[i];
+            int unit = fdi % 10;
+            double tw = (unit >= 6) ? 24 : (unit >= 4 ? 21 : 18);
+            double th = (unit >= 6) ? 22 : 20;
+
+            Shape toothShape = new RoundRectangle2D.Double(x - tw / 2.0, y - th / 2.0, tw, th, 9, 9);
+            hits.add(new ToothHit(fdi, x, y, toothShape));
+
+            boolean selected = Integer.valueOf(fdi).equals(dentSelectionnee);
+            boolean hovered = Integer.valueOf(fdi).equals(dentSurvolee);
+            boolean treated = dentsTraitees.contains(fdi);
+
+            if (selected) {
+                g2.setColor(new Color(0x93, 0xC5, 0xFD, 110));
+                g2.fill(new Ellipse2D.Double(x - tw * 0.78, y - th * 0.78, tw * 1.56, th * 1.56));
+                g2.setColor(TOOTH_SELECTED_FILL);
+                g2.fill(toothShape);
+                g2.setColor(Color.WHITE);
+                g2.setStroke(new BasicStroke(2f));
+                g2.draw(toothShape);
+            } else {
+                g2.setColor(treated ? TOOTH_TREATED_FILL : TOOTH_FILL);
+                g2.fill(toothShape);
+                g2.setColor(hovered ? TOOTH_HOVER_STROKE : (treated ? TOOTH_TREATED_STROKE : TOOTH_STROKE));
+                g2.setStroke(new BasicStroke(hovered || treated ? 1.8f : 1.2f));
+                g2.draw(toothShape);
+            }
+
+            // Numéro FDI à l'extérieur de l'arcade
+            double lx = cx + (rx + 25) * Math.cos(rad);
+            double ly = cy - (ry + 23) * Math.sin(rad);
+            String label = String.valueOf(fdi);
+            g2.setColor(selected ? TOOTH_SELECTED_FILL : TEXT_NUM);
+            g2.drawString(label, (float) (lx - fm.stringWidth(label) / 2.0), (float) (ly + fm.getAscent() / 2.0 - 1));
+        }
+    }
+
+    private void dessinerCallout(Graphics2D g2, ToothHit hit, double cx) {
+        boolean gauche = hit.x < cx;
+        double bx = gauche ? Math.max(10, hit.x - 56) : Math.min(getWidth() - 48, hit.x + 24);
+        double by = hit.y - 12;
+
+        g2.setColor(TOOTH_SELECTED_FILL);
+        g2.setStroke(new BasicStroke(1.6f));
+        g2.drawLine((int) hit.x, (int) hit.y, (int) (bx + 18), (int) (by + 11));
+
+        RoundRectangle2D pill = new RoundRectangle2D.Double(bx, by, 36, 22, 18, 18);
+        g2.setColor(TOOTH_SELECTED_FILL);
+        g2.fill(pill);
+        g2.setColor(Color.WHITE);
+        g2.setFont(new Font("Segoe UI", Font.BOLD, 11));
+        FontMetrics fm = g2.getFontMetrics();
+        String s = String.valueOf(hit.fdi);
+        g2.drawString(s, (float) (bx + (36 - fm.stringWidth(s)) / 2.0), (float) (by + 15));
+    }
+
+    private void dessinerFiligraneDent(Graphics2D g2, double cx, double cy, double r) {
+        Path2D tooth = new Path2D.Double();
+        tooth.moveTo(cx - r * 0.55, cy - r * 0.7);
+        tooth.curveTo(cx - r * 0.9, cy - r * 0.7, cx - r * 0.95, cy - r * 0.1, cx - r * 0.6, cy + r * 0.35);
+        tooth.curveTo(cx - r * 0.45, cy + r * 0.95, cx - r * 0.15, cy + r * 0.95, cx, cy + r * 0.35);
+        tooth.curveTo(cx + r * 0.15, cy + r * 0.95, cx + r * 0.45, cy + r * 0.95, cx + r * 0.6, cy + r * 0.35);
+        tooth.curveTo(cx + r * 0.95, cy - r * 0.1, cx + r * 0.9, cy - r * 0.7, cx + r * 0.55, cy - r * 0.7);
+        tooth.curveTo(cx + r * 0.25, cy - r * 0.7, cx + r * 0.12, cy - r * 0.52, cx, cy - r * 0.52);
+        tooth.curveTo(cx - r * 0.12, cy - r * 0.52, cx - r * 0.25, cy - r * 0.7, cx - r * 0.55, cy - r * 0.7);
+        tooth.closePath();
+
+        g2.setColor(WATERMARK_BLUE);
+        g2.fill(tooth);
+    }
+
+    private record ToothHit(int fdi, double x, double y, Shape shape) {}
+
+    private static Map<Integer, String> creerNomsDents() {
+        Map<Integer, String> m = new HashMap<>();
+        String[] noms = {
+                "", "Incisive centrale", "Incisive latérale", "Canine",
+                "Première prémolaire", "Deuxième prémolaire",
+                "Première molaire", "Deuxième molaire", "Dent de sagesse (3e molaire)"
+        };
+        for (int q = 1; q <= 4; q++) {
+            String quad = switch (q) {
+                case 1 -> "supérieure droite";
+                case 2 -> "supérieure gauche";
+                case 3 -> "inférieure gauche";
+                default -> "inférieure droite";
+            };
+            for (int d = 1; d <= 8; d++) {
+                m.put(q * 10 + d, noms[d] + " " + quad);
+            }
+        }
+        return Collections.unmodifiableMap(m);
+    }
+}
