@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS consultation_module_intervention (
     id_consultation BIGINT NOT NULL,
     id_acte BIGINT NOT NULL,
     libelle_acte_snapshot VARCHAR(150) NOT NULL,
-    dent VARCHAR(20) NULL,
+    dent VARCHAR(120) NULL,
     quantite INT NOT NULL,
     prix_unitaire DECIMAL(10, 2) NOT NULL,
     PRIMARY KEY (id_intervention),

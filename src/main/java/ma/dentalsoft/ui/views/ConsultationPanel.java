@@ -201,20 +201,52 @@ public class ConsultationPanel extends JPanel {
 
         // Partie supérieure : Schéma dentaire interactif (gauche 50%) + Détails du soin (droite 50%)
         // Immédiatement visible SANS scroller !
-        CardPanel carteSchema = new CardPanel(new BorderLayout(0, 6), 14, 12);
-        JLabel titreSchema = new JLabel("Schéma dentaire interactif (cliquez sur une dent)");
-        titreSchema.setFont(UiTypography.bold(14));
+        CardPanel carteSchema = new CardPanel(new BorderLayout(0, 4), 14, 10);
+        JPanel enteteSchema = new JPanel(new BorderLayout(6, 0));
+        enteteSchema.setOpaque(false);
+        JLabel titreSchema = new JLabel("Schéma dentaire (clic = sélection multiple)");
+        titreSchema.setFont(UiTypography.bold(13));
         titreSchema.setForeground(new Color(0x0F3559));
+
+        JPanel raccourcisDents = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
+        raccourcisDents.setOpaque(false);
+        JButton btnSup = new ma.dentalsoft.ui.components.PillButton("Arcade sup.", ma.dentalsoft.ui.components.PillButton.Style.OUTLINED);
+        JButton btnInf = new ma.dentalsoft.ui.components.PillButton("Arcade inf.", ma.dentalsoft.ui.components.PillButton.Style.OUTLINED);
+        JButton btnTout = new ma.dentalsoft.ui.components.PillButton("Toutes", ma.dentalsoft.ui.components.PillButton.Style.OUTLINED);
+        JButton btnEff = new ma.dentalsoft.ui.components.PillButton("Effacer", ma.dentalsoft.ui.components.PillButton.Style.DANGER_SOFT);
+        for (JButton b : new JButton[]{btnSup, btnInf, btnTout, btnEff}) {
+            b.setFont(UiTypography.caption());
+            b.setBorder(BorderFactory.createEmptyBorder(3, 8, 3, 8));
+            raccourcisDents.add(b);
+        }
+        enteteSchema.add(titreSchema, BorderLayout.WEST);
+        enteteSchema.add(raccourcisDents, BorderLayout.EAST);
+
         schemaDentaire = new ma.dentalsoft.ui.components.SchemaDentairePanel();
-        carteSchema.add(titreSchema, BorderLayout.NORTH);
+        btnSup.addActionListener(e -> schemaDentaire.selectionnerArcadeSup());
+        btnInf.addActionListener(e -> schemaDentaire.selectionnerArcadeInf());
+        btnTout.addActionListener(e -> schemaDentaire.selectionnerTout());
+        btnEff.addActionListener(e -> schemaDentaire.effacerSelection());
+
+        carteSchema.add(enteteSchema, BorderLayout.NORTH);
         carteSchema.add(schemaDentaire, BorderLayout.CENTER);
 
         CardPanel formulaire = creerFormulaire();
-        schemaDentaire.setOnToothSelected(fdi -> {
-            if (txtDent != null) txtDent.setText(String.valueOf(fdi));
-            if (lblDentSelectionneeTitre != null) lblDentSelectionneeTitre.setText("Dent " + fdi);
-            if (lblDentSelectionneeNom != null) {
-                lblDentSelectionneeNom.setText(ma.dentalsoft.ui.components.SchemaDentairePanel.libelleAnatomique(fdi));
+        schemaDentaire.setOnSelectionChanged(dents -> {
+            String formatted = ma.dentalsoft.ui.components.SchemaDentairePanel.formaterSelection(dents);
+            if (txtDent != null) txtDent.setText(formatted);
+            if (lblDentSelectionneeTitre != null && lblDentSelectionneeNom != null) {
+                if (dents.isEmpty()) {
+                    lblDentSelectionneeTitre.setText("Soin global (sans dent spécifique)");
+                    lblDentSelectionneeNom.setText("Cliquez sur une ou plusieurs dents sur le schéma");
+                } else if (dents.size() == 1) {
+                    int fdi = dents.iterator().next();
+                    lblDentSelectionneeTitre.setText("Dent " + fdi);
+                    lblDentSelectionneeNom.setText(ma.dentalsoft.ui.components.SchemaDentairePanel.libelleAnatomique(fdi));
+                } else {
+                    lblDentSelectionneeTitre.setText(dents.size() + " dents sélectionnées");
+                    lblDentSelectionneeNom.setText(formatted);
+                }
             }
         });
 
@@ -963,9 +995,7 @@ public class ConsultationPanel extends JPanel {
         if (schemaDentaire != null) {
             java.util.Set<Integer> traitees = new java.util.HashSet<>();
             for (Intervention inter : interventionsCourantes) {
-                if (inter.getDent() != null) {
-                    try { traitees.add(Integer.parseInt(inter.getDent().trim())); } catch (NumberFormatException ignored) {}
-                }
+                traitees.addAll(ma.dentalsoft.ui.components.SchemaDentairePanel.parserDents(inter.getDent()));
             }
             schemaDentaire.setDentsTraitees(traitees);
         }

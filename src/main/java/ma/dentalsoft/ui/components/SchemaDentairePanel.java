@@ -51,9 +51,10 @@ public class SchemaDentairePanel extends JPanel {
 
     private final List<ToothHit> hits = new ArrayList<>();
     private final Set<Integer> dentsTraitees = new HashSet<>();
-    private Integer dentSelectionnee = 16;
+    private final java.util.LinkedHashSet<Integer> dentsSelectionnees = new java.util.LinkedHashSet<>(List.of(16));
+    private Integer derniereDentCliquee = 16;
     private Integer dentSurvolee;
-    private Consumer<Integer> onToothSelected;
+    private Consumer<Set<Integer>> onSelectionChanged;
 
     public SchemaDentairePanel() {
         setOpaque(false);
@@ -84,11 +85,17 @@ public class SchemaDentairePanel extends JPanel {
             public void mouseClicked(MouseEvent e) {
                 Integer found = trouverDent(e.getPoint());
                 if (found != null) {
-                    dentSelectionnee = found;
-                    repaint();
-                    if (onToothSelected != null) {
-                        onToothSelected.accept(found);
+                    if (dentsSelectionnees.contains(found)) {
+                        dentsSelectionnees.remove(found);
+                        derniereDentCliquee = dentsSelectionnees.isEmpty()
+                                ? null
+                                : dentsSelectionnees.stream().reduce((a, b) -> b).orElse(null);
+                    } else {
+                        dentsSelectionnees.add(found);
+                        derniereDentCliquee = found;
                     }
+                    repaint();
+                    notifierSelection();
                 }
             }
         };
@@ -96,17 +103,105 @@ public class SchemaDentairePanel extends JPanel {
         addMouseMotionListener(mouse);
     }
 
-    public void setOnToothSelected(Consumer<Integer> listener) {
-        this.onToothSelected = listener;
+    private void notifierSelection() {
+        if (onSelectionChanged != null) {
+            onSelectionChanged.accept(Collections.unmodifiableSet(new java.util.LinkedHashSet<>(dentsSelectionnees)));
+        }
+    }
+
+    public void setOnSelectionChanged(Consumer<Set<Integer>> listener) {
+        this.onSelectionChanged = listener;
     }
 
     public void setDentSelectionnee(Integer fdi) {
-        this.dentSelectionnee = fdi;
+        dentsSelectionnees.clear();
+        if (fdi != null) {
+            dentsSelectionnees.add(fdi);
+        }
+        derniereDentCliquee = fdi;
         repaint();
+        notifierSelection();
     }
 
-    public Integer getDentSelectionnee() {
-        return dentSelectionnee;
+    public Set<Integer> getDentsSelectionnees() {
+        return Collections.unmodifiableSet(new java.util.LinkedHashSet<>(dentsSelectionnees));
+    }
+
+    public void selectionnerArcadeSup() {
+        dentsSelectionnees.clear();
+        for (int fdi : ARCADE_SUP) dentsSelectionnees.add(fdi);
+        derniereDentCliquee = 11;
+        repaint();
+        notifierSelection();
+    }
+
+    public void selectionnerArcadeInf() {
+        dentsSelectionnees.clear();
+        for (int fdi : ARCADE_INF) dentsSelectionnees.add(fdi);
+        derniereDentCliquee = 41;
+        repaint();
+        notifierSelection();
+    }
+
+    public void selectionnerTout() {
+        dentsSelectionnees.clear();
+        for (int fdi : ARCADE_SUP) dentsSelectionnees.add(fdi);
+        for (int fdi : ARCADE_INF) dentsSelectionnees.add(fdi);
+        derniereDentCliquee = null;
+        repaint();
+        notifierSelection();
+    }
+
+    public void effacerSelection() {
+        dentsSelectionnees.clear();
+        derniereDentCliquee = null;
+        repaint();
+        notifierSelection();
+    }
+
+    public static String formaterSelection(Set<Integer> selection) {
+        if (selection == null || selection.isEmpty()) return "";
+        if (selection.size() == 32) return "Toutes (32)";
+        if (selection.size() == 16) {
+            boolean toutSup = true;
+            for (int f : ARCADE_SUP) if (!selection.contains(f)) { toutSup = false; break; }
+            if (toutSup) return "Arcade sup.";
+            boolean toutInf = true;
+            for (int f : ARCADE_INF) if (!selection.contains(f)) { toutInf = false; break; }
+            if (toutInf) return "Arcade inf.";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (Integer fdi : selection) {
+            if (sb.length() > 0) sb.append(", ");
+            sb.append(fdi);
+        }
+        return sb.toString();
+    }
+
+    public static Set<Integer> parserDents(String texte) {
+        Set<Integer> res = new HashSet<>();
+        if (texte == null || texte.isBlank()) return res;
+        String lower = texte.trim().toLowerCase();
+        if (lower.contains("toutes")) {
+            for (int f : ARCADE_SUP) res.add(f);
+            for (int f : ARCADE_INF) res.add(f);
+            return res;
+        }
+        if (lower.contains("sup")) {
+            for (int f : ARCADE_SUP) res.add(f);
+            return res;
+        }
+        if (lower.contains("inf")) {
+            for (int f : ARCADE_INF) res.add(f);
+            return res;
+        }
+        for (String part : texte.split("[,;/\\s]+")) {
+            try {
+                int val = Integer.parseInt(part.trim());
+                if (NOMS_DENTS.containsKey(val)) res.add(val);
+            } catch (NumberFormatException ignored) {}
+        }
+        return res;
     }
 
     public void setDentsTraitees(Set<Integer> dents) {
@@ -155,10 +250,10 @@ public class SchemaDentairePanel extends JPanel {
             dessinerArcade(g2, ARCADE_SUP, cx, cy - 10, rx, ry * 0.88, true);
             dessinerArcade(g2, ARCADE_INF, cx, cy + 10, rx, ry * 0.88, false);
 
-            // 3. Bulle d'appel (callout) sur la dent sélectionnée
-            if (dentSelectionnee != null) {
+            // 3. Bulle d'appel (callout) sur la dernière dent cliquée
+            if (derniereDentCliquee != null && dentsSelectionnees.contains(derniereDentCliquee)) {
                 for (ToothHit hit : hits) {
-                    if (hit.fdi == dentSelectionnee) {
+                    if (hit.fdi == derniereDentCliquee) {
                         dessinerCallout(g2, hit, cx);
                         break;
                     }
@@ -197,7 +292,7 @@ public class SchemaDentairePanel extends JPanel {
             Shape toothShape = new RoundRectangle2D.Double(x - tw / 2.0, y - th / 2.0, tw, th, 9, 9);
             hits.add(new ToothHit(fdi, x, y, toothShape));
 
-            boolean selected = Integer.valueOf(fdi).equals(dentSelectionnee);
+            boolean selected = dentsSelectionnees.contains(fdi);
             boolean hovered = Integer.valueOf(fdi).equals(dentSurvolee);
             boolean treated = dentsTraitees.contains(fdi);
 
