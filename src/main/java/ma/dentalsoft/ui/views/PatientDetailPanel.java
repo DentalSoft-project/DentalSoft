@@ -92,12 +92,20 @@ public class PatientDetailPanel extends JPanel {
     private SituationFinanciereDTO situationFinanciere;
 
     // Header widgets
-    private final JLabel lblAvatar = new JLabel("PT", SwingConstants.CENTER);
+    private final ma.dentalsoft.ui.components.AvatarBadge avatarPatient = new ma.dentalsoft.ui.components.AvatarBadge(58, true);
     private final JLabel lblNom = new JLabel("Patient");
     private final JLabel lblMeta = new JLabel("—");
     private final JLabel lblKpiRdv = new JLabel("0");
     private final JLabel lblKpiConsults = new JLabel("0");
     private final JLabel lblKpiSolde = new JLabel("0,00 DH");
+
+    // Modern pill tab bar + CardLayout (fidèle aux maquettes)
+    private final java.awt.CardLayout ongletsLayout = new java.awt.CardLayout();
+    private final JPanel ongletsContenu = new JPanel(ongletsLayout);
+    private final java.util.Map<String, JButton> ongletBoutons = new java.util.LinkedHashMap<>();
+    private final java.awt.CardLayout consultVueLayout = new java.awt.CardLayout();
+    private final JPanel consultVueConteneur = new JPanel(consultVueLayout);
+    private final JPanel consultDetailHolder = new JPanel(new BorderLayout());
 
     // Onglet 1 : Informations & Notes cliniques
     private final JLabel lblInfoIdentite = new JLabel("—");
@@ -153,8 +161,10 @@ public class PatientDetailPanel extends JPanel {
         this.situationFinanciere = null;
 
         // Mise à jour immédiate de l'en-tête
-        lblAvatar.setText(initiales(row.nomComplet()));
+        avatarPatient.setIdentity("patient_" + row.id(), row.prenom(), row.nom(), !row.archive());
         lblNom.setText(row.nomComplet());
+        consultVueLayout.show(consultVueConteneur, "LISTE_CONSULTS");
+        selectionnerOnglet("SITUATION_FINANCIERE");
         int age = row.dateNaissance() != null ? Period.between(row.dateNaissance(), LocalDate.now()).getYears() : 0;
         String ass = (row.assurance() == null || row.assurance().isBlank()) ? "Sans assurance" : row.assurance();
         lblMeta.setText(String.format("N° Patient : PAT-%05d   •   %d ans   •   %s   •   %s",
@@ -366,10 +376,10 @@ public class PatientDetailPanel extends JPanel {
 
     private void construireInterface() {
         setLayout(new BorderLayout(0, 12));
-        setBackground(UiColors.BACKGROUND);
+        setBackground(new Color(0xEFF6FC));
         setBorder(BorderFactory.createEmptyBorder(16, 22, 16, 22));
 
-        // --- TOP : Barre retour + Bandeau Identité & KPIs ---
+        // --- TOP : Barre retour + Bandeau Identité & KPIs + Barre d'onglets pilules (maquette) ---
         JPanel top = new JPanel(new BorderLayout(0, 10));
         top.setOpaque(false);
 
@@ -379,7 +389,7 @@ public class PatientDetailPanel extends JPanel {
         btnRetour.addActionListener(e -> { if (onRetour != null) onRetour.run(); });
         JLabel titrePage = new JLabel("Dossier médical");
         titrePage.setFont(new Font(UiTypography.pageTitle().getFamily(), Font.BOLD, 22));
-        titrePage.setForeground(UiColors.PRIMARY);
+        titrePage.setForeground(new Color(0x0F3559));
         JButton btnRefresh = ButtonFactory.create("Actualiser", ButtonStyles.SECONDARY);
         btnRefresh.addActionListener(e -> rafraichirDonnees());
 
@@ -390,46 +400,90 @@ public class PatientDetailPanel extends JPanel {
         navRow.add(leftNav, BorderLayout.WEST);
         navRow.add(btnRefresh, BorderLayout.EAST);
 
+        JPanel headerAndTabs = new JPanel(new BorderLayout(0, 10));
+        headerAndTabs.setOpaque(false);
+        headerAndTabs.add(creerBandeauPatient(), BorderLayout.NORTH);
+        headerAndTabs.add(creerBarreOngletsPilules(), BorderLayout.SOUTH);
+
         top.add(navRow, BorderLayout.NORTH);
-        top.add(creerBandeauPatient(), BorderLayout.CENTER);
+        top.add(headerAndTabs, BorderLayout.CENTER);
         add(top, BorderLayout.NORTH);
 
-        // --- CENTER : Les 6 onglets exacts de la maquette ---
-        JTabbedPane tabs = new JTabbedPane();
-        tabs.setFont(UiTypography.bold(13));
-        tabs.addTab("Informations", creerOngletInformations());
-        tabs.addTab("Consultations", creerOngletConsultations());
-        tabs.addTab("Rendez-vous", creerOngletRdvs());
-        tabs.addTab("Certificats", creerOngletCertificats());
-        tabs.addTab("Ordonnances", creerOngletOrdonnances());
-        tabs.addTab("Situation financière", creerOngletSituationFinanciere());
-        add(tabs, BorderLayout.CENTER);
+        // --- CENTER : Contenu des 6 onglets de la maquette ---
+        ongletsContenu.setOpaque(false);
+        ongletsContenu.add(creerOngletInformations(), "INFORMATIONS");
+        ongletsContenu.add(creerOngletConsultations(), "CONSULTATIONS");
+        ongletsContenu.add(creerOngletRdvs(), "RDV");
+        ongletsContenu.add(creerOngletCertificats(), "CERTIFICATS");
+        ongletsContenu.add(creerOngletOrdonnances(), "ORDONNANCES");
+        ongletsContenu.add(creerOngletSituationFinanciere(), "SITUATION_FINANCIERE");
+        add(ongletsContenu, BorderLayout.CENTER);
+        selectionnerOnglet("SITUATION_FINANCIERE");
 
-        // --- BOTTOM : Pied de page ---
+        // --- BOTTOM : Bandeau d'information doux (style maquette) ---
+        JPanel footBar = new JPanel(new BorderLayout());
+        footBar.setBackground(new Color(0xE4F5F8));
+        footBar.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(0xC5E8EE), 1, true),
+                BorderFactory.createEmptyBorder(8, 16, 8, 16)));
         lblMajPied.setFont(UiTypography.caption());
-        lblMajPied.setForeground(UiColors.SECONDARY);
-        add(lblMajPied, BorderLayout.SOUTH);
+        lblMajPied.setForeground(new Color(0x0F3559));
+        footBar.add(lblMajPied, BorderLayout.WEST);
+        add(footBar, BorderLayout.SOUTH);
+    }
+
+    private JPanel creerBarreOngletsPilules() {
+        CardPanel bar = new CardPanel(new GridLayout(1, 6, 8, 0), 8, 6);
+        ajouterBoutonOnglet(bar, "INFORMATIONS", "Informations");
+        ajouterBoutonOnglet(bar, "CONSULTATIONS", "Consultations");
+        ajouterBoutonOnglet(bar, "RDV", "Rendez-vous");
+        ajouterBoutonOnglet(bar, "CERTIFICATS", "Certificats");
+        ajouterBoutonOnglet(bar, "ORDONNANCES", "Ordonnances");
+        ajouterBoutonOnglet(bar, "SITUATION_FINANCIERE", "Situation financière");
+        return bar;
+    }
+
+    private void ajouterBoutonOnglet(JPanel bar, String cle, String libelle) {
+        JButton btn = new JButton(libelle);
+        btn.setFont(UiTypography.bold(13));
+        btn.setFocusPainted(false);
+        btn.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+        btn.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
+        btn.setContentAreaFilled(false);
+        btn.setOpaque(true);
+        btn.addActionListener(e -> selectionnerOnglet(cle));
+        ongletBoutons.put(cle, btn);
+        bar.add(btn);
+    }
+
+    private void selectionnerOnglet(String cle) {
+        ongletsLayout.show(ongletsContenu, cle);
+        ongletBoutons.forEach((k, b) -> {
+            boolean actif = k.equals(cle);
+            b.setBackground(actif ? new Color(0xE6FAF8) : Color.WHITE);
+            b.setForeground(actif ? new Color(0x0E7490) : new Color(0x334155));
+            b.setBorder(actif
+                    ? BorderFactory.createCompoundBorder(
+                            BorderFactory.createMatteBorder(0, 0, 3, 0, UiColors.ACCENT),
+                            BorderFactory.createEmptyBorder(10, 12, 7, 12))
+                    : BorderFactory.createEmptyBorder(10, 12, 10, 12));
+        });
     }
 
     private JPanel creerBandeauPatient() {
         CardPanel card = new CardPanel(new BorderLayout(18, 0), 18, 14);
 
-        // Gauche : Avatar + Nom + badge Actif + Meta
+        // Gauche : Avatar circulaire + Nom + badge Actif + Meta
         JPanel left = new JPanel(new BorderLayout(14, 0));
         left.setOpaque(false);
-        lblAvatar.setOpaque(true);
-        lblAvatar.setBackground(UiColors.PRIMARY);
-        lblAvatar.setForeground(Color.WHITE);
-        lblAvatar.setFont(UiTypography.bold(18));
-        lblAvatar.setPreferredSize(new Dimension(56, 56));
 
         JPanel infos = new JPanel();
         infos.setOpaque(false);
         infos.setLayout(new BoxLayout(infos, BoxLayout.Y_AXIS));
         JPanel nomLigne = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         nomLigne.setOpaque(false);
-        lblNom.setFont(new Font(UiTypography.pageTitle().getFamily(), Font.BOLD, 19));
-        lblNom.setForeground(UiColors.PRIMARY);
+        lblNom.setFont(new Font(UiTypography.pageTitle().getFamily(), Font.BOLD, 20));
+        lblNom.setForeground(new Color(0x0F3559));
         JLabel badgeActif = DashboardCharts.pill("Patient Actif", UiColors.ACCENT, Color.WHITE);
         nomLigne.add(lblNom);
         nomLigne.add(badgeActif);
@@ -440,14 +494,14 @@ public class PatientDetailPanel extends JPanel {
         infos.add(Box.createVerticalStrut(4));
         infos.add(lblMeta);
 
-        left.add(lblAvatar, BorderLayout.WEST);
+        left.add(avatarPatient, BorderLayout.WEST);
         left.add(infos, BorderLayout.CENTER);
 
         // Droite : 3 mini-KPIs (RDV, Consultations, Solde dû)
         JPanel kpis = new JPanel(new GridLayout(1, 3, 12, 0));
         kpis.setOpaque(false);
-        kpis.add(creerMiniKpi("RDV", lblKpiRdv, new Color(0xEEF6FC), UiColors.PRIMARY));
-        kpis.add(creerMiniKpi("Consultations", lblKpiConsults, new Color(0xEEF6FC), UiColors.PRIMARY));
+        kpis.add(creerMiniKpi("RDV", lblKpiRdv, new Color(0xEEF6FC), new Color(0x0F3559)));
+        kpis.add(creerMiniKpi("Consultations", lblKpiConsults, new Color(0xEEF6FC), new Color(0x0F3559)));
         kpis.add(creerMiniKpi("Solde dû", lblKpiSolde, new Color(0xE6FAF8), new Color(0x0E7490)));
 
         card.add(left, BorderLayout.CENTER);
@@ -501,7 +555,9 @@ public class PatientDetailPanel extends JPanel {
     }
 
     private JPanel creerOngletConsultations() {
-        CardPanel card = new CardPanel(new BorderLayout(0, 10), 16, 14);
+        consultVueConteneur.setOpaque(false);
+
+        CardPanel cardListe = new CardPanel(new BorderLayout(0, 10), 16, 14);
         JPanel header = new JPanel(new BorderLayout());
         header.setOpaque(false);
         JLabel title = new JLabel("Historique des consultations");
@@ -519,9 +575,14 @@ public class PatientDetailPanel extends JPanel {
 
         TableStyler.applyTo(tableConsults);
         tableConsults.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        card.add(header, BorderLayout.NORTH);
-        card.add(new JScrollPane(tableConsults), BorderLayout.CENTER);
-        return card;
+        cardListe.add(header, BorderLayout.NORTH);
+        cardListe.add(new JScrollPane(tableConsults), BorderLayout.CENTER);
+
+        consultDetailHolder.setOpaque(false);
+        consultVueConteneur.add(cardListe, "LISTE_CONSULTS");
+        consultVueConteneur.add(consultDetailHolder, "DETAIL_CONSULT");
+        consultVueLayout.show(consultVueConteneur, "LISTE_CONSULTS");
+        return consultVueConteneur;
     }
 
     private JPanel creerOngletRdvs() {
@@ -709,15 +770,7 @@ public class PatientDetailPanel extends JPanel {
         Utilisateur u = session.getUtilisateur();
         if (u == null) return;
         try {
-            JFrame f = new JFrame("DentalSoft — Nouvelle consultation (" + patient.nomComplet() + ")");
-            f.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-            f.setSize(new Dimension(1080, 760));
-            f.setLocationRelativeTo(this);
-            f.setContentPane(new ConsultationPanel(dossier.getId(), u.getIdUtilisateur(), null));
-            f.addWindowListener(new java.awt.event.WindowAdapter() {
-                @Override public void windowClosed(java.awt.event.WindowEvent e) { rafraichirDonnees(); }
-            });
-            f.setVisible(true);
+            afficherConsultationInline(new ConsultationPanel(dossier.getId(), u.getIdUtilisateur(), null));
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(), "Consultation", JOptionPane.ERROR_MESSAGE);
         }
@@ -731,18 +784,27 @@ public class PatientDetailPanel extends JPanel {
         }
         Long id = (Long) consultModel.getValueAt(tableConsults.convertRowIndexToModel(row), 0);
         try {
-            JFrame f = new JFrame("DentalSoft — Consultation #" + id);
-            f.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-            f.setSize(new Dimension(1080, 760));
-            f.setLocationRelativeTo(this);
-            f.setContentPane(new ConsultationPanel(id));
-            f.addWindowListener(new java.awt.event.WindowAdapter() {
-                @Override public void windowClosed(java.awt.event.WindowEvent e) { rafraichirDonnees(); }
-            });
-            f.setVisible(true);
+            afficherConsultationInline(new ConsultationPanel(id));
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(), "Consultation", JOptionPane.ERROR_MESSAGE);
         }
+    }
+
+    private void afficherConsultationInline(ConsultationPanel cp) {
+        consultDetailHolder.removeAll();
+        JPanel topBack = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        topBack.setOpaque(false);
+        JButton btnBack = ButtonFactory.create("← Retour aux consultations du dossier", ButtonStyles.OUTLINED);
+        btnBack.addActionListener(e -> {
+            consultVueLayout.show(consultVueConteneur, "LISTE_CONSULTS");
+            rafraichirDonnees();
+        });
+        topBack.add(btnBack);
+        consultDetailHolder.add(topBack, BorderLayout.NORTH);
+        consultDetailHolder.add(cp, BorderLayout.CENTER);
+        consultDetailHolder.revalidate();
+        consultDetailHolder.repaint();
+        consultVueLayout.show(consultVueConteneur, "DETAIL_CONSULT");
     }
 
     private void ouvrirDocumentSurConsultationCloturee(boolean certificat) {

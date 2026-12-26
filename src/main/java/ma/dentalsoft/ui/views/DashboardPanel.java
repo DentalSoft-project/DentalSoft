@@ -361,7 +361,7 @@ public class DashboardPanel extends JPanel {
 
         CardPanel carteRdv = new CardPanel(new BorderLayout(0, 12), 18, 16);
         carteRdv.add(
-                DashboardCharts.sectionHeader(IconKind.CALENDAR, "Prochains rendez-vous", "Voir tout", () -> naviguer("RDV")),
+                DashboardCharts.sectionHeader(IconKind.CALENDAR, "Prochains rendez-vous", "Voir tout", () -> naviguer("AGENDA")),
                 BorderLayout.NORTH);
         medProchainsRdvList = new JPanel();
         medProchainsRdvList.setOpaque(false);
@@ -456,7 +456,7 @@ public class DashboardPanel extends JPanel {
 
         CardPanel carteRdv = new CardPanel(new BorderLayout(0, 12), 18, 16);
         carteRdv.add(
-                DashboardCharts.sectionHeader(IconKind.CLOCK, "Prochains rendez-vous", "Voir tout", () -> naviguer("RDV")),
+                DashboardCharts.sectionHeader(IconKind.CLOCK, "Prochains rendez-vous", "Voir tout", () -> naviguer("AGENDA")),
                 BorderLayout.NORTH);
         secProchainsRdvList = new JPanel();
         secProchainsRdvList.setOpaque(false);
@@ -754,7 +754,7 @@ public class DashboardPanel extends JPanel {
         row.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
-                naviguer("RDV");
+                naviguer("AGENDA");
             }
         });
 
@@ -793,7 +793,7 @@ public class DashboardPanel extends JPanel {
         row.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
-                naviguer("RDV");
+                naviguer("AGENDA");
             }
         });
 
