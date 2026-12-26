@@ -212,3 +212,25 @@ INSERT IGNORE INTO paiement (facture_id, auteur_id, reference, date_paiement, mo
     (@f1, @id_sec, '11111111-1111-4111-8111-111111111101', DATE_SUB(NOW(), INTERVAL 6 DAY),  950.00, 'CARTE',    @id_sec),
     (@f2, @id_sec, '11111111-1111-4111-8111-111111111102', DATE_SUB(NOW(), INTERVAL 3 DAY),  400.00, 'ESPECES',  @id_sec),
     (@f4, @id_sec, '11111111-1111-4111-8111-111111111104', DATE_SUB(NOW(), INTERVAL 1 DAY), 1400.00, 'VIREMENT', @id_sec);
+
+-- ============================================================================
+-- 10. Multi-cabinet, multi-secrétaires et File d'attente du jour (CURDATE())
+-- ============================================================================
+UPDATE patient SET cabinet_id = COALESCE(@id_cabinet, 1) WHERE cabinet_id IS NULL;
+
+INSERT IGNORE INTO medecin_secretaire (medecin_id, secretaire_id)
+SELECT m.id_utilisateur, s.id_utilisateur
+FROM utilisateurs m
+JOIN roles rm ON rm.id_role = m.id_role AND rm.code = 'MEDECIN'
+JOIN utilisateurs s ON COALESCE(s.cabinet_id, 1) = COALESCE(m.cabinet_id, 1)
+JOIN roles rs ON rs.id_role = s.id_role AND rs.code = 'SECRETAIRE';
+
+INSERT INTO rdv (dossier_id, medecin_id, debut, fin, motif, statut, salle, arrivee_at, cree_par)
+SELECT * FROM (
+    SELECT @d1 AS dossier_id, @id_medecin AS medecin_id, TIMESTAMP(CURDATE(), '09:00:00') AS debut, TIMESTAMP(CURDATE(), '09:30:00') AS fin, 'Contrôle post-soin' AS motif, 'CLOTURE' AS statut, 'Salle 1' AS salle, TIMESTAMP(CURDATE(), '08:52:00') AS arrivee_at, @id_sec AS cree_par
+    UNION ALL SELECT @d2, @id_medecin, TIMESTAMP(CURDATE(), '10:00:00'), TIMESTAMP(CURDATE(), '10:45:00'), 'Traitement carie molaire', 'EN_CONSULTATION', 'Salle 1', TIMESTAMP(CURDATE(), '09:50:00'), @id_sec
+    UNION ALL SELECT @d3, @id_medecin, TIMESTAMP(CURDATE(), '11:00:00'), TIMESTAMP(CURDATE(), '11:30:00'), 'Détartrage complet', 'APPELE', 'Salle 2', DATE_SUB(NOW(), INTERVAL 12 MINUTE), @id_sec
+    UNION ALL SELECT @d4, @id_medecin, TIMESTAMP(CURDATE(), '11:30:00'), TIMESTAMP(CURDATE(), '12:00:00'), 'Pose couronne céramique', 'EN_ATTENTE', 'Salle 1', DATE_SUB(NOW(), INTERVAL 6 MINUTE), @id_sec
+) AS seed_file_jour
+WHERE @d1 IS NOT NULL AND @d2 IS NOT NULL AND @d3 IS NOT NULL AND @d4 IS NOT NULL AND @id_medecin IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM rdv WHERE DATE(debut) = CURDATE());
