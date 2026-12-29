@@ -174,6 +174,22 @@ public class JdbcDashboardRepository {
                     ? queryLongSafe(cn, "SELECT COUNT(*) FROM rdv WHERE DATE(debut) = CURDATE() AND statut IN ('EN_ATTENTE','APPELE')")
                     : queryLongSafe(cn, "SELECT COUNT(*) FROM rdv WHERE medecin_id = ? AND DATE(debut) = CURDATE() AND statut IN ('EN_ATTENTE','APPELE')", medecinId);
 
+            long actesRealises = medecinId == null
+                    ? queryLongSafe(cn, "SELECT COALESCE(SUM(quantite), 0) FROM consultation_module_intervention")
+                            + queryLongSafe(cn, "SELECT COUNT(*) FROM intervention")
+                    : queryLongSafe(cn, """
+                            SELECT COALESCE(SUM(i.quantite), 0)
+                            FROM consultation_module_intervention i
+                            JOIN consultation_module c ON c.id = i.consultation_id
+                            WHERE c.medecin_id = ?
+                            """, medecinId)
+                            + queryLongSafe(cn, """
+                            SELECT COUNT(*)
+                            FROM intervention i
+                            JOIN consultation c ON c.id = i.consultation_id
+                            WHERE c.medecin_id = ?
+                            """, medecinId);
+
             LocalDate lundi = today.with(DayOfWeek.MONDAY);
             java.math.BigDecimal recetteJour = calculerRecettePeriode(cn, medecinId, debutJour, finJour);
             java.math.BigDecimal recetteSemaine = calculerRecettePeriode(cn, medecinId, lundi.atStartOfDay(), lundi.plusDays(7).atStartOfDay());
@@ -183,7 +199,7 @@ public class JdbcDashboardRepository {
                     patients, consultJour, rdvAVenir, ordonnances,
                     "+0%", formatVariation(consultJour, consultHier), "+0%", "+0%",
                     joursLabels, activite, prochainsRdv, patientsRecents, repartition,
-                    patientsEnAttente, recetteJour, recetteSemaine, recetteMois
+                    patientsEnAttente, actesRealises, recetteJour, recetteSemaine, recetteMois
             );
         } catch (SQLException ex) {
             return new MedecinDashboardData(
@@ -191,7 +207,7 @@ public class JdbcDashboardRepository {
                     List.of("1", "7", "14", "21", "30"),
                     List.of(0, 0, 0, 0, 0),
                     List.of(), List.of(), Map.of(),
-                    0, java.math.BigDecimal.ZERO, java.math.BigDecimal.ZERO, java.math.BigDecimal.ZERO
+                    0, 0, java.math.BigDecimal.ZERO, java.math.BigDecimal.ZERO, java.math.BigDecimal.ZERO
             );
         }
     }
@@ -239,6 +255,7 @@ public class JdbcDashboardRepository {
                     "SELECT COUNT(*) FROM consultation WHERE statut IN ('TERMINEE','CLOTURE')")
                     + queryLongSafe(cn,
                     "SELECT COUNT(*) FROM consultation_module WHERE statut IN ('TERMINEE','CLOTURE')");
+            String heuresTravail = calculerHeuresTravailJour(cn);
 
             return new SecretaireDashboardData(
                     rdvJour, patients, consultJour, ordonnances,
@@ -246,16 +263,38 @@ public class JdbcDashboardRepository {
                     formatDelta(patientsJour),
                     formatDelta(consultJour - consultHier),
                     lundi, rdvSemaine, prochainsRdv, derniersPatients,
-                    patientsEnAttente, facturesImprimees, rdvCrees, consultationsCloturees
+                    patientsEnAttente, facturesImprimees, rdvCrees, consultationsCloturees, heuresTravail
             );
         } catch (SQLException ex) {
             return new SecretaireDashboardData(
                     0, 0, 0, 0, "+0", "+0", "+0",
                     LocalDate.now().with(DayOfWeek.MONDAY),
                     List.of(), List.of(), List.of(),
-                    0, 0, 0, 0
+                    0, 0, 0, 0, "08:30–18:00"
             );
         }
+    }
+
+    private String calculerHeuresTravailJour(Connection cn) {
+        try (PreparedStatement ps = cn.prepareStatement("""
+                SELECT MIN(s.date_debut) AS debut_jour
+                FROM session_utilisateur s
+                JOIN utilisateurs u ON u.id_utilisateur = s.utilisateur_id
+                JOIN roles r ON r.id_role = u.id_role AND r.code = 'SECRETAIRE'
+                WHERE DATE(s.date_debut) = CURDATE()
+                """);
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next() && rs.getTimestamp("debut_jour") != null) {
+                LocalDateTime debut = rs.getTimestamp("debut_jour").toLocalDateTime();
+                Duration dur = Duration.between(debut, LocalDateTime.now());
+                long mins = Math.max(1, dur.toMinutes());
+                long h = mins / 60;
+                long m = mins % 60;
+                return h + "h " + String.format("%02d", m) + "m";
+            }
+        } catch (SQLException ignored) {
+        }
+        return "08:30–18:00";
     }
 
     private List<CabinetStatsItem> chargerStatsParCabinet(Connection cn) {
@@ -272,20 +311,29 @@ public class JdbcDashboardRepository {
                         JOIN roles r ON r.id_role = u.id_role AND r.code = 'MEDECIN'
                         WHERE u.actif = TRUE AND COALESCE(u.cabinet_id, 1) = c.id) AS nb_medecins,
                        (SELECT COUNT(*) FROM patient p
-                        WHERE p.archive = FALSE AND COALESCE(p.cabinet_id, 1) = c.id) AS nb_patients
+                        WHERE p.archive = FALSE AND COALESCE(p.cabinet_id, 1) = c.id) AS nb_patients,
+                       (SELECT COALESCE(SUM(pa.montant), 0.00)
+                        FROM paiement pa
+                        JOIN facture f ON f.id = pa.facture_id
+                        JOIN situation_financiere sf ON sf.id = f.situation_financiere_id
+                        JOIN dossier_medical dm ON dm.id = sf.dossier_id
+                        JOIN patient p ON p.id = dm.patient_id
+                        WHERE COALESCE(p.cabinet_id, 1) = c.id) AS chiffre_affaires
                 FROM cabinet_medical c
                 ORDER BY c.id ASC
                 """;
         try (PreparedStatement ps = cn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
+                java.math.BigDecimal ca = rs.getBigDecimal("chiffre_affaires");
                 list.add(new CabinetStatsItem(
                         rs.getLong("id"),
                         rs.getString("nom"),
                         rs.getLong("sessions_actives"),
                         rs.getLong("nb_secretaires"),
                         rs.getLong("nb_medecins"),
-                        rs.getLong("nb_patients")
+                        rs.getLong("nb_patients"),
+                        ca != null ? ca : java.math.BigDecimal.ZERO
                 ));
             }
         } catch (SQLException ignored) {

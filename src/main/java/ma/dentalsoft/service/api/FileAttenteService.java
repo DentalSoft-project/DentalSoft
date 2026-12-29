@@ -20,6 +20,9 @@ public interface FileAttenteService {
     /** Le médecin fait entrer le patient en consultation : Appelé/En attente -> En consultation. */
     FileAttenteItemDTO demarrerConsultation(Long rdvId) throws DentalSoftException;
 
-    /** Clôture du passage en file d'attente : En consultation -> Clôturé. */
+    /** Passage en attente de paiement après clôture de la consultation : En consultation -> Attente paiement. */
+    FileAttenteItemDTO passerEnAttentePaiement(Long rdvId) throws DentalSoftException;
+
+    /** Clôture du passage en file d'attente : En consultation / Attente paiement -> Clôturé. */
     FileAttenteItemDTO cloturerPassage(Long rdvId) throws DentalSoftException;
 }

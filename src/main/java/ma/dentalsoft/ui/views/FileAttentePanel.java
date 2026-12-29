@@ -359,7 +359,7 @@ public class FileAttentePanel extends JPanel {
         txtSearch.textProperty().addListener((o, ov, nv) -> afficherListeFiltree());
 
         comboFiltreStatut = new ComboBox<>();
-        comboFiltreStatut.getItems().addAll("Tous", "En attente", "Appelé", "En consultation", "Planifié", "Clôturé");
+        comboFiltreStatut.getItems().addAll("Tous", "En attente", "Appelé", "En consultation", "Attente paiement", "Planifié", "Clôturé");
         comboFiltreStatut.setValue("Tous");
         comboFiltreStatut.setOnAction(e -> afficherListeFiltree());
 
@@ -790,6 +790,13 @@ public class FileAttentePanel extends JPanel {
             b.getStyleClass().add("btn-row-action");
             b.setOnAction(e -> ouvrirConsultationDepuisFile(item));
             actionWrap.getChildren().add(b);
+        } else if ("ATTENTE_PAIEMENT".equals(item.statut()) && !estMedecin) {
+            Button b = new Button("Encaisser ✓");
+            b.getStyleClass().add("btn-row-action");
+            b.setOnAction(e -> executerAction(
+                    () -> controller.cloturerPassage(item.rdvId()),
+                    "Paiement validé — passage de " + item.patientNomComplet() + " clôturé."));
+            actionWrap.getChildren().add(b);
         } else {
             Label chev = skipI18n(new Label("›"));
             chev.setStyle("-fx-font-size: 18px; -fx-text-fill: #94A3B8;");
@@ -1019,6 +1026,7 @@ public class FileAttentePanel extends JPanel {
             case "EN_ATTENTE" -> "En attente";
             case "APPELE" -> "Appelé";
             case "EN_CONSULTATION" -> "En consultation";
+            case "ATTENTE_PAIEMENT" -> "Attente paiement";
             case "CLOTURE", "TERMINE" -> "Clôturé";
             default -> statut;
         };
@@ -1030,6 +1038,7 @@ public class FileAttentePanel extends JPanel {
             case "EN_ATTENTE" -> "●  En attente";
             case "APPELE" -> "▶  Appelé";
             case "EN_CONSULTATION" -> "●  En cours";
+            case "ATTENTE_PAIEMENT" -> "●  Paiement";
             case "CLOTURE", "TERMINE" -> "✓  Clôturé";
             default -> statut;
         };

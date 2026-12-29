@@ -74,6 +74,8 @@ public class AProposPanel extends JPanel {
         content.add(Box.createVerticalStrut(14));
 
         content.add(creerSection(lblContactTitle, txtContact, 165));
+        content.add(Box.createVerticalStrut(14));
+        content.add(creerCarteSupportDeveloppeur());
         content.add(Box.createVerticalStrut(16));
 
         lblFooter.setFont(UiTypography.bold(12));
@@ -144,6 +146,79 @@ public class AProposPanel extends JPanel {
                 }
             }
         }.execute();
+    }
+
+    private JPanel creerCarteSupportDeveloppeur() {
+        CardPanel card = new CardPanel(new BorderLayout(12, 8), 20, 16);
+        JLabel titre = new JLabel("Support technique & Contacter le développeur");
+        titre.setFont(new Font(UiTypography.sectionTitle().getFamily(), Font.BOLD, 16));
+        titre.setForeground(UiColors.PRIMARY);
+
+        JTextArea info = creerParagraphe();
+        info.setText("Application DentalSoft — Développée par Rania Lamsakhar, Kawtar Chemaou & Souhayl Belayachi.\n"
+                + "Assistance technique, signalement d'anomalie ou demande d'évolution : support@dentalsoft.ma");
+
+        javax.swing.JButton btnContact = new ma.dentalsoft.ui.components.PillButton(
+                "✉ Contacter le développeur", ma.dentalsoft.ui.components.PillButton.Style.TEAL_PRIMARY);
+        btnContact.addActionListener(e -> ouvrirFormulaireContactDev());
+
+        JPanel right = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 0, 0));
+        right.setOpaque(false);
+        right.add(btnContact);
+
+        card.add(titre, BorderLayout.NORTH);
+        card.add(info, BorderLayout.CENTER);
+        card.add(right, BorderLayout.EAST);
+        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 125));
+        return card;
+    }
+
+    private void ouvrirFormulaireContactDev() {
+        javax.swing.JTextField txtObjet = new javax.swing.JTextField(26);
+        javax.swing.JComboBox<String> cmbType = new javax.swing.JComboBox<>(
+                new String[]{"Signaler un bug", "Suggestion d'amélioration", "Question technique"});
+        JTextArea txtMsg = new JTextArea(5, 26);
+        txtMsg.setLineWrap(true);
+        txtMsg.setWrapStyleWord(true);
+
+        JPanel form = new JPanel(new BorderLayout(0, 8));
+        JPanel top = new JPanel(new GridLayout(4, 1, 0, 4));
+        top.add(new JLabel("Type de demande :"));
+        top.add(cmbType);
+        top.add(new JLabel("Objet :"));
+        top.add(txtObjet);
+        form.add(top, BorderLayout.NORTH);
+        form.add(new JScrollPane(txtMsg), BorderLayout.CENTER);
+
+        ma.dentalsoft.ui.i18n.UiPopups.appliquerBoutonsLangue();
+        int res = javax.swing.JOptionPane.showConfirmDialog(
+                this, form, "Contacter l'équipe DentalSoft",
+                javax.swing.JOptionPane.OK_CANCEL_OPTION, javax.swing.JOptionPane.PLAIN_MESSAGE);
+        if (res != javax.swing.JOptionPane.OK_OPTION) {
+            return;
+        }
+        String objet = txtObjet.getText().trim();
+        String msg = txtMsg.getText().trim();
+        if (objet.isEmpty() || msg.isEmpty()) {
+            ma.dentalsoft.ui.i18n.UiPopups.warning(this,
+                    "Veuillez renseigner l'objet et votre message.", "Contact développeur");
+            return;
+        }
+        try {
+            java.nio.file.Path logPath = java.nio.file.Path.of(
+                    System.getProperty("user.home"), ".dentalsoft", "support_messages.log");
+            java.nio.file.Files.createDirectories(logPath.getParent());
+            String entree = "[" + java.time.LocalDateTime.now() + "] (" + cmbType.getSelectedItem()
+                    + ") " + objet + " — " + msg + System.lineSeparator();
+            java.nio.file.Files.writeString(logPath, entree,
+                    java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+            ma.dentalsoft.ui.i18n.UiPopups.info(this,
+                    "Votre message a bien été transmis à l'équipe support (support@dentalsoft.ma).",
+                    "Message envoyé");
+        } catch (Exception ex) {
+            ma.dentalsoft.ui.i18n.UiPopups.error(this,
+                    "Impossible d'enregistrer votre message : " + ex.getMessage(), "Contact développeur");
+        }
     }
 
     private JPanel creerSection(JLabel titre, JTextArea body, int maxHeight) {

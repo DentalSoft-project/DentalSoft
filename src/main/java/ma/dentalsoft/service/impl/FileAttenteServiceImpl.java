@@ -171,6 +171,19 @@ public class FileAttenteServiceImpl implements FileAttenteService {
     }
 
     @Override
+    public FileAttenteItemDTO passerEnAttentePaiement(Long rdvId) throws DentalSoftException {
+        Utilisateur acteur = exigerSession();
+        validerRdvId(rdvId);
+        try (Connection cn = ouvrirConnexion()) {
+            fileAttenteRepository.changerStatut(cn, rdvId, "ATTENTE_PAIEMENT", acteur.getIdUtilisateur());
+            return fileAttenteRepository.trouverParRdvId(cn, rdvId)
+                    .orElseThrow(() -> new ValidationException("Rendez-vous introuvable."));
+        } catch (SQLException e) {
+            throw new DatabaseException("Impossible de passer le patient en attente de paiement.", e);
+        }
+    }
+
+    @Override
     public FileAttenteItemDTO cloturerPassage(Long rdvId) throws DentalSoftException {
         Utilisateur acteur = exigerSession();
         validerRdvId(rdvId);

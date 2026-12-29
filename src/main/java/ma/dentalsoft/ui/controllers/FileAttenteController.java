@@ -32,6 +32,10 @@ public class FileAttenteController {
         return fileAttenteService.demarrerConsultation(rdvId);
     }
 
+    public FileAttenteItemDTO passerEnAttentePaiement(Long rdvId) throws DentalSoftException {
+        return fileAttenteService.passerEnAttentePaiement(rdvId);
+    }
+
     public FileAttenteItemDTO cloturerPassage(Long rdvId) throws DentalSoftException {
         return fileAttenteService.cloturerPassage(rdvId);
     }

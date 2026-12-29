@@ -920,7 +920,11 @@ public class ConsultationPanel extends JPanel {
                     var fileAttenteService = ma.dentalsoft.config.ApplicationContext.getInstance()
                             .getBean(ma.dentalsoft.service.api.FileAttenteService.class);
                     if (fileAttenteService != null) {
-                        fileAttenteService.cloturerPassage(snap.getRdvId());
+                        if (!lignesSnap.isEmpty()) {
+                            fileAttenteService.passerEnAttentePaiement(snap.getRdvId());
+                        } else {
+                            fileAttenteService.cloturerPassage(snap.getRdvId());
+                        }
                     }
                 } catch (Exception ignored) {
                     // Ne pas bloquer la clôture clinique si le passage était déjà clôturé
@@ -945,10 +949,10 @@ public class ConsultationPanel extends JPanel {
                 // La clôture clinique reste validée même si la facture existait déjà
             }
             return cloturee;
-        }, () -> JOptionPane.showMessageDialog(this,
+        }, () -> ma.dentalsoft.ui.i18n.UiPopups.info(this,
                 "Consultation clôturée. Vous pouvez désormais rédiger l'ordonnance et le certificat médical.\n"
                         + "La facture a été transmise aux secrétaires.",
-                "Consultation clôturée", JOptionPane.INFORMATION_MESSAGE));
+                "Consultation clôturée"));
     }
 
     private void annulerConsultation() {

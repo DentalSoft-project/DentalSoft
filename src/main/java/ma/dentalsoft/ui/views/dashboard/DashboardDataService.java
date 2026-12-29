@@ -48,7 +48,8 @@ public final class DashboardDataService {
             long sessionsActives,
             long nbSecretaires,
             long nbMedecins,
-            long nbPatients
+            long nbPatients,
+            java.math.BigDecimal chiffreAffaires
     ) {}
 
     public record AdminDashboardData(
@@ -88,6 +89,7 @@ public final class DashboardDataService {
             List<PatientRecentItem> patientsRecents,
             Map<String, Integer> repartitionConsultations,
             long patientsEnAttente,
+            long actesRealises,
             java.math.BigDecimal recetteJour,
             java.math.BigDecimal recetteSemaine,
             java.math.BigDecimal recetteMois
@@ -108,7 +110,8 @@ public final class DashboardDataService {
             long patientsEnAttente,
             long facturesImprimees,
             long rdvCrees,
-            long consultationsCloturees
+            long consultationsCloturees,
+            String heuresTravail
     ) {}
 
     public AdminDashboardData chargerAdmin(int nbMois) {
