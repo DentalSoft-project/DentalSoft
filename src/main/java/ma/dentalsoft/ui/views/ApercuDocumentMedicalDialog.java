@@ -142,7 +142,11 @@ public final class ApercuDocumentMedicalDialog extends JDialog {
             }
         }
         if (sig != null && sig.exists()) {
-            return "<img src='" + sig.toURI() + "?v=" + signatureVersion + "' width='160' height='60'/><br>";
+            try {
+                return "<img src='" + sig.toURI().toURL().toExternalForm() + "' width='160' height='60'/><br>";
+            } catch (Exception ignored) {
+                return "<img src='" + sig.toURI() + "' width='160' height='60'/><br>";
+            }
         }
         return "<div style='height:32px;color:#94A3B8;font-size:10px;font-style:italic;'>(Cliquez sur « ✍ Signer » pour apposer votre signature)</div>";
     }

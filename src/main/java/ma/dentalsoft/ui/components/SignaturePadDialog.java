@@ -161,8 +161,20 @@ public class SignaturePadDialog extends JDialog {
     }
 
     private File enregistrerImage(String clePraticien) throws IOException {
-        File cible = fichierParDefaut(clePraticien);
-        Files.createDirectories(cible.toPath().getParent());
+        String safe = normaliserCle(clePraticien);
+        Path dir = Path.of(System.getProperty("user.home"), ".dentalsoft", "signatures");
+        Files.createDirectories(dir);
+
+        // Supprime les anciennes versions pour éviter d'accumuler les fichiers tout en contournant le cache JEditorPane
+        File[] anciens = dir.toFile().listFiles((d, name) ->
+                name.equals("sig_" + safe + ".png") || (name.startsWith("sig_" + safe + "_") && name.endsWith(".png")));
+        if (anciens != null) {
+            for (File f : anciens) {
+                f.delete();
+            }
+        }
+
+        File cible = dir.resolve("sig_" + safe + "_" + System.currentTimeMillis() + ".png").toFile();
 
         int w = Math.max(480, zoneDessin.getWidth());
         int h = Math.max(190, zoneDessin.getHeight());
@@ -182,11 +194,29 @@ public class SignaturePadDialog extends JDialog {
         return cible;
     }
 
-    public static File fichierParDefaut(String clePraticien) {
-        String safe = (clePraticien == null || clePraticien.isBlank())
+    private static String normaliserCle(String clePraticien) {
+        return (clePraticien == null || clePraticien.isBlank())
                 ? "praticien"
                 : clePraticien.replaceAll("[^a-zA-Z0-9._-]", "_");
-        return Path.of(System.getProperty("user.home"), ".dentalsoft", "signatures", "sig_" + safe + ".png").toFile();
+    }
+
+    public static File fichierParDefaut(String clePraticien) {
+        String safe = normaliserCle(clePraticien);
+        File dir = Path.of(System.getProperty("user.home"), ".dentalsoft", "signatures").toFile();
+        if (dir.isDirectory()) {
+            File[] candidats = dir.listFiles((d, name) ->
+                    name.equals("sig_" + safe + ".png") || (name.startsWith("sig_" + safe + "_") && name.endsWith(".png")));
+            if (candidats != null && candidats.length > 0) {
+                File latest = candidats[0];
+                for (File f : candidats) {
+                    if (f.lastModified() > latest.lastModified()) {
+                        latest = f;
+                    }
+                }
+                return latest;
+            }
+        }
+        return new File(dir, "sig_" + safe + ".png");
     }
 
     public boolean isValidee() {

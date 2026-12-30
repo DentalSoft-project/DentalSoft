@@ -1134,8 +1134,11 @@ public class PatientDetailPanel extends JPanel {
     private String blocSignatureHtml() {
         java.io.File sig = resoudreFichierSignature();
         if (sig != null && sig.exists()) {
-            String uri = sig.toURI().toString() + "?v=" + signatureVersion;
-            return "<img src='" + uri + "' width='155' height='58'/><br>";
+            try {
+                return "<img src='" + sig.toURI().toURL().toExternalForm() + "' width='155' height='58'/><br>";
+            } catch (Exception ignored) {
+                return "<img src='" + sig.toURI() + "' width='155' height='58'/><br>";
+            }
         }
         return "<div style='height:28px;'></div>";
     }
