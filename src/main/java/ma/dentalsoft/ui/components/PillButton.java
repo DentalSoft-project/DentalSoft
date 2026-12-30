@@ -64,15 +64,17 @@ public class PillButton extends JButton {
             float arc = h;
             RoundRectangle2D shape = new RoundRectangle2D.Float(1, 1, w - 2, h - 2, arc, arc);
 
+            boolean dark = ma.dentalsoft.ui.theme.UiTheme.isDarkMode();
             if (!isEnabled()) {
-                g2.setColor(new Color(0xE2E8F0));
+                g2.setColor(dark ? new Color(0x1E2534) : new Color(0xE8EDF3));
                 g2.fill(shape);
-                setForeground(new Color(0x94A3B8));
+                setForeground(dark ? new Color(0x7C8CA3) : new Color(0x6F7E93));
             } else {
                 switch (style) {
                     case TEAL_PRIMARY -> {
-                        Color c1 = hovered ? new Color(0x0B7A75) : new Color(0x0D9488);
-                        Color c2 = hovered ? new Color(0x0FA39A) : new Color(0x14B8A6);
+                        // Teals légèrement assombris : texte blanc >= 4.5:1 (WCAG AA)
+                        Color c1 = hovered ? new Color(0x08605C) : new Color(0x0A6B66);
+                        Color c2 = hovered ? new Color(0x0A736C) : new Color(0x0D8077);
                         g2.setPaint(new GradientPaint(0, 0, c1, w, h, c2));
                         g2.fill(shape);
                         setForeground(Color.WHITE);
@@ -85,20 +87,25 @@ public class PillButton extends JButton {
                         setForeground(Color.WHITE);
                     }
                     case OUTLINED -> {
-                        g2.setColor(hovered ? new Color(0xEFF7FD) : Color.WHITE);
+                        g2.setColor(dark
+                                ? (hovered ? new Color(0x28354C) : new Color(0x1C2536))
+                                : (hovered ? new Color(0xEFF7FD) : Color.WHITE));
                         g2.fill(shape);
-                        g2.setColor(hovered ? new Color(0x14B8A6) : new Color(0xCBDCEB));
+                        g2.setColor(hovered ? new Color(0x14B8A6)
+                                : (dark ? new Color(0x3B4D6B) : new Color(0xCBDCEB)));
                         g2.setStroke(new BasicStroke(1.3f));
                         g2.draw(shape);
-                        setForeground(new Color(0x0F3559));
+                        setForeground(dark ? new Color(0xF8FAFC) : new Color(0x0F3559));
                     }
                     case DANGER_SOFT -> {
-                        g2.setColor(hovered ? new Color(0xFECACA) : new Color(0xFEE2E2));
+                        g2.setColor(dark
+                                ? (hovered ? new Color(0x5B1D24) : new Color(0x3F151B))
+                                : (hovered ? new Color(0xFECACA) : new Color(0xFEE2E2)));
                         g2.fill(shape);
-                        g2.setColor(new Color(0xFCA5A5));
+                        g2.setColor(dark ? new Color(0xF87171) : new Color(0xFCA5A5));
                         g2.setStroke(new BasicStroke(1.2f));
                         g2.draw(shape);
-                        setForeground(new Color(0xB91C1C));
+                        setForeground(dark ? new Color(0xFCA5A5) : new Color(0xB91C1C));
                     }
                 }
             }

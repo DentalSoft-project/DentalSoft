@@ -102,7 +102,7 @@ public class RendezVousDialog extends JDialog {
         this.dossierIdPreselect = dossierIdPreselect;
 
         initComponents(debutPreselect, finPreselect);
-        setSize(580, 520);
+        setSize(ma.dentalsoft.ui.theme.UiTheme.fitToScreen(580, 520));
         setMinimumSize(new java.awt.Dimension(520, 460));
         setLocationRelativeTo(owner);
         chargerReferentiels();
@@ -135,12 +135,26 @@ public class RendezVousDialog extends JDialog {
         entete.add(sousTitre);
         root.add(entete, BorderLayout.NORTH);
 
-        LocalDateTime debutInit = debutPreselect != null
-                ? debutPreselect
-                : LocalDateTime.now().plusHours(1).withMinute(0).withSecond(0).withNano(0);
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime debutInit;
+        if (debutPreselect != null) {
+            debutInit = debutPreselect;
+        } else {
+            LocalDateTime candidate = now.plusHours(1).withMinute(0).withSecond(0).withNano(0);
+            if (!candidate.toLocalDate().equals(now.toLocalDate())) {
+                candidate = now.plusMinutes(5).withSecond(0).withNano(0);
+                if (!candidate.toLocalDate().equals(now.toLocalDate())) {
+                    candidate = LocalDateTime.of(now.toLocalDate(), LocalTime.of(23, 55));
+                }
+            }
+            debutInit = candidate;
+        }
         LocalDateTime finInit = finPreselect != null && finPreselect.isAfter(debutInit)
                 ? finPreselect
                 : debutInit.plusMinutes(30);
+        if (debutPreselect == null && !finInit.toLocalDate().equals(debutInit.toLocalDate())) {
+            finInit = LocalDateTime.of(debutInit.toLocalDate(), LocalTime.of(23, 59));
+        }
 
         txtDateDebut.setText(debutInit.toLocalDate().format(DATE_FORMAT));
         txtHeureDebut.setText(debutInit.toLocalTime().format(HEURE_FORMAT));
@@ -277,9 +291,15 @@ public class RendezVousDialog extends JDialog {
                     for (CreneauDisponibleDTO c : creneaux) {
                         modeleCreneaux.addElement(new CreneauOption(c));
                     }
+                    if (!creneaux.isEmpty()) {
+                        CreneauDisponibleDTO premier = creneaux.get(0);
+                        cmbCreneaux.setSelectedIndex(1);
+                        txtHeureDebut.setText(premier.getDebut().toLocalTime().format(HEURE_FORMAT));
+                        txtHeureFin.setText(premier.getFin().toLocalTime().format(HEURE_FORMAT));
+                    }
                     lblStatut.setText(creneaux.isEmpty()
                             ? "Aucun créneau libre ce jour (jour indisponible ou complet)."
-                            : creneaux.size() + " créneau(x) libre(s) trouvé(s).");
+                            : creneaux.size() + " créneau(x) libre(s) trouvé(s). Premier créneau sélectionné.");
                 } catch (InterruptedException ex) {
                     Thread.currentThread().interrupt();
                 } catch (ExecutionException ex) {

@@ -24,8 +24,7 @@ public final class FormFieldPanel extends JPanel {
     private static final int VERTICAL_SPACING = 6;
 
     // Provisional error color until confirmed against the mockups.
-    private static final Color ERROR_COLOR =
-            new Color(0xC62828);
+    private static final Color ERROR_COLOR = UiColors.DANGER;
 
     private final JComponent input;
     private final JLabel errorLabel;

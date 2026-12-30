@@ -78,17 +78,34 @@ public final class OrdonnanceService implements ma.dentalsoft.service.api.Ordonn
     }
 
     public List<OrdonnanceDTO> listerParDossier(long dossierId) throws SQLException {
-        verifierMedecin(Permission.ORDONNANCES_CONSULTER);
+        boolean lectureSecretaire = estSecretaireLectureSeule();
+        if (!lectureSecretaire) {
+            verifierMedecin(Permission.ORDONNANCES_CONSULTER);
+        }
         verifierId(dossierId, "dossier");
         return transactions.execute(connection -> {
             List<OrdonnanceDTO> resultat = new ArrayList<>();
             for (Ordonnance ordonnance : ordonnances.listerParDossier(connection, dossierId)) {
-                if (estDuMedecinConnecte(ordonnance.consultationId(), ordonnance.dossierId())) {
+                if (lectureSecretaire) {
                     resultat.add(versDTO(ordonnance));
+                } else {
+                    try {
+                        if (estDuMedecinConnecte(ordonnance.consultationId(), ordonnance.dossierId())) {
+                            resultat.add(versDTO(ordonnance));
+                        }
+                    } catch (RuntimeException ignored) {
+                        // Ne pas bloquer l'affichage des autres ordonnances du dossier
+                    }
                 }
             }
             return List.copyOf(resultat);
         });
+    }
+
+    private boolean estSecretaireLectureSeule() {
+        var session = ma.dentalsoft.session.SessionManager.getInstance();
+        return session.aLeRole(ma.dentalsoft.domain.Role.SECRETAIRE)
+                && session.peut(Permission.PATIENTS_CONSULTER);
     }
 
     public List<OrdonnanceDTO> listerParConsultation(long consultationId) throws SQLException {

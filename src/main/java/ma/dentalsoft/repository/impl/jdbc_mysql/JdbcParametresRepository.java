@@ -61,16 +61,18 @@ public class JdbcParametresRepository {
 
     public void enregistrer(ParametresCabinetDTO dto) throws SQLException {
         try (Connection cn = JdbcConnectionFactory.getConnection()) {
-            try (PreparedStatement ps = cn.prepareStatement("""
-                    UPDATE cabinet_medical
-                    SET nom = ?, adresse = ?, telephone1 = ?, email = ?, date_derniere_modification = NOW()
-                    ORDER BY id ASC LIMIT 1
-                    """)) {
-                ps.setString(1, dto.nomCabinet());
-                ps.setString(2, dto.adresse());
-                ps.setString(3, dto.telephone());
-                ps.setString(4, dto.email());
-                ps.executeUpdate();
+            if (dto.nomCabinet() != null && !dto.nomCabinet().isBlank()) {
+                try (PreparedStatement ps = cn.prepareStatement("""
+                        UPDATE cabinet_medical
+                        SET nom = ?, adresse = ?, telephone1 = ?, email = ?, date_derniere_modification = NOW()
+                        ORDER BY id ASC LIMIT 1
+                        """)) {
+                    ps.setString(1, dto.nomCabinet());
+                    ps.setString(2, dto.adresse());
+                    ps.setString(3, dto.telephone());
+                    ps.setString(4, dto.email());
+                    ps.executeUpdate();
+                }
             }
             upsertParam(cn, "cabinet.horaires", dto.horaires());
             upsertParam(cn, "rdv.duree_defaut_min", dto.dureeRdvMin());

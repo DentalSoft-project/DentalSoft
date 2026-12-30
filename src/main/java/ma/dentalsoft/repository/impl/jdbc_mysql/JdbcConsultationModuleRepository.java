@@ -154,7 +154,7 @@ public class JdbcConsultationModuleRepository implements ConsultationModuleRepos
         String sql = """
                 INSERT INTO consultation_module_intervention
                     (id_consultation, id_acte, libelle_acte_snapshot, dent, quantite, prix_unitaire)
-                SELECT c.id, a.id, a.libelle, ?, ?, a.prix
+                SELECT c.id, a.id, a.libelle, ?, ?, COALESCE(?, a.prix)
                 FROM consultation_module c
                 JOIN consultation_module_acte a ON a.id = ?
                 WHERE c.id = ? AND c.statut = 'EN_COURS' AND a.actif = TRUE
@@ -163,8 +163,13 @@ public class JdbcConsultationModuleRepository implements ConsultationModuleRepos
              PreparedStatement statement = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             statement.setString(1, intervention.getDent());
             statement.setInt(2, intervention.getQuantite());
-            statement.setLong(3, intervention.getActeId());
-            statement.setLong(4, intervention.getConsultationId());
+            if (intervention.getPrixUnitaire() == null) {
+                statement.setNull(3, Types.DECIMAL);
+            } else {
+                statement.setBigDecimal(3, intervention.getPrixUnitaire());
+            }
+            statement.setLong(4, intervention.getActeId());
+            statement.setLong(5, intervention.getConsultationId());
             if (statement.executeUpdate() != 1) {
                 throw new SQLException("Consultation inactive ou acte absent/inactif du catalogue.");
             }
@@ -181,12 +186,26 @@ public class JdbcConsultationModuleRepository implements ConsultationModuleRepos
     @Override
     public Intervention modifierIntervention(long consultationId, long interventionId, String dent, int quantite)
             throws SQLException {
-        String sql = """
-                UPDATE consultation_module_intervention i
-                JOIN consultation_module c ON c.id = i.id_consultation
-                SET i.dent = ?, i.quantite = ?
-                WHERE i.id_intervention = ? AND i.id_consultation = ? AND c.statut = 'EN_COURS'
-                """;
+        return modifierIntervention(consultationId, interventionId, dent, quantite, null);
+    }
+
+    @Override
+    public Intervention modifierIntervention(
+            long consultationId, long interventionId, String dent, int quantite, BigDecimal prixUnitaire)
+            throws SQLException {
+        String sql = prixUnitaire == null
+                ? """
+                  UPDATE consultation_module_intervention i
+                  JOIN consultation_module c ON c.id = i.id_consultation
+                  SET i.dent = ?, i.quantite = ?
+                  WHERE i.id_intervention = ? AND i.id_consultation = ? AND c.statut = 'EN_COURS'
+                  """
+                : """
+                  UPDATE consultation_module_intervention i
+                  JOIN consultation_module c ON c.id = i.id_consultation
+                  SET i.dent = ?, i.quantite = ?, i.prix_unitaire = ?
+                  WHERE i.id_intervention = ? AND i.id_consultation = ? AND c.statut = 'EN_COURS'
+                  """;
         try (Connection connection = JdbcConnectionFactory.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             if (dent == null || dent.isBlank()) {
@@ -195,8 +214,14 @@ public class JdbcConsultationModuleRepository implements ConsultationModuleRepos
                 statement.setString(1, dent.trim());
             }
             statement.setInt(2, quantite);
-            statement.setLong(3, interventionId);
-            statement.setLong(4, consultationId);
+            if (prixUnitaire == null) {
+                statement.setLong(3, interventionId);
+                statement.setLong(4, consultationId);
+            } else {
+                statement.setBigDecimal(3, prixUnitaire);
+                statement.setLong(4, interventionId);
+                statement.setLong(5, consultationId);
+            }
             if (statement.executeUpdate() != 1) {
                 throw new SQLException("Intervention introuvable ou consultation verrouillée.");
             }

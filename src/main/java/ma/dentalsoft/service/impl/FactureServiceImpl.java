@@ -179,6 +179,9 @@ public class FactureServiceImpl implements FactureService {
                 Facture miseAJour = factureRepository.verrouillerFacture(cn, factureId)
                         .orElseThrow(() -> new IllegalStateException("Facture introuvable après validation."));
                 BigDecimal totalPaye = factureRepository.calculerTotalPaye(cn, factureId);
+                notifierEvenementFacture(cn, miseAJour, "Facture validée prête à encaisser",
+                        "Facture " + miseAJour.getNumero() + " validée (" + miseAJour.getTotal() + " DH).",
+                        auteur.getIdUtilisateur());
                 cn.commit();
                 return toDTO(miseAJour, totalPaye);
             } catch (SQLException | DentalSoftException | RuntimeException e) {
@@ -222,6 +225,9 @@ public class FactureServiceImpl implements FactureService {
                 factureRepository.annuler(cn, factureId, motif, auteur.getIdUtilisateur());
                 Facture miseAJour = factureRepository.verrouillerFacture(cn, factureId)
                         .orElseThrow(() -> new IllegalStateException("Facture introuvable après annulation."));
+                notifierEvenementFacture(cn, miseAJour, "Facture annulée",
+                        "Facture " + miseAJour.getNumero() + " annulée. Motif : " + motif,
+                        auteur.getIdUtilisateur());
                 cn.commit();
                 return toDTO(miseAJour, totalPaye);
             } catch (SQLException | DentalSoftException | RuntimeException e) {
@@ -332,10 +338,30 @@ public class FactureServiceImpl implements FactureService {
         return utilisateur;
     }
 
+    private Utilisateur verifierAccesCloture() {
+        var session = SessionManager.getInstance();
+        var utilisateur = session.getUtilisateur();
+        if (utilisateur == null || !utilisateur.isActif()
+                || utilisateur.getIdUtilisateur() == null || utilisateur.getIdUtilisateur() <= 0
+                || utilisateur.getRole() == null) {
+            throw new SecurityException("Accès refusé : session active requise.");
+        }
+        String role = utilisateur.getRole().getCode();
+        boolean medecinAutorise = "MEDECIN".equals(role)
+                && (session.peut(Permission.CONSULTATIONS_MODIFIER)
+                || session.peut(Permission.CONSULTATIONS_CREER)
+                || session.peut(Permission.GERER_CAISSE));
+        boolean secretaireAutorisee = "SECRETAIRE".equals(role) && session.peut(Permission.GERER_CAISSE);
+        if (!medecinAutorise && !secretaireAutorisee) {
+            throw new SecurityException("Accès refusé : droits de clôture ou facturation requis.");
+        }
+        return utilisateur;
+    }
+
     @Override
     public FactureDTO facturerConsultationCloturee(ma.dentalsoft.dto.FacturationClotureDTO dto)
             throws DentalSoftException {
-        Utilisateur auteur = verifierAcces();
+        Utilisateur auteur = verifierAccesCloture();
         if (dto == null || dto.consultationId() == null || dto.consultationId() <= 0) {
             throw new ValidationException("Les données de clôture de consultation sont obligatoires.");
         }
@@ -355,17 +381,28 @@ public class FactureServiceImpl implements FactureService {
         try (Connection cn = ouvrirConnexion()) {
             cn.setAutoCommit(false);
             try {
-                // Empêcher de facturer deux fois la même consultation (§4)
-                if (factureRepository.trouverParConsultation(cn, dto.consultationId()).isPresent()) {
-                    throw new ValidationException("Cette consultation a déjà été facturée.");
+                // Synchroniser consultation_module (M5) vers consultation (table FK de facture) si nécessaire
+                long cibleConsultationId = resoudreConsultationPersistee(cn, dto, auteur.getIdUtilisateur());
+
+                // Empêcher de facturer deux fois la même consultation (§4), mais notifier si impayée
+                var existanteOpt = factureRepository.trouverParConsultation(cn, cibleConsultationId);
+                if (existanteOpt.isPresent()) {
+                    Facture existante = existanteOpt.get();
+                    BigDecimal payeExistant = factureRepository.calculerTotalPaye(cn, existante.getId());
+                    BigDecimal resteExistant = existante.getTotal().subtract(payeExistant);
+                    if (resteExistant.signum() > 0 && !"ANNULEE".equals(existante.getStatut())) {
+                        notifierSecretairesFacture(cn, dto, existante.getNumero(), resteExistant, auteur.getIdUtilisateur());
+                        cn.commit();
+                    }
+                    return toDTO(existante, payeExistant);
                 }
 
                 long sfId = factureRepository.obtenirSituationFinanciere(cn, dto.dossierId(), auteur.getIdUtilisateur());
-                String numero = "FAC-" + java.time.Year.now().getValue() + "-C" + dto.consultationId();
+                String numero = "FAC-" + java.time.Year.now().getValue() + "-C" + cibleConsultationId;
                 LocalDateTime maintenant = dto.dateCloture() != null ? dto.dateCloture() : LocalDateTime.now();
 
                 Facture facture = new Facture(
-                        dto.consultationId(), sfId, numero, maintenant, total, "VALIDEE");
+                        cibleConsultationId, sfId, numero, maintenant, total, "VALIDEE");
                 facture.setCreePar(auteur.getIdUtilisateur());
                 factureRepository.inserer(cn, facture);
 
@@ -377,7 +414,10 @@ public class FactureServiceImpl implements FactureService {
                                 ? l.prixUnitaire().setScale(2, RoundingMode.HALF_UP) : ZERO_MONETAIRE;
                         String lib = (l.libelleActe() == null || l.libelleActe().isBlank())
                                 ? "Acte dentaire" : l.libelleActe().trim();
-                        lignes.add(new LigneFacture(facture.getId(), pos++, lib, Math.max(1, l.quantite()), pu));
+                        var ligneFacture = new LigneFacture(
+                                facture.getId(), pos++, lib, Math.max(1, l.quantite()), pu);
+                        ligneFacture.setCreePar(auteur.getIdUtilisateur());
+                        lignes.add(ligneFacture);
                     }
                     factureRepository.insererLignes(cn, lignes);
                 }
@@ -385,10 +425,11 @@ public class FactureServiceImpl implements FactureService {
                 // Ajouter les montants à la situation financière du patient
                 factureRepository.ajusterSituationFinanciere(cn, sfId, total, auteur.getIdUtilisateur());
 
-                // Clôturer le RDV associé dans la salle d'attente s'il existe
+                // Passer le RDV associé en ATTENTE_PAIEMENT (ou CLOTURE si montant nul) dans la salle d'attente
                 if (dto.rdvId() != null && dto.rdvId() > 0) {
+                    String statutRdv = total.signum() > 0 ? "ATTENTE_PAIEMENT" : "CLOTURE";
                     new ma.dentalsoft.repository.impl.jdbc_mysql.JdbcFileAttenteRepository()
-                            .changerStatut(cn, dto.rdvId(), "CLOTURE", auteur.getIdUtilisateur());
+                            .changerStatut(cn, dto.rdvId(), statutRdv, auteur.getIdUtilisateur());
                 }
 
                 // Notifier toutes les secrétaires du médecin pour vérification, impression et encaissement
@@ -396,7 +437,7 @@ public class FactureServiceImpl implements FactureService {
 
                 cn.commit();
                 return toDTO(facture, ZERO_MONETAIRE);
-            } catch (SQLException | DentalSoftException | RuntimeException e) {
+            } catch (SQLException | RuntimeException e) {
                 rollbackSilencieux(cn, e);
                 if (e instanceof SQLException sql && sql.getErrorCode() == 1062) {
                     throw new ValidationException("Cette consultation a déjà été facturée.", e);
@@ -411,15 +452,61 @@ public class FactureServiceImpl implements FactureService {
         }
     }
 
+    private long resoudreConsultationPersistee(
+            Connection cn, ma.dentalsoft.dto.FacturationClotureDTO dto, Long auteurId) throws SQLException {
+        var verrouillee = factureRepository.verrouillerConsultation(cn, dto.consultationId());
+        if (verrouillee.isPresent() && verrouillee.get().dossierId() == dto.dossierId()) {
+            return verrouillee.get().consultationId();
+        }
+        if (dto.rdvId() != null && dto.rdvId() > 0) {
+            try (var ps = cn.prepareStatement("SELECT id FROM consultation WHERE rdv_id = ? FOR UPDATE")) {
+                ps.setLong(1, dto.rdvId());
+                try (var rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        long id = rs.getLong(1);
+                        try (var upd = cn.prepareStatement("UPDATE consultation SET statut = 'TERMINEE' WHERE id = ?")) {
+                            upd.setLong(1, id);
+                            upd.executeUpdate();
+                        }
+                        return id;
+                    }
+                }
+            }
+        }
+        Long medecinId = dto.medecinId() != null ? dto.medecinId() : auteurId;
+        LocalDateTime dateConsult = dto.dateCloture() != null ? dto.dateCloture() : LocalDateTime.now();
+        try (var ins = cn.prepareStatement("""
+                INSERT INTO consultation (dossier_id, medecin_id, rdv_id, date_consultation, statut, cree_par)
+                VALUES (?, ?, ?, ?, 'TERMINEE', ?)
+                """, java.sql.Statement.RETURN_GENERATED_KEYS)) {
+            ins.setLong(1, dto.dossierId());
+            ins.setLong(2, medecinId);
+            if (dto.rdvId() == null || dto.rdvId() <= 0) {
+                ins.setNull(3, java.sql.Types.BIGINT);
+            } else {
+                ins.setLong(3, dto.rdvId());
+            }
+            ins.setTimestamp(4, java.sql.Timestamp.valueOf(dateConsult));
+            ins.setLong(5, auteurId);
+            ins.executeUpdate();
+            try (var keys = ins.getGeneratedKeys()) {
+                if (!keys.next()) {
+                    throw new SQLException("Impossible de synchroniser la consultation pour la facturation.");
+                }
+                return keys.getLong(1);
+            }
+        }
+    }
+
     protected void notifierSecretairesFacture(
             Connection cn, ma.dentalsoft.dto.FacturationClotureDTO dto,
             String numero, BigDecimal total, Long auteurId) throws SQLException {
-        if (dto.medecinId() == null) return;
+        Long medecinId = dto.medecinId() != null ? dto.medecinId() : auteurId;
+        if (medecinId == null) return;
         var cabRepo = new ma.dentalsoft.repository.impl.jdbc_mysql.JdbcCabinetRepository();
         var notifRepo = new ma.dentalsoft.repository.impl.jdbc_mysql.JdbcNotificationRepository();
-        List<Long> secretaires = cabRepo.listerSecretairesDuMedecin(cn, dto.medecinId());
-        String patient = (dto.patientNomComplet() == null || dto.patientNomComplet().isBlank())
-                ? ("Dossier #" + dto.dossierId()) : dto.patientNomComplet();
+        List<Long> secretaires = cabRepo.listerSecretairesDuMedecin(cn, medecinId);
+        String patient = resoudreNomPatient(cn, dto);
         for (Long secId : secretaires) {
             var notif = new ma.dentalsoft.domain.Notification(
                     secId,
@@ -435,6 +522,31 @@ public class FactureServiceImpl implements FactureService {
         }
     }
 
+    private String resoudreNomPatient(Connection cn, ma.dentalsoft.dto.FacturationClotureDTO dto) {
+        if (dto.patientNomComplet() != null && !dto.patientNomComplet().isBlank()) {
+            return dto.patientNomComplet().trim();
+        }
+        try (var ps = cn.prepareStatement("""
+                SELECT CONCAT(p.prenom, ' ', p.nom)
+                FROM dossier_medical d
+                JOIN patient p ON p.id = d.patient_id
+                WHERE d.id = ?
+                """)) {
+            ps.setLong(1, dto.dossierId());
+            try (var rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    String nom = rs.getString(1);
+                    if (nom != null && !nom.isBlank()) {
+                        return nom.trim();
+                    }
+                }
+            }
+        } catch (SQLException ignored) {
+            // Fallback sur l'identifiant du dossier
+        }
+        return "Dossier #" + dto.dossierId();
+    }
+
     @Override
     public void enregistrerImpression(Long factureId) throws DentalSoftException {
         Utilisateur auteur = verifierAcces();
@@ -443,6 +555,39 @@ public class FactureServiceImpl implements FactureService {
             factureRepository.enregistrerImpression(cn, factureId, auteur.getIdUtilisateur());
         } catch (SQLException e) {
             throw new DatabaseException("Échec de l'enregistrement de l'impression de la facture.", e);
+        }
+    }
+
+    private void notifierEvenementFacture(Connection cn, Facture facture, String objet,
+                                          String message, Long auteurId) {
+        try {
+            Long medecinId = null;
+            try (var ps = cn.prepareStatement("SELECT medecin_id FROM consultation WHERE id = ?")) {
+                ps.setLong(1, facture.getConsultationId());
+                try (var rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        long id = rs.getLong(1);
+                        if (!rs.wasNull()) medecinId = id;
+                    }
+                }
+            }
+            var cabRepo = new ma.dentalsoft.repository.impl.jdbc_mysql.JdbcCabinetRepository();
+            var notifRepo = new ma.dentalsoft.repository.impl.jdbc_mysql.JdbcNotificationRepository();
+            var destinataires = new java.util.LinkedHashSet<Long>();
+            if (medecinId != null) {
+                destinataires.add(medecinId);
+                destinataires.addAll(cabRepo.listerSecretairesDuMedecin(cn, medecinId));
+            } else if (auteurId != null) {
+                destinataires.addAll(cabRepo.listerSecretairesDuMedecin(cn, auteurId));
+            }
+            for (Long destId : destinataires) {
+                var notif = new ma.dentalsoft.domain.Notification(
+                        destId, objet, message, "FACTURATION", "NORMALE", LocalDateTime.now(), null);
+                notif.setCreePar(auteurId);
+                notifRepo.inserer(cn, notif);
+            }
+        } catch (SQLException ignored) {
+            // Ne jamais bloquer une opération de facturation si la notification échoue
         }
     }
 

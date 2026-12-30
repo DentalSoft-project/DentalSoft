@@ -102,6 +102,7 @@ public class FileAttentePanel extends JPanel {
 
     private final FileAttenteController controller;
     private final SessionManager session;
+    private final java.util.function.Consumer<FileAttenteItemDTO> onEncaisser;
     private final JFXPanel fxPanel = new JFXPanel();
     private final ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "dentalsoft-file-attente-bg");
@@ -155,8 +156,16 @@ public class FileAttentePanel extends JPanel {
     private final Runnable themeListener;
 
     public FileAttentePanel(FileAttenteController controller, SessionManager session) {
+        this(controller, session, null);
+    }
+
+    public FileAttentePanel(
+            FileAttenteController controller,
+            SessionManager session,
+            java.util.function.Consumer<FileAttenteItemDTO> onEncaisser) {
         this.controller = Objects.requireNonNull(controller, "controller");
         this.session = Objects.requireNonNull(session, "session");
+        this.onEncaisser = onEncaisser;
         setLayout(new BorderLayout());
         add(fxPanel, BorderLayout.CENTER);
 
@@ -171,6 +180,8 @@ public class FileAttentePanel extends JPanel {
     private void initialiserSceneFx() {
         mainLayout = new BorderPane();
         mainLayout.setPadding(new Insets(12, 18, 12, 18));
+        mainLayout.setMinWidth(900);
+        mainLayout.setMinHeight(560);
         mainLayout.getStyleClass().add("queue-root");
 
         // --- TOP : En-tête + Ligne Hero & Temps d'attente ---
@@ -561,9 +572,10 @@ public class FileAttentePanel extends JPanel {
             lblHeroMotif.setText("—");
         }
 
-        // 2. Compteur "Patients en attente" (EN_ATTENTE + APPELE + PLANIFIE)
+        // 2. Compteur "Patients en attente" (EN_ATTENTE + APPELE + PLANIFIE + CONFIRME)
         long nbAttente = allItems.stream()
-                .filter(i -> "EN_ATTENTE".equals(i.statut()) || "APPELE".equals(i.statut()) || "PLANIFIE".equals(i.statut()))
+                .filter(i -> "EN_ATTENTE".equals(i.statut()) || "APPELE".equals(i.statut())
+                        || "PLANIFIE".equals(i.statut()) || "CONFIRME".equals(i.statut()))
                 .count();
         lblNbEnAttente.setText(String.valueOf(nbAttente));
 
@@ -774,28 +786,48 @@ public class FileAttentePanel extends JPanel {
         if ("PLANIFIE".equals(item.statut()) || "CONFIRME".equals(item.statut())) {
             Button b = new Button("Confirmer");
             b.getStyleClass().add("btn-row-action");
-            b.setOnAction(e -> executerAction(
-                    () -> controller.confirmerPresence(item.rdvId(), comboSalleDefaut.getValue()),
-                    "Présence confirmée — " + item.medecinNomComplet() + " notifié."));
+            b.setOnMouseClicked(javafx.event.Event::consume);
+            b.setOnAction(e -> {
+                e.consume();
+                executerAction(
+                        () -> controller.confirmerPresence(item.rdvId(), comboSalleDefaut.getValue()),
+                        "Présence confirmée — " + item.medecinNomComplet() + " notifié.");
+            });
             actionWrap.getChildren().add(b);
         } else if ("EN_ATTENTE".equals(item.statut()) && estMedecin) {
             Button b = new Button("Appeler");
             b.getStyleClass().add("btn-row-action");
-            b.setOnAction(e -> executerAction(
-                    () -> controller.appelerPatient(item.rdvId()),
-                    item.patientNomComplet() + " appelé — secrétaires notifiées."));
+            b.setOnMouseClicked(javafx.event.Event::consume);
+            b.setOnAction(e -> {
+                e.consume();
+                executerAction(
+                        () -> controller.appelerPatient(item.rdvId()),
+                        item.patientNomComplet() + " appelé — secrétaires notifiées.");
+            });
             actionWrap.getChildren().add(b);
         } else if (("APPELE".equals(item.statut()) || "EN_CONSULTATION".equals(item.statut())) && estMedecin) {
             Button b = new Button("Ouvrir");
             b.getStyleClass().add("btn-row-action");
-            b.setOnAction(e -> ouvrirConsultationDepuisFile(item));
+            b.setOnMouseClicked(javafx.event.Event::consume);
+            b.setOnAction(e -> {
+                e.consume();
+                ouvrirConsultationDepuisFile(item);
+            });
             actionWrap.getChildren().add(b);
         } else if ("ATTENTE_PAIEMENT".equals(item.statut()) && !estMedecin) {
-            Button b = new Button("Encaisser ✓");
+            Button b = new Button("Encaisser");
             b.getStyleClass().add("btn-row-action");
-            b.setOnAction(e -> executerAction(
-                    () -> controller.cloturerPassage(item.rdvId()),
-                    "Paiement validé — passage de " + item.patientNomComplet() + " clôturé."));
+            b.setOnMouseClicked(javafx.event.Event::consume);
+            b.setOnAction(e -> {
+                e.consume();
+                if (onEncaisser != null) {
+                    SwingUtilities.invokeLater(() -> onEncaisser.accept(item));
+                } else {
+                    executerAction(
+                            () -> controller.cloturerPassage(item.rdvId()),
+                            "Passage de " + item.patientNomComplet() + " clôturé.");
+                }
+            });
             actionWrap.getChildren().add(b);
         } else {
             Label chev = skipI18n(new Label("›"));
@@ -813,12 +845,20 @@ public class FileAttentePanel extends JPanel {
             FileAttenteItemDTO cible = allItems.stream()
                     .filter(i -> "EN_ATTENTE".equals(i.statut()))
                     .findFirst().orElse(null);
-            if (cible == null) {
-                afficherToast("Aucun patient en attente à appeler.");
+            if (cible != null) {
+                executerAction(() -> controller.appelerPatient(cible.rdvId()),
+                        cible.patientNomComplet() + " appelé — secrétaires notifiées !");
                 return;
             }
-            executerAction(() -> controller.appelerPatient(cible.rdvId()),
-                    cible.patientNomComplet() + " appelé — secrétaires notifiées !");
+            FileAttenteItemDTO planifie = allItems.stream()
+                    .filter(i -> "PLANIFIE".equals(i.statut()) || "CONFIRME".equals(i.statut()))
+                    .findFirst().orElse(null);
+            if (planifie != null) {
+                executerAction(() -> controller.confirmerPresence(planifie.rdvId(), comboSalleDefaut.getValue()),
+                        planifie.patientNomComplet() + " entré en salle d'attente — cliquez de nouveau pour appeler.");
+                return;
+            }
+            afficherToast("Aucun patient en attente à appeler.");
         } else {
             FileAttenteItemDTO cible = allItems.stream()
                     .filter(i -> "PLANIFIE".equals(i.statut()) || "CONFIRME".equals(i.statut()))
@@ -840,10 +880,17 @@ public class FileAttentePanel extends JPanel {
                         .filter(i -> "APPELE".equals(i.statut()) || "EN_CONSULTATION".equals(i.statut()))
                         .findFirst().orElse(null));
         if (cible == null) {
-            afficherToast("Sélectionnez un patient ou appelez le prochain patient.");
+            actionAppelerProchain();
             return;
         }
-        if (session.aLeRole(Role.MEDECIN) && ("APPELE".equals(cible.statut()) || "EN_CONSULTATION".equals(cible.statut()))) {
+        boolean estMedecin = session.aLeRole(Role.MEDECIN);
+        if ("PLANIFIE".equals(cible.statut()) || "CONFIRME".equals(cible.statut())) {
+            executerAction(() -> controller.confirmerPresence(cible.rdvId(), comboSalleDefaut.getValue()),
+                    "Présence confirmée — " + cible.medecinNomComplet() + " notifié.");
+        } else if (estMedecin && "EN_ATTENTE".equals(cible.statut())) {
+            executerAction(() -> controller.appelerPatient(cible.rdvId()),
+                    cible.patientNomComplet() + " appelé — secrétaires notifiées.");
+        } else if (estMedecin && ("APPELE".equals(cible.statut()) || "EN_CONSULTATION".equals(cible.statut()))) {
             ouvrirConsultationDepuisFile(cible);
         } else {
             actionAppelerProchain();
@@ -876,7 +923,7 @@ public class FileAttentePanel extends JPanel {
                     try {
                         JFrame frame = new JFrame("DentalSoft — Consultation (" + item.patientNomComplet() + ")");
                         frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-                        frame.setSize(new Dimension(1080, 760));
+                        frame.setSize(ma.dentalsoft.ui.theme.UiTheme.fitToScreen(1080, 760));
                         frame.setLocationRelativeTo(this);
                         frame.setContentPane(new ConsultationPanel(
                                 item.dossierId(), item.medecinId(), item.rdvId()));

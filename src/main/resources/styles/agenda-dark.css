@@ -1,36 +1,82 @@
-/* Thème sombre synchronisé pour AgendaFX (§6) */
+/* ==========================================================================
+   DentalSoft — AgendaFX (Thème sombre ardoise doux harmonisé avec File d'attente)
+   ========================================================================== */
 .Agenda {
-    -fx-background-color: #1E242E;
-    -fx-control-inner-background: #1E242E;
+    -fx-background-color: #131922;
+    -fx-control-inner-background: #131922;
 }
 
 .Agenda .DayHeader {
-    -fx-background-color: #252C38;
-    -fx-text-fill: #E2E8F0;
+    -fx-background-color: #1B2330;
+    -fx-border-color: #2E3C52;
+    -fx-text-fill: #E6EEF7;
 }
 
 .Agenda .DayHeader .Label {
-    -fx-text-fill: #E2E8F0;
+    -fx-text-fill: #E6EEF7;
 }
 
 .Agenda .HourLabel {
-    -fx-fill: #94A3B8;
+    -fx-fill: #9FB0C4;
 }
 
 .Agenda .HourLine {
-    -fx-stroke: #334155;
+    -fx-stroke: #263244;
 }
 
 .Agenda .HalfHourLine {
-    -fx-stroke: #263042;
+    -fx-stroke: #1B2433;
 }
 
 .Agenda .DayBody {
-    -fx-background-color: #1E242E;
-    -fx-border-color: #334155;
+    -fx-background-color: #151C27;
+    -fx-border-color: #263244;
 }
 
-.Agenda .AppointmentTimeLabel,
-.Agenda .AppointmentLabel {
-    -fx-fill: #0F172A;
+/* Rendez-vous : teintes sombres douces (les pastels clairs éblouissent sur l'ardoise) */
+.Agenda .group15 {
+    -fx-background-color: #1E3A5F;
+    -fx-border-color: #2F5C94 #2F5C94 #2F5C94 #60A5FA;
+}
+
+.Agenda .group7 {
+    -fx-background-color: #134E48;
+    -fx-border-color: #1F766D #1F766D #1F766D #2DD4BF;
+}
+
+.Agenda .group5 {
+    -fx-background-color: #4A3A12;
+    -fx-border-color: #7A5F1C #7A5F1C #7A5F1C #FBBF24;
+}
+
+.Agenda .group18 {
+    -fx-background-color: #2B3646;
+    -fx-border-color: #3E4B60 #3E4B60 #3E4B60 #94A3B8;
+}
+
+.Agenda .group2 {
+    -fx-background-color: #4C1D24;
+    -fx-border-color: #7F2D38 #7F2D38 #7F2D38 #F87171;
+}
+
+.Agenda .DayHeader .today {
+    -fx-background-color: #123B3A;
+    -fx-text-fill: #2DD4BF;
+}
+
+.Agenda .Selected {
+    -fx-border-color: #2DD4BF;
+}
+
+.Agenda .AppointmentTimeLabel {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-fill: #93C5FD;
+}
+
+.Agenda .AppointmentLabel,
+.Agenda .Appointment Text {
+    -fx-font-size: 11.5px;
+    -fx-font-weight: bold;
+    -fx-fill: #F1F5F9;
 }

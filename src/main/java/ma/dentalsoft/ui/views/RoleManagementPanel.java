@@ -43,7 +43,7 @@ import ma.dentalsoft.ui.theme.UiTypography;
 
 /** Écran de configuration des rôles et de leurs permissions. */
 public final class RoleManagementPanel extends JPanel {
-    private static final Color ERROR = new Color(0xB42318);
+    private static final Color ERROR = UiColors.DANGER;
     private static final Permission.Action[] ACTIONS = Permission.Action.values();
 
     private final RoleManagementController controller;
@@ -72,26 +72,13 @@ public final class RoleManagementPanel extends JPanel {
     }
 
     private JComponent creerEntete() {
-        JPanel entete = new JPanel(new BorderLayout(12, 8));
-        entete.setOpaque(false);
-        JPanel titres = new JPanel();
-        titres.setOpaque(false);
-        titres.setLayout(new BoxLayout(titres, BoxLayout.Y_AXIS));
-        JLabel fil = new JLabel("Administration  >  Rôles et permissions");
-        fil.setFont(UiTypography.caption());
-        fil.setForeground(UiColors.SECONDARY);
-        JLabel titre = new JLabel("Rôles et permissions");
-        titre.setFont(UiTypography.pageTitle());
-        titre.setForeground(UiColors.PRIMARY);
-        titres.add(fil);
-        titres.add(Box.createVerticalStrut(5));
-        titres.add(titre);
-        entete.add(titres, BorderLayout.WEST);
         JButton creer = ButtonFactory.create("＋ Créer un rôle", ButtonStyles.SECONDARY);
         creer.setPreferredSize(new Dimension(165, 40));
         creer.addActionListener(e -> ouvrirCreation());
-        entete.add(creer, BorderLayout.EAST);
-        return entete;
+        return ma.dentalsoft.ui.components.ScrollablePagePanel.creerEntetePage(
+                "Rôles et permissions",
+                "Matrice des droits d'accès par rôle",
+                creer);
     }
 
     private JComponent creerCorps() {

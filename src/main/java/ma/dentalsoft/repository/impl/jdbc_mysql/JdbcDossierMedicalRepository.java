@@ -26,6 +26,13 @@ public class JdbcDossierMedicalRepository implements DossierMedicalRepository {
             WHERE patient_id = ?
             """;
 
+    private static final String SQL_PAR_PATIENT_SANS_OBS = """
+            SELECT id, patient_id, date_creation,
+                   date_derniere_modification, cree_par, modifie_par
+            FROM dossier_medical
+            WHERE patient_id = ?
+            """;
+
     private static final String SQL_UPDATE = """
             UPDATE dossier_medical
             SET observations_cliniques = ?, date_derniere_modification = CURRENT_TIMESTAMP,
@@ -56,7 +63,21 @@ public class JdbcDossierMedicalRepository implements DossierMedicalRepository {
     @Override
     public Optional<DossierMedical> trouverParPatientId(Connection connection, long patientId)
             throws SQLException {
-        try (PreparedStatement ps = connection.prepareStatement(SQL_PAR_PATIENT)) {
+        try {
+            return lireParPatient(connection, patientId, true);
+        } catch (SQLException e) {
+            // Compatibilité avec une base locale créée avant l'ajout de observations_cliniques
+            if (e.getErrorCode() == 1054 || "42S22".equals(e.getSQLState())) {
+                return lireParPatient(connection, patientId, false);
+            }
+            throw e;
+        }
+    }
+
+    private Optional<DossierMedical> lireParPatient(Connection connection, long patientId, boolean avecObservations)
+            throws SQLException {
+        String sql = avecObservations ? SQL_PAR_PATIENT : SQL_PAR_PATIENT_SANS_OBS;
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
             ps.setLong(1, patientId);
             try (ResultSet rs = ps.executeQuery()) {
                 if (!rs.next()) {
@@ -64,7 +85,7 @@ public class JdbcDossierMedicalRepository implements DossierMedicalRepository {
                 }
                 DossierMedical dossier = new DossierMedical(
                         rs.getLong("patient_id"),
-                        rs.getString("observations_cliniques")
+                        avecObservations ? rs.getString("observations_cliniques") : null
                 );
                 dossier.setId(rs.getLong("id"));
                 Timestamp creation = rs.getTimestamp("date_creation");

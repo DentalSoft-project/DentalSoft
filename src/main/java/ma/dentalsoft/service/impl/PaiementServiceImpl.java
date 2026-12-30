@@ -90,6 +90,13 @@ public class PaiementServiceImpl implements PaiementService {
                 revenu.setCreePar(auteur.getIdUtilisateur());
                 paiementRepository.insererRevenu(cn, revenu);
 
+                BigDecimal nouveauReste = reste.subtract(montantValide);
+                if (nouveauReste.signum() <= 0) {
+                    cloturerRdvSiSolde(cn, facture.getConsultationId(), auteur.getIdUtilisateur());
+                }
+
+                notifierEncaissement(cn, facture, paiement, nouveauReste, auteur);
+
                 cn.commit();
                 return toDTO(paiement);
             } catch (SQLException | DentalSoftException | RuntimeException e) {
@@ -141,6 +148,100 @@ public class PaiementServiceImpl implements PaiementService {
     /** Réutilise la factory existante ; surcharge possible uniquement pour les tests isolés. */
     protected Connection ouvrirConnexion() throws SQLException {
         return JdbcConnectionFactory.getConnection();
+    }
+
+    private void cloturerRdvSiSolde(Connection cn, Long consultationId, Long auteurId) {
+        if (consultationId == null) {
+            return;
+        }
+        try {
+            Long rdvId = null;
+            try (var ps = cn.prepareStatement("SELECT rdv_id FROM consultation WHERE id = ?")) {
+                ps.setLong(1, consultationId);
+                try (var rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        long v = rs.getLong(1);
+                        if (!rs.wasNull()) rdvId = v;
+                    }
+                }
+            }
+            if (rdvId == null) {
+                try (var ps = cn.prepareStatement("SELECT rdv_id FROM consultation_module WHERE id = ?")) {
+                    ps.setLong(1, consultationId);
+                    try (var rs = ps.executeQuery()) {
+                        if (rs.next()) {
+                            long v = rs.getLong(1);
+                            if (!rs.wasNull()) rdvId = v;
+                        }
+                    }
+                } catch (SQLException ignored) {
+                    // Table consultation_module absente dans certains environnements de test isolés
+                }
+            }
+            if (rdvId != null) {
+                try (var ps = cn.prepareStatement("""
+                        UPDATE rdv
+                        SET statut = 'CLOTURE',
+                            modifie_par = ?,
+                            date_derniere_modification = CURRENT_TIMESTAMP
+                        WHERE id = ? AND statut = 'ATTENTE_PAIEMENT'
+                        """)) {
+                    if (auteurId == null) ps.setNull(1, java.sql.Types.BIGINT);
+                    else ps.setLong(1, auteurId);
+                    ps.setLong(2, rdvId);
+                    ps.executeUpdate();
+                }
+            }
+        } catch (SQLException ignored) {
+            // Ne jamais faire échouer un encaissement si le RDV lié est absent ou déjà clôturé
+        }
+    }
+
+    private void notifierEncaissement(Connection cn, Facture facture, Paiement paiement,
+                                      BigDecimal nouveauReste, Utilisateur auteur) {
+        try {
+            Long medecinId = null;
+            try (var ps = cn.prepareStatement("SELECT medecin_id FROM consultation WHERE id = ?")) {
+                ps.setLong(1, facture.getConsultationId());
+                try (var rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        long id = rs.getLong(1);
+                        if (!rs.wasNull()) medecinId = id;
+                    }
+                }
+            }
+            var notifRepo = new ma.dentalsoft.repository.impl.jdbc_mysql.JdbcNotificationRepository();
+            var cabRepo = new ma.dentalsoft.repository.impl.jdbc_mysql.JdbcCabinetRepository();
+            String etatSolde = nouveauReste.signum() <= 0
+                    ? "Facture entièrement réglée."
+                    : "Reste à payer : " + nouveauReste + " DH.";
+            String msg = "Paiement de " + paiement.getMontant() + " DH (" + paiement.getMode()
+                    + ") enregistré sur la facture " + facture.getNumero() + ". " + etatSolde;
+
+            var destinataires = new java.util.LinkedHashSet<Long>();
+            if (medecinId != null) {
+                destinataires.add(medecinId);
+                destinataires.addAll(cabRepo.listerSecretairesDuMedecin(cn, medecinId));
+            } else {
+                destinataires.addAll(cabRepo.listerSecretairesDuMedecin(cn, auteur.getIdUtilisateur()));
+            }
+            destinataires.add(auteur.getIdUtilisateur());
+
+            for (Long destId : destinataires) {
+                var notif = new ma.dentalsoft.domain.Notification(
+                        destId,
+                        nouveauReste.signum() <= 0 ? "Facture réglée (paiement)" : "Paiement encaissé",
+                        msg,
+                        "PAIEMENT",
+                        "NORMALE",
+                        LocalDateTime.now(),
+                        null);
+                notif.setCreePar(auteur.getIdUtilisateur());
+                notifRepo.inserer(cn, notif);
+            }
+        } catch (SQLException ignored) {
+            // Ne jamais faire échouer l'encaissement si la notification échoue
+        }
     }
 
     private Utilisateur verifierAcces() {

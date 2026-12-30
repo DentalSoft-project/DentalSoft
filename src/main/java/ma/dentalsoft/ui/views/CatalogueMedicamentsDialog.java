@@ -48,7 +48,7 @@ public final class CatalogueMedicamentsDialog extends JDialog {
         this.service = service;
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setMinimumSize(new java.awt.Dimension(760, 420));
-        setSize(900, 500);
+        setSize(ma.dentalsoft.ui.theme.UiTheme.fitToScreen(900, 500));
         setLocationRelativeTo(owner);
         setContentPane(creerContenu());
         actualiserTableau();

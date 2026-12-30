@@ -41,6 +41,7 @@ public final class StatusBadge extends JLabel {
         );
 
         setOpaque(false);
+        putClientProperty(ma.dentalsoft.ui.theme.UiTheme.KEY_THEME_SKIP, Boolean.TRUE);
 
         setFont(
                 UiTypography.caption().deriveFont(Font.BOLD)
@@ -68,6 +69,15 @@ public final class StatusBadge extends JLabel {
         setForeground(style.getForeground());
 
         repaint();
+    }
+
+    /** Mélange linéaire de deux couleurs (ratio = part de {@code b}). */
+    private static java.awt.Color mix(java.awt.Color a, java.awt.Color b, float ratio) {
+        float inv = 1f - ratio;
+        return new java.awt.Color(
+                Math.round(a.getRed() * inv + b.getRed() * ratio),
+                Math.round(a.getGreen() * inv + b.getGreen() * ratio),
+                Math.round(a.getBlue() * inv + b.getBlue() * ratio));
     }
 
     /**
@@ -101,12 +111,26 @@ public final class StatusBadge extends JLabel {
                                 arc
                         );
 
+                boolean dark = ma.dentalsoft.ui.theme.UiTheme.isDarkMode();
+                java.awt.Color fg = badgeStyle.getForeground();
+                java.awt.Color bg = badgeStyle.getBackground();
+                java.awt.Color bd = badgeStyle.getBorder();
+                if (dark) {
+                    // Variante sombre dérivée de la teinte sémantique : pastel doux, texte éclairci.
+                    java.awt.Color surface = ma.dentalsoft.ui.theme.UiTheme.DARK_SURFACE;
+                    java.awt.Color tint = mix(fg, java.awt.Color.WHITE, 0.0f);
+                    bg = mix(tint, surface, 0.20f);
+                    bd = mix(tint, surface, 0.38f);
+                    fg = mix(tint, java.awt.Color.WHITE, 0.62f);
+                }
+                setForeground(fg);
+
                 // Background
-                g2.setColor(badgeStyle.getBackground());
+                g2.setColor(bg);
                 g2.fill(shape);
 
                 // Border
-                g2.setColor(badgeStyle.getBorder());
+                g2.setColor(bd);
                 g2.setStroke(new BasicStroke(1f));
                 g2.draw(shape);
 

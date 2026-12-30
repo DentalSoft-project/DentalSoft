@@ -75,14 +75,16 @@ import ma.dentalsoft.ui.controllers.SessionAuditController;
 /** Écran de gestion des comptes du cabinet. */
 public final class UtilisateursPanel extends JPanel {
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-    private static final Color ERROR = new Color(0xB42318);
+    private static final Color ERROR = UiColors.DANGER;
 
     private final UtilisateurController controller;
     private final SessionAuditController auditController;
     private final UtilisateurTableModel modele = new UtilisateurTableModel();
     private final JTable table = new JTable(modele);
-    private final JTextField recherche = new JTextField(22);
+    private final JTextField recherche = new JTextField(20);
     private final JComboBox<RoleOption> filtreRole = new JComboBox<>();
+    private final JComboBox<CabinetOption> filtreCabinet = new JComboBox<>();
+    private final java.util.Map<Long, String> nomsCabinets = new java.util.LinkedHashMap<>();
     private final JLabel etat = new JLabel("Chargement des utilisateurs…");
     private final JButton retry = ButtonFactory.create("Réessayer", ButtonStyles.OUTLINED);
     private final Timer rechercheDifferee = new Timer(300, e -> charger());
@@ -104,48 +106,38 @@ public final class UtilisateursPanel extends JPanel {
     }
 
     private JComponent creerEntete() {
-        JPanel entete = new JPanel(new BorderLayout(12, 12));
-        entete.setOpaque(false);
-        JPanel titres = new JPanel();
-        titres.setOpaque(false);
-        titres.setLayout(new BoxLayout(titres, BoxLayout.Y_AXIS));
-        JLabel fil = new JLabel("Administration  >  Utilisateurs du cabinet");
-        fil.setForeground(UiColors.SECONDARY);
-        fil.setFont(UiTypography.caption());
-        JLabel titre = new JLabel("Utilisateurs du cabinet");
-        titre.setForeground(UiColors.PRIMARY);
-        titre.setFont(UiTypography.pageTitle());
-        titres.add(fil);
-        titres.add(Box.createVerticalStrut(5));
-        titres.add(titre);
-        entete.add(titres, BorderLayout.WEST);
-
         JButton nouveau = ButtonFactory.create("＋ Nouvel utilisateur", ButtonStyles.SECONDARY);
         nouveau.setPreferredSize(new Dimension(190, 40));
         nouveau.addActionListener(e -> ouvrirFormulaire(null));
-        entete.add(nouveau, BorderLayout.EAST);
-        return entete;
+        return ma.dentalsoft.ui.components.ScrollablePagePanel.creerEntetePage(
+                "Utilisateurs (tous cabinets)",
+                "Gestion globale des comptes, rôles, affectations multi-cabinets et accès",
+                nouveau);
     }
 
     private JComponent creerContenu() {
         CardPanel contenu = M1UiStyling.glassCard(new BorderLayout(0, 12), 16, 12);
-        JPanel barre = new JPanel(new BorderLayout(10, 0));
+        JPanel barre = new JPanel(new BorderLayout(10, 4));
         barre.setOpaque(false);
-        JPanel filtres = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        JPanel filtres = new JPanel(new ma.dentalsoft.ui.components.WrapLayout(FlowLayout.LEFT, 8, 4));
         filtres.setOpaque(false);
         JLabel rechercheLabel = new JLabel("Rechercher");
         rechercheLabel.setForeground(UiColors.SECONDARY);
         M1UiStyling.styleInput(recherche);
         M1UiStyling.styleInput(filtreRole);
+        M1UiStyling.styleInput(filtreCabinet);
         filtres.add(rechercheLabel);
         recherche.setToolTipText("Nom, identifiant ou adresse e-mail");
         filtres.add(recherche);
+        filtres.add(new JLabel("Cabinet"));
+        filtreCabinet.addItem(new CabinetOption(null, "Tous les cabinets"));
+        filtres.add(filtreCabinet);
         filtres.add(new JLabel("Rôle"));
         filtreRole.addItem(new RoleOption(null, "Tous"));
         filtres.add(filtreRole);
-        barre.add(filtres, BorderLayout.WEST);
+        barre.add(filtres, BorderLayout.CENTER);
         JButton exporter = ButtonFactory.create("Exporter (CSV)", ButtonStyles.OUTLINED);
-        exporter.setPreferredSize(new Dimension(142, 40));
+        exporter.setPreferredSize(new Dimension(142, 36));
         exporter.addActionListener(e -> exporterCsv());
         barre.add(exporter, BorderLayout.EAST);
 
@@ -158,6 +150,7 @@ public final class UtilisateursPanel extends JPanel {
 
         JScrollPane scroll = new JScrollPane(table);
         M1UiStyling.styleScrollPane(scroll);
+        ma.dentalsoft.ui.components.ScrollablePagePanel.configurerTableResponsive(table, scroll, 740);
         contenu.add(barre, BorderLayout.NORTH);
         contenu.add(scroll, BorderLayout.CENTER);
         contenu.add(zoneEtat, BorderLayout.SOUTH);
@@ -169,17 +162,19 @@ public final class UtilisateursPanel extends JPanel {
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.setAutoCreateRowSorter(true);
         M1UiStyling.styleTable(table);
-        table.getColumnModel().getColumn(0).setPreferredWidth(235);
-        table.getColumnModel().getColumn(1).setPreferredWidth(190);
-        table.getColumnModel().getColumn(2).setPreferredWidth(120);
-        table.getColumnModel().getColumn(3).setPreferredWidth(90);
-        table.getColumnModel().getColumn(4).setPreferredWidth(92);
+        table.getColumnModel().getColumn(0).setPreferredWidth(220);
+        table.getColumnModel().getColumn(1).setPreferredWidth(180);
+        table.getColumnModel().getColumn(2).setPreferredWidth(155);
+        table.getColumnModel().getColumn(3).setPreferredWidth(115);
+        table.getColumnModel().getColumn(4).setPreferredWidth(88);
+        table.getColumnModel().getColumn(5).setPreferredWidth(92);
         table.getColumnModel().getColumn(0).setCellRenderer(new IdentiteRenderer());
         table.getColumnModel().getColumn(1).setCellRenderer(new ContactRenderer());
-        table.getColumnModel().getColumn(2).setCellRenderer(new RoleRenderer());
-        table.getColumnModel().getColumn(3).setCellRenderer(new ActifRenderer());
-        table.getColumnModel().getColumn(4).setCellRenderer(new ActionsRenderer());
-        table.getColumnModel().getColumn(4).setCellEditor(new ActionsEditor());
+        table.getColumnModel().getColumn(2).setCellRenderer(new CabinetRenderer());
+        table.getColumnModel().getColumn(3).setCellRenderer(new RoleRenderer());
+        table.getColumnModel().getColumn(4).setCellRenderer(new ActifRenderer());
+        table.getColumnModel().getColumn(5).setCellRenderer(new ActionsRenderer());
+        table.getColumnModel().getColumn(5).setCellEditor(new ActionsEditor());
     }
 
     private void configurerRecherche() {
@@ -194,36 +189,88 @@ public final class UtilisateursPanel extends JPanel {
                 charger();
             }
         });
+        filtreCabinet.addActionListener(e -> {
+            if (!actualisationFiltres) {
+                charger();
+            }
+        });
     }
 
     private void charger() {
         String query = recherche.getText();
         RoleOption role = (RoleOption) filtreRole.getSelectedItem();
         String code = role == null ? null : role.code();
+        CabinetOption cabinetOpt = (CabinetOption) filtreCabinet.getSelectedItem();
+        Long cabinetFiltreId = cabinetOpt == null ? null : cabinetOpt.id();
         etat.setText("Chargement des utilisateurs…");
         etat.setForeground(UiColors.SECONDARY);
         retry.setVisible(false);
         controller.executer(this, service -> {
             var roles = service.listerRoles();
             var utilisateurs = service.rechercher(code, query);
-            return new DonneesEcran(roles, utilisateurs);
+            List<ma.dentalsoft.domain.CabinetMedical> cabinets = List.of();
+            try {
+                var cabService = ma.dentalsoft.config.ApplicationContext.getInstance()
+                        .getBean(ma.dentalsoft.service.api.CabinetService.class);
+                if (cabService != null) {
+                    cabinets = cabService.listerCabinets();
+                }
+            } catch (Exception ex) {
+                java.util.logging.Logger.getLogger(UtilisateursPanel.class.getName())
+                        .log(java.util.logging.Level.WARNING, "Service cabinets indisponible", ex);
+            }
+            return new DonneesEcran(roles, utilisateurs, cabinets);
         }, donnees -> {
             actualiserRoles(donnees.roles());
-            modele.setUtilisateurs(donnees.utilisateurs());
+            actualiserCabinets(donnees.cabinets());
+            List<Utilisateur> filtres = donnees.utilisateurs();
+            if (cabinetFiltreId != null) {
+                if (cabinetFiltreId == -1L) {
+                    filtres = filtres.stream().filter(u -> u.getCabinetId() == null).toList();
+                } else {
+                    filtres = filtres.stream().filter(u -> cabinetFiltreId.equals(u.getCabinetId())).toList();
+                }
+            }
+            modele.setUtilisateurs(filtres);
             String messageSucces = dernierMessageSucces;
             dernierMessageSucces = null;
-            if (donnees.utilisateurs().isEmpty()) {
+            if (filtres.isEmpty()) {
                 etat.setText(messageSucces == null
                         ? "Aucun utilisateur ne correspond à votre recherche."
                         : messageSucces + " · Aucun utilisateur à afficher.");
             } else {
                 etat.setText(messageSucces == null
-                        ? donnees.utilisateurs().size() + " utilisateur(s)"
-                        : messageSucces + " · " + donnees.utilisateurs().size() + " utilisateur(s)");
+                        ? filtres.size() + " utilisateur(s)"
+                        : messageSucces + " · " + filtres.size() + " utilisateur(s)");
             }
             etat.setForeground(UiColors.SECONDARY);
             retry.setVisible(false);
         }, erreur -> afficherErreurChargement(erreur));
+    }
+
+    private void actualiserCabinets(List<ma.dentalsoft.domain.CabinetMedical> cabinets) {
+        Long idSelectionne = filtreCabinet.getSelectedItem() instanceof CabinetOption opt ? opt.id() : null;
+        actualisationFiltres = true;
+        try {
+            nomsCabinets.clear();
+            filtreCabinet.removeAllItems();
+            filtreCabinet.addItem(new CabinetOption(null, "Tous les cabinets"));
+            for (var c : cabinets) {
+                if (c != null && c.getId() != null) {
+                    nomsCabinets.put(c.getId(), c.getNom());
+                    filtreCabinet.addItem(new CabinetOption(c.getId(), c.getNom()));
+                }
+            }
+            filtreCabinet.addItem(new CabinetOption(-1L, "Sans cabinet"));
+            for (int i = 0; i < filtreCabinet.getItemCount(); i++) {
+                if (java.util.Objects.equals(idSelectionne, filtreCabinet.getItemAt(i).id())) {
+                    filtreCabinet.setSelectedIndex(i);
+                    break;
+                }
+            }
+        } finally {
+            actualisationFiltres = false;
+        }
     }
 
     private void actualiserRoles(List<Role> roles) {
@@ -297,6 +344,9 @@ public final class UtilisateursPanel extends JPanel {
         JMenuItem reinitialiser = new JMenuItem("Réinitialiser le mot de passe");
         reinitialiser.addActionListener(e -> demanderNouveauMotDePasse(utilisateur));
         menu.add(reinitialiser);
+        JMenuItem affecterCabinet = new JMenuItem("Affecter à un cabinet…");
+        affecterCabinet.addActionListener(e -> demanderAffectationCabinet(utilisateur));
+        menu.add(affecterCabinet);
         JMenuItem historique = new JMenuItem("Historique des connexions");
         historique.addActionListener(e -> new HistoriqueConnexionsDialog(
                 javax.swing.SwingUtilities.getWindowAncestor(this), utilisateur, auditController)
@@ -307,8 +357,56 @@ public final class UtilisateursPanel extends JPanel {
         supprimer.setForeground(ERROR);
         supprimer.addActionListener(e -> confirmerSuppression(utilisateur));
         menu.add(supprimer);
-        var rect = table.getCellRect(row, 4, true);
+        var rect = table.getCellRect(row, 5, true);
         menu.show(table, rect.x, rect.y + rect.height);
+    }
+
+    private void demanderAffectationCabinet(Utilisateur utilisateur) {
+        if (nomsCabinets.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Aucun cabinet disponible.", "Cabinets", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        List<CabinetOption> options = new ArrayList<>();
+        options.add(new CabinetOption(null, "— Aucun cabinet —"));
+        CabinetOption current = options.get(0);
+        for (var entry : nomsCabinets.entrySet()) {
+            CabinetOption opt = new CabinetOption(entry.getKey(), entry.getValue());
+            options.add(opt);
+            if (entry.getKey().equals(utilisateur.getCabinetId())) {
+                current = opt;
+            }
+        }
+        Object choix = JOptionPane.showInputDialog(
+                this,
+                "Sélectionnez le cabinet pour " + utilisateur.getNomComplet() + " :",
+                "Affecter à un cabinet",
+                JOptionPane.QUESTION_MESSAGE,
+                null,
+                options.toArray(CabinetOption[]::new),
+                current);
+        if (!(choix instanceof CabinetOption opt)) {
+            return;
+        }
+        new SwingWorker<Void, Void>() {
+            @Override
+            protected Void doInBackground() throws Exception {
+                var cabService = ma.dentalsoft.config.ApplicationContext.getInstance()
+                        .getBean(ma.dentalsoft.service.api.CabinetService.class);
+                cabService.affecterUtilisateurAuCabinet(utilisateur.getIdUtilisateur(), opt.id());
+                return null;
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    get();
+                    dernierMessageSucces = "Cabinet mis à jour pour " + utilisateur.getNomComplet();
+                    charger();
+                } catch (Exception ex) {
+                    afficherErreurChargement(ex);
+                }
+            }
+        }.execute();
     }
 
     private void modifierActif(Utilisateur utilisateur) {
@@ -438,13 +536,19 @@ public final class UtilisateursPanel extends JPanel {
         }
     }
 
-    private record DonneesEcran(List<Role> roles, List<Utilisateur> utilisateurs) {}
+    private record DonneesEcran(
+            List<Role> roles,
+            List<Utilisateur> utilisateurs,
+            List<ma.dentalsoft.domain.CabinetMedical> cabinets) {}
     private record RoleOption(String code, String libelle) {
         @Override public String toString() { return libelle; }
     }
+    private record CabinetOption(Long id, String nom) {
+        @Override public String toString() { return nom; }
+    }
 
     private static final class UtilisateurTableModel extends AbstractTableModel {
-        private final String[] colonnes = {"Utilisateur", "Identifiant / e-mail", "Rôle", "Statut", "Actions"};
+        private final String[] colonnes = {"Utilisateur", "Identifiant / e-mail", "Cabinet", "Rôle", "Statut", "Actions"};
         private List<Utilisateur> utilisateurs = List.of();
         private List<Role> roles = List.of();
 
@@ -452,7 +556,7 @@ public final class UtilisateursPanel extends JPanel {
         @Override public int getColumnCount() { return colonnes.length; }
         @Override public String getColumnName(int column) { return colonnes[column]; }
         @Override public Object getValueAt(int row, int column) { return utilisateurs.get(row); }
-        @Override public boolean isCellEditable(int row, int column) { return column == 4; }
+        @Override public boolean isCellEditable(int row, int column) { return column == 5; }
 
         private void setUtilisateurs(List<Utilisateur> resultat) {
             utilisateurs = List.copyOf(resultat);
@@ -462,6 +566,30 @@ public final class UtilisateursPanel extends JPanel {
         private List<Role> roles() { return roles; }
         private Utilisateur utilisateur(int row) { return utilisateurs.get(row); }
         private List<Utilisateur> utilisateurs() { return utilisateurs; }
+    }
+
+    private final class CabinetRenderer extends JPanel implements TableCellRenderer {
+        private final JLabel lbl = new JLabel();
+
+        private CabinetRenderer() {
+            super(new FlowLayout(FlowLayout.LEFT, 8, 12));
+            lbl.setFont(UiTypography.body());
+            add(lbl);
+        }
+
+        @Override
+        public Component getTableCellRendererComponent(
+                JTable source, Object value, boolean selected, boolean focus, int row, int column) {
+            Utilisateur u = (Utilisateur) value;
+            String nom = u.getCabinetId() == null
+                    ? "—"
+                    : nomsCabinets.getOrDefault(u.getCabinetId(), "Cabinet #" + u.getCabinetId());
+            lbl.setText(nom);
+            lbl.setForeground(source.getForeground());
+            setBackground(selected ? source.getSelectionBackground() : source.getBackground());
+            setOpaque(true);
+            return this;
+        }
     }
 
     private final class IdentiteRenderer extends JPanel implements TableCellRenderer {
@@ -490,6 +618,7 @@ public final class UtilisateursPanel extends JPanel {
             Utilisateur u = (Utilisateur) value;
             avatar.setUtilisateur(u);
             nom.setText(u.getNomComplet());
+            nom.setForeground(source.getForeground());
             String spec = u instanceof Medecin m && m.getSpecialite() != null
                     ? " · " + m.getSpecialite() : "";
             detail.setText("CIN " + nullToDash(u.getCin()) + spec);
@@ -519,6 +648,7 @@ public final class UtilisateursPanel extends JPanel {
                 JTable source, Object value, boolean selected, boolean focus, int row, int column) {
             Utilisateur u = (Utilisateur) value;
             login.setText(u.getLogin());
+            login.setForeground(source.getForeground());
             email.setText(nullToDash(u.getEmail()));
             setBackground(selected ? source.getSelectionBackground() : source.getBackground());
             setOpaque(true);
@@ -643,7 +773,7 @@ public final class UtilisateursPanel extends JPanel {
                     utilisateur == null);
             this.motDePasseField.setVisible(utilisateur == null);
             setDefaultCloseOperation(DISPOSE_ON_CLOSE);
-            setSize(780, 720);
+            setSize(ma.dentalsoft.ui.theme.UiTheme.fitToScreen(780, 720));
             setLocationRelativeTo(owner);
             remplirRoles(roles);
             construire();

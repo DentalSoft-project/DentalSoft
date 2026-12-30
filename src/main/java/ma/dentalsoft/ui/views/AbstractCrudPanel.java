@@ -1,49 +1,101 @@
 package ma.dentalsoft.ui.views;
 
+import com.formdev.flatlaf.FlatClientProperties;
 import ma.dentalsoft.session.SessionManager;
+import ma.dentalsoft.ui.components.CardPanel;
+import ma.dentalsoft.ui.components.ScrollablePagePanel;
+import ma.dentalsoft.ui.components.WrapLayout;
+import ma.dentalsoft.ui.components.buttons.ButtonFactory;
+import ma.dentalsoft.ui.components.buttons.ButtonStyles;
+import ma.dentalsoft.ui.components.tables.TableStyler;
+import ma.dentalsoft.ui.theme.UiColors;
+import ma.dentalsoft.ui.theme.UiTypography;
 
 import javax.swing.*;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.table.TableRowSorter;
 import java.awt.*;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
-/** Panneau générique : tableau + boutons Ajouter / Modifier / Supprimer / Rafraîchir. */
+/** Panneau générique stylisé : recherche, tableau et actions Ajouter / Modifier / Supprimer / Actualiser. */
 public abstract class AbstractCrudPanel<T> extends JPanel {
 
     private final DefaultTableModel model;
     private final JTable table;
+    private final TableRowSorter<DefaultTableModel> sorter;
+    private final JTextField champRecherche = new JTextField(20);
+    private final JLabel lblEtat = new JLabel(" ");
+    private final JButton btnAjouter = ButtonFactory.create("+ Ajouter", ButtonStyles.PRIMARY);
+    private final JButton btnModifier = ButtonFactory.create("Modifier", ButtonStyles.OUTLINED);
+    private final JButton btnSupprimer = ButtonFactory.create("Supprimer", ButtonStyles.DANGER);
+    private final JButton btnRafraichir = ButtonFactory.create("Actualiser", ButtonStyles.OUTLINED);
     private List<T> donnees = new ArrayList<>();
+    private boolean chargementEnCours;
 
     protected AbstractCrudPanel(String[] colonnes) {
-        setLayout(new BorderLayout(0, 8));
-        setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+        setLayout(new BorderLayout(0, 12));
+        setBackground(UiColors.BACKGROUND);
+        setBorder(BorderFactory.createEmptyBorder(12, 4, 4, 4));
 
         model = new DefaultTableModel(colonnes, 0) {
             @Override public boolean isCellEditable(int row, int column) { return false; }
         };
         table = new JTable(model);
-        table.setRowHeight(26);
-        table.setAutoCreateRowSorter(true);
+        sorter = new TableRowSorter<>(model);
+        table.setRowSorter(sorter);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        add(new JScrollPane(table), BorderLayout.CENTER);
+        TableStyler.applyTo(table);
 
-        JButton btnAjouter = new JButton("Ajouter");
-        JButton btnModifier = new JButton("Modifier");
-        JButton btnSupprimer = new JButton("Supprimer");
-        JButton btnRafraichir = new JButton("Rafraîchir");
+        champRecherche.setPreferredSize(new Dimension(240, 36));
+        champRecherche.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Rechercher…");
+        champRecherche.putClientProperty("JComponent.roundRect", Boolean.TRUE);
+        champRecherche.putClientProperty(FlatClientProperties.TEXT_FIELD_SHOW_CLEAR_BUTTON, Boolean.TRUE);
+        champRecherche.getDocument().addDocumentListener(new DocumentListener() {
+            @Override public void insertUpdate(DocumentEvent e) { filtrerTableau(); }
+            @Override public void removeUpdate(DocumentEvent e) { filtrerTableau(); }
+            @Override public void changedUpdate(DocumentEvent e) { filtrerTableau(); }
+        });
 
         btnAjouter.addActionListener(e -> ajouterAction());
         btnModifier.addActionListener(e -> modifierAction());
         btnSupprimer.addActionListener(e -> supprimerAction());
         btnRafraichir.addActionListener(e -> rafraichir());
 
-        JPanel boutons = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        table.getSelectionModel().addListSelectionListener(e -> actualiserEtatBoutons());
+
+        JPanel barreHaut = new JPanel(new BorderLayout(10, 6));
+        barreHaut.setOpaque(false);
+
+        JPanel zoneRecherche = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        zoneRecherche.setOpaque(false);
+        zoneRecherche.add(champRecherche);
+        barreHaut.add(zoneRecherche, BorderLayout.WEST);
+
+        JPanel boutons = new JPanel(new WrapLayout(FlowLayout.RIGHT, 8, 2));
+        boutons.setOpaque(false);
         boutons.add(btnAjouter);
         boutons.add(btnModifier);
         boutons.add(btnSupprimer);
         boutons.add(btnRafraichir);
-        add(boutons, BorderLayout.SOUTH);
+        barreHaut.add(boutons, BorderLayout.CENTER);
+
+        JScrollPane scroll = new JScrollPane(table);
+        ScrollablePagePanel.configurerTableResponsive(table, scroll, 640);
+
+        lblEtat.setFont(UiTypography.caption());
+        lblEtat.setForeground(UiColors.SECONDARY);
+
+        CardPanel carte = new CardPanel(new BorderLayout(0, 12), 16, 20);
+        carte.add(barreHaut, BorderLayout.NORTH);
+        carte.add(scroll, BorderLayout.CENTER);
+        carte.add(lblEtat, BorderLayout.SOUTH);
+
+        add(carte, BorderLayout.CENTER);
+        actualiserEtatBoutons();
     }
 
     // ---- À implémenter par chaque onglet ----
@@ -63,13 +115,66 @@ public abstract class AbstractCrudPanel<T> extends JPanel {
     }
 
     public void rafraichir() {
-        try {
-            donnees = charger();
-            model.setRowCount(0);
-            for (T t : donnees) model.addRow(ligne(t));
-        } catch (RuntimeException ex) {
-            erreur(ex);
+        if (chargementEnCours) {
+            return;
         }
+        chargementEnCours = true;
+        lblEtat.setText("Chargement…");
+        actualiserEtatBoutons();
+        new SwingWorker<List<T>, Void>() {
+            @Override
+            protected List<T> doInBackground() {
+                return charger();
+            }
+
+            @Override
+            protected void done() {
+                chargementEnCours = false;
+                try {
+                    donnees = get();
+                    model.setRowCount(0);
+                    for (T t : donnees) {
+                        model.addRow(ligne(t));
+                    }
+                    filtrerTableau();
+                } catch (Exception ex) {
+                    Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+                    lblEtat.setText("Erreur de chargement");
+                    if (cause instanceof RuntimeException re) {
+                        erreur(re);
+                    } else {
+                        JOptionPane.showMessageDialog(AbstractCrudPanel.this,
+                                cause.getMessage(), "Erreur", JOptionPane.ERROR_MESSAGE);
+                    }
+                } finally {
+                    actualiserEtatBoutons();
+                }
+            }
+        }.execute();
+    }
+
+    private void filtrerTableau() {
+        String texte = champRecherche.getText();
+        if (texte == null || texte.isBlank()) {
+            sorter.setRowFilter(null);
+        } else {
+            sorter.setRowFilter(RowFilter.regexFilter("(?i)" + Pattern.quote(texte.trim())));
+        }
+        int visibles = table.getRowCount();
+        int total = donnees.size();
+        if (visibles == total) {
+            lblEtat.setText(total + " élément(s)");
+        } else {
+            lblEtat.setText(visibles + " sur " + total + " élément(s)");
+        }
+    }
+
+    private void actualiserEtatBoutons() {
+        boolean selectionne = table.getSelectedRow() >= 0;
+        btnAjouter.setEnabled(!chargementEnCours);
+        btnRafraichir.setEnabled(!chargementEnCours);
+        btnModifier.setEnabled(!chargementEnCours && selectionne);
+        btnSupprimer.setEnabled(!chargementEnCours && selectionne);
     }
 
     private void ajouterAction() {
@@ -123,9 +228,12 @@ public abstract class AbstractCrudPanel<T> extends JPanel {
 
     /** Affiche un formulaire libellé/champ ; retourne true si l'utilisateur valide. */
     protected boolean dialogue(String titre, String[] labels, JComponent[] champs) {
-        JPanel p = new JPanel(new GridLayout(0, 2, 8, 8));
+        JPanel p = new JPanel(new GridLayout(0, 2, 10, 10));
+        p.setBorder(BorderFactory.createEmptyBorder(6, 4, 6, 4));
         for (int i = 0; i < labels.length; i++) {
-            p.add(new JLabel(labels[i]));
+            JLabel lbl = new JLabel(labels[i]);
+            lbl.setFont(UiTypography.label());
+            p.add(lbl);
             p.add(champs[i]);
         }
         return JOptionPane.showConfirmDialog(this, p, titre,

@@ -44,9 +44,21 @@ public class ConsultationController {
         return service.ajouterIntervention(consultationId, acteId, dent, quantite);
     }
 
+    public Intervention ajouterIntervention(
+            Long consultationId, Long acteId, String dent, int quantite, BigDecimal prixUnitaire)
+            throws SQLException {
+        return service.ajouterIntervention(consultationId, acteId, dent, quantite, prixUnitaire);
+    }
+
     public Intervention modifierIntervention(Long consultationId, Long interventionId, String dent, int quantite)
             throws SQLException {
         return service.modifierIntervention(consultationId, interventionId, dent, quantite);
+    }
+
+    public Intervention modifierIntervention(
+            Long consultationId, Long interventionId, String dent, int quantite, BigDecimal prixUnitaire)
+            throws SQLException {
+        return service.modifierIntervention(consultationId, interventionId, dent, quantite, prixUnitaire);
     }
 
     public void supprimerIntervention(Long consultationId, Long interventionId) throws SQLException {

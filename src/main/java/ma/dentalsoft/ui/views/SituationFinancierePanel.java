@@ -53,7 +53,7 @@ import java.util.function.Consumer;
  */
 public class SituationFinancierePanel extends JPanel {
 
-    private static final Color COULEUR_DANGER = new Color(0xA52331);
+    private static final Color COULEUR_DANGER = UiColors.DANGER;
     private static final Color COULEUR_SUCCES = new Color(0x086A58);
 
     private final SituationFinanciereController controller;
@@ -176,13 +176,13 @@ public class SituationFinancierePanel extends JPanel {
         JLabel lblRecherche = new JLabel("Dossier # / Statut :");
         lblRecherche.setFont(UiTypography.body());
         lblRecherche.setForeground(UiColors.TEXT);
-        champRecherche.setPreferredSize(new Dimension(180, 32));
+        champRecherche.setPreferredSize(new Dimension(180, 36));
         champRecherche.setToolTipText("Filtrer par ID dossier ou statut, ou saisir un ID dossier précis");
 
         JLabel lblSolde = new JLabel("Solde :");
         lblSolde.setFont(UiTypography.body());
         lblSolde.setForeground(UiColors.TEXT);
-        filtreSolde.setPreferredSize(new Dimension(150, 32));
+        filtreSolde.setPreferredSize(new Dimension(150, 36));
 
         barre.add(lblRecherche);
         barre.add(champRecherche);

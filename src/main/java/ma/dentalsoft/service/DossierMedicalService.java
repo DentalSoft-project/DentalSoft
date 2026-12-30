@@ -43,4 +43,21 @@ public class DossierMedicalService {
         SessionManager.getInstance().exiger(Permission.DOSSIER_CLINIQUE_CONSULTER);
         return transactions.execute(connection -> repository.trouverParPatientId(connection, patientId));
     }
+
+    /**
+     * Retourne uniquement l'identifiant du dossier médical d'un patient (sans notes cliniques),
+     * afin de permettre à la secrétaire d'afficher les rendez-vous et la situation financière
+     * dans le respect de la confidentialité clinique (RG-02).
+     */
+    public Optional<Long> trouverIdentifiantParPatient(long patientId) throws SQLException {
+        SessionManager session = SessionManager.getInstance();
+        if (!session.peut(Permission.DOSSIER_CLINIQUE_CONSULTER)
+                && !session.peut(Permission.PATIENTS_CONSULTER)
+                && !session.peut(Permission.RDV_CONSULTER)
+                && !session.peut(Permission.CAISSE_CONSULTER)) {
+            session.exiger(Permission.PATIENTS_CONSULTER);
+        }
+        return transactions.execute(connection -> repository.trouverParPatientId(connection, patientId)
+                .map(DossierMedical::getId));
+    }
 }

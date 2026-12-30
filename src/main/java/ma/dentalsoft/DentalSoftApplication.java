@@ -23,6 +23,7 @@ public class DentalSoftApplication {
     private static final Logger LOGGER = Logger.getLogger(DentalSoftApplication.class.getName());
 
     public static void main(String[] args) {
+        synchroniserFuseauHoraireWindows();
         UiTheme.install();
 
         SwingUtilities.invokeLater(() -> {
@@ -61,5 +62,48 @@ public class DentalSoftApplication {
                 System.exit(1);
             }
         });
+    }
+
+    /**
+     * Sur Windows, Java mappe "Morocco Standard Time" sur Africa/Casablanca (+01:00)
+     * même lorsque l'horloge Windows utilise ActiveTimeBias = 0 (UTC+00:00), ce qui
+     * décale Java d'une heure (et bascule au lendemain après 23h00).
+     * Cette méthode aligne automatiquement TimeZone.getDefault() sur le décalage réel de Windows.
+     */
+    private static void synchroniserFuseauHoraireWindows() {
+        String os = System.getProperty("os.name", "");
+        if (!os.toLowerCase(java.util.Locale.ROOT).contains("win")) {
+            return;
+        }
+        try {
+            Process p = new ProcessBuilder(
+                    "reg", "query",
+                    "HKLM\\SYSTEM\\CurrentControlSet\\Control\\TimeZoneInformation",
+                    "/v", "ActiveTimeBias")
+                    .redirectErrorStream(true)
+                    .start();
+            String output = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            if (!p.waitFor(2, java.util.concurrent.TimeUnit.SECONDS) || p.exitValue() != 0) {
+                return;
+            }
+            var matcher = java.util.regex.Pattern.compile("ActiveTimeBias\\s+REG_DWORD\\s+0x([0-9a-fA-F]+)")
+                    .matcher(output);
+            if (!matcher.find()) {
+                return;
+            }
+            int biasMinutes = (int) Long.parseLong(matcher.group(1), 16);
+            int windowsOffsetSeconds = -biasMinutes * 60;
+            int javaOffsetSeconds = java.time.ZoneId.systemDefault()
+                    .getRules()
+                    .getOffset(java.time.Instant.now())
+                    .getTotalSeconds();
+            if (windowsOffsetSeconds != javaOffsetSeconds) {
+                java.time.ZoneOffset offset = java.time.ZoneOffset.ofTotalSeconds(windowsOffsetSeconds);
+                String tzId = windowsOffsetSeconds == 0 ? "UTC" : "GMT" + offset.getId();
+                java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone(tzId));
+            }
+        } catch (Exception ignored) {
+            // Conserver le fuseau JVM par défaut en cas d'indisponibilité de reg.exe
+        }
     }
 }

@@ -15,6 +15,7 @@ import ma.dentalsoft.ui.controllers.CaisseController;
 import ma.dentalsoft.ui.theme.UiColors;
 import ma.dentalsoft.ui.theme.UiTypography;
 
+import javax.swing.AbstractCellEditor;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -25,7 +26,6 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
-import javax.swing.JSplitPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
@@ -36,6 +36,8 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.table.TableCellEditor;
+import javax.swing.table.TableCellRenderer;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -71,10 +73,11 @@ public class PaiementPanel extends JPanel {
     private static final DateTimeFormatter FORMAT_DATE_HEURE =
             DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private static final String[] MODES_PAIEMENT = {"ESPECES", "CARTE", "CHEQUE", "VIREMENT"};
-    private static final Color COULEUR_DANGER = new Color(0xA52331);
+    private static final Color COULEUR_DANGER = UiColors.DANGER;
     private static final Color COULEUR_SUCCES = new Color(0x086A58);
 
     private final CaisseController controller;
+    private final Consumer<Long> onPaiementValide;
 
     private final JButton boutonActualiser = ButtonFactory.create("Actualiser", ButtonStyles.OUTLINED);
     private final JButton boutonEncaisser = ButtonFactory.create("+ Encaisser un paiement", ButtonStyles.PRIMARY);
@@ -110,85 +113,61 @@ public class PaiementPanel extends JPanel {
     private boolean chargementEnCours;
 
     public PaiementPanel(CaisseController controller) {
+        this(controller, null);
+    }
+
+    public PaiementPanel(CaisseController controller, Consumer<Long> onPaiementValide) {
         this.controller = Objects.requireNonNull(controller, "controller est obligatoire");
+        this.onPaiementValide = onPaiementValide;
         construireInterface();
         configurerEvenements();
         chargerFactures(null);
     }
 
     private void construireInterface() {
-        setLayout(new BorderLayout(0, 14));
+        setLayout(new BorderLayout());
         setBackground(UiColors.BACKGROUND);
-        setBorder(new EmptyBorder(18, 20, 16, 20));
 
-        JPanel haut = new JPanel();
-        haut.setOpaque(false);
-        haut.setLayout(new BoxLayout(haut, BoxLayout.Y_AXIS));
-        haut.add(creerEntete());
-        haut.add(Box.createVerticalStrut(12));
-        haut.add(creerCartesKpi());
-        haut.add(Box.createVerticalStrut(12));
-        haut.add(creerBarreFiltres());
-        add(haut, BorderLayout.NORTH);
-
-        JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,
-                creerCarteFactures(), creerCarteHistoriquePaiements());
-        split.setResizeWeight(0.54);
-        split.setBorder(BorderFactory.createEmptyBorder());
-        split.setOpaque(false);
-        split.setContinuousLayout(true);
-        add(split, BorderLayout.CENTER);
+        var corps = new ma.dentalsoft.ui.components.ScrollablePagePanel();
+        corps.addSection(creerEntete(), 12);
+        corps.addSection(creerCartesKpi(), 12);
+        corps.addSection(creerBarreFiltres(), 12);
+        corps.addSection(creerCarteFactures(), 14);
+        corps.addSection(creerCarteHistoriquePaiements(), 0);
+        add(ma.dentalsoft.ui.components.ScrollablePagePanel.wrap(corps), BorderLayout.CENTER);
 
         bandeauEtat.setFont(UiTypography.caption());
         bandeauEtat.setForeground(UiColors.SECONDARY);
-        bandeauEtat.setBorder(new EmptyBorder(4, 2, 0, 2));
+        bandeauEtat.setBorder(new EmptyBorder(6, 20, 8, 20));
         add(bandeauEtat, BorderLayout.SOUTH);
     }
 
     private JPanel creerEntete() {
-        JPanel entete = new JPanel(new BorderLayout(12, 0));
-        entete.setOpaque(false);
-
-        JPanel titres = new JPanel();
-        titres.setOpaque(false);
-        titres.setLayout(new BoxLayout(titres, BoxLayout.Y_AXIS));
-
-        JLabel titre = new JLabel("Paiements et historique des encaissements");
-        titre.setFont(UiTypography.pageTitle());
-        titre.setForeground(UiColors.PRIMARY);
-        JLabel sousTitre = new JLabel("Encaissement des factures validées, suivi du reste à payer et reçus");
-        sousTitre.setFont(UiTypography.caption());
-        sousTitre.setForeground(UiColors.SECONDARY);
-
-        titres.add(titre);
-        titres.add(Box.createVerticalStrut(2));
-        titres.add(sousTitre);
-
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        actions.setOpaque(false);
-        actions.add(boutonActualiser);
-        actions.add(boutonEncaisser);
-
-        entete.add(titres, BorderLayout.WEST);
-        entete.add(actions, BorderLayout.EAST);
-        return entete;
+        return ma.dentalsoft.ui.components.ScrollablePagePanel.creerEntetePage(
+                "Paiements",
+                "Encaissement des factures validées et historique des règlements",
+                boutonActualiser,
+                boutonEncaisser);
     }
 
     private JPanel creerCartesKpi() {
         JPanel grille = new JPanel(new GridLayout(1, 3, 12, 0));
         grille.setOpaque(false);
-        grille.add(creerCarteKpi("Factures validées à encaisser", kpiFacturesValidees, UiColors.PRIMARY));
+        grille.add(creerCarteKpi("Factures à encaisser", kpiFacturesValidees, UiColors.PRIMARY));
         grille.add(creerCarteKpi("Total encaissé", kpiTotalEncaisse, COULEUR_SUCCES));
-        grille.add(creerCarteKpi("Reste à encaisser", kpiResteGlobal, UiColors.WARNING));
+        grille.add(creerCarteKpi("Reste global", kpiResteGlobal, UiColors.WARNING));
         return grille;
     }
 
     private CardPanel creerCarteKpi(String libelle, JLabel valeur, Color accent) {
-        CardPanel carte = new CardPanel(new BorderLayout(0, 6));
-        carte.setBorder(new EmptyBorder(12, 14, 12, 14));
+        CardPanel carte = new CardPanel(new BorderLayout(0, 4), 12, 10);
+        carte.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 4, 0, 0, accent),
+                new EmptyBorder(10, 14, 10, 12)));
         JLabel lbl = new JLabel(libelle);
         lbl.setFont(UiTypography.caption());
         lbl.setForeground(UiColors.SECONDARY);
+        valeur.setFont(UiTypography.bold(24));
         valeur.setForeground(accent);
         carte.add(lbl, BorderLayout.NORTH);
         carte.add(valeur, BorderLayout.CENTER);
@@ -197,24 +176,23 @@ public class PaiementPanel extends JPanel {
 
     private static JLabel creerValeurKpi() {
         JLabel lbl = new JLabel("—");
-        lbl.setFont(UiTypography.bold(18));
+        lbl.setFont(UiTypography.bold(24));
         return lbl;
     }
 
     private CardPanel creerBarreFiltres() {
-        CardPanel barre = new CardPanel(new FlowLayout(FlowLayout.LEFT, 12, 6));
-        barre.setBorder(new EmptyBorder(6, 12, 6, 12));
+        CardPanel barre = new CardPanel(new ma.dentalsoft.ui.components.WrapLayout(FlowLayout.LEFT, 10, 6), 10, 8);
 
         JLabel lblRecherche = new JLabel("Recherche :");
-        lblRecherche.setFont(UiTypography.body());
-        lblRecherche.setForeground(UiColors.TEXT);
-        champRecherche.setPreferredSize(new Dimension(220, 32));
+        lblRecherche.setFont(UiTypography.label());
+        lblRecherche.setForeground(UiColors.SECONDARY);
+        champRecherche.setPreferredSize(new Dimension(200, 36));
         champRecherche.setToolTipText("Filtrer par numéro de facture ou identifiant");
 
         JLabel lblFiltre = new JLabel("Affichage :");
-        lblFiltre.setFont(UiTypography.body());
-        lblFiltre.setForeground(UiColors.TEXT);
-        filtreAffichage.setPreferredSize(new Dimension(190, 32));
+        lblFiltre.setFont(UiTypography.label());
+        lblFiltre.setForeground(UiColors.SECONDARY);
+        filtreAffichage.setPreferredSize(new Dimension(190, 36));
 
         barre.add(lblRecherche);
         barre.add(champRecherche);
@@ -224,8 +202,7 @@ public class PaiementPanel extends JPanel {
     }
 
     private CardPanel creerCarteFactures() {
-        CardPanel carte = new CardPanel(new BorderLayout(0, 8));
-        carte.setBorder(new EmptyBorder(12, 12, 12, 12));
+        CardPanel carte = new CardPanel(new BorderLayout(0, 10), 14, 12);
 
         JLabel titre = new JLabel("Factures");
         titre.setFont(UiTypography.sectionTitle());
@@ -233,22 +210,38 @@ public class PaiementPanel extends JPanel {
         carte.add(titre, BorderLayout.NORTH);
 
         TableStyler.applyTo(tableFactures);
-        tableFactures.setRowHeight(34);
-        tableFactures.getColumnModel().getColumn(5).setCellRenderer(new BadgeCellRenderer());
-        tableFactures.getColumnModel().getColumn(6).setCellRenderer(new BadgeCellRenderer());
+        tableFactures.setRowHeight(36);
+        tableFactures.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
+        var cm = tableFactures.getColumnModel();
+        cm.getColumn(0).setPreferredWidth(150);
+        cm.getColumn(1).setPreferredWidth(92);
+        cm.getColumn(2).setPreferredWidth(105);
+        cm.getColumn(3).setPreferredWidth(105);
+        cm.getColumn(4).setPreferredWidth(105);
+        cm.getColumn(5).setPreferredWidth(105);
+        cm.getColumn(6).setPreferredWidth(155);
+        cm.getColumn(5).setCellRenderer(new BadgeCellRenderer());
+        cm.getColumn(6).setCellRenderer(new BadgeCellRenderer());
+        var colAction = cm.getColumn(7);
+        colAction.setPreferredWidth(110);
+        colAction.setMinWidth(102);
+        colAction.setCellRenderer(new EncaisserCellRenderer());
+        colAction.setCellEditor(new EncaisserCellEditor());
 
         JScrollPane scroll = new JScrollPane(tableFactures);
         scroll.setBorder(BorderFactory.createLineBorder(UiColors.BORDER));
         scroll.getViewport().setBackground(UiColors.SURFACE);
+        scroll.setPreferredSize(new Dimension(0, 290));
+        ma.dentalsoft.ui.components.ScrollablePagePanel.configurerTableResponsive(tableFactures, scroll, 880);
         carte.add(scroll, BorderLayout.CENTER);
+        carte.setPreferredSize(new Dimension(0, 345));
         return carte;
     }
 
     private CardPanel creerCarteHistoriquePaiements() {
-        CardPanel carte = new CardPanel(new BorderLayout(0, 10));
-        carte.setBorder(new EmptyBorder(12, 14, 12, 14));
+        CardPanel carte = new CardPanel(new BorderLayout(0, 12), 16, 14);
 
-        JPanel entete = new JPanel(new BorderLayout(8, 4));
+        JPanel entete = new JPanel(new BorderLayout(10, 4));
         entete.setOpaque(false);
 
         JPanel gauche = new JPanel();
@@ -267,47 +260,46 @@ public class PaiementPanel extends JPanel {
         badges.add(badgeStatut);
         badges.add(badgeReglement);
 
-        entete.add(gauche, BorderLayout.WEST);
+        entete.add(gauche, BorderLayout.CENTER);
         entete.add(badges, BorderLayout.EAST);
 
-        JPanel resume = new JPanel(new GridLayout(1, 3, 8, 0));
+        JPanel resume = new JPanel(new GridLayout(1, 3, 12, 0));
         resume.setOpaque(false);
         resume.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(UiColors.BORDER),
-                new EmptyBorder(8, 10, 8, 10)));
+                new EmptyBorder(8, 12, 8, 12)));
         resume.add(creerBlocMontant("Total facture", detailTotal, UiColors.TEXT));
         resume.add(creerBlocMontant("Total payé", detailPaye, COULEUR_SUCCES));
         resume.add(creerBlocMontant("Reste à payer", detailReste, UiColors.PRIMARY));
 
-        JPanel blocHaut = new JPanel();
+        JPanel blocHaut = new JPanel(new BorderLayout(0, 8));
         blocHaut.setOpaque(false);
-        blocHaut.setLayout(new BoxLayout(blocHaut, BoxLayout.Y_AXIS));
-        blocHaut.add(entete);
-        blocHaut.add(Box.createVerticalStrut(8));
-        blocHaut.add(resume);
-        blocHaut.add(Box.createVerticalStrut(8));
+        blocHaut.add(entete, BorderLayout.NORTH);
+        blocHaut.add(resume, BorderLayout.CENTER);
 
         JLabel titreHistorique = new JLabel("Historique des paiements de la facture");
-        titreHistorique.setFont(UiTypography.bold(13));
+        titreHistorique.setFont(UiTypography.bold(12));
         titreHistorique.setForeground(UiColors.TEXT);
-        titreHistorique.setAlignmentX(LEFT_ALIGNMENT);
-        blocHaut.add(titreHistorique);
+        blocHaut.add(titreHistorique, BorderLayout.SOUTH);
 
         carte.add(blocHaut, BorderLayout.NORTH);
 
         TableStyler.applyTo(tablePaiements);
-        tablePaiements.setRowHeight(30);
+        tablePaiements.setRowHeight(32);
         tablePaiements.getColumnModel().getColumn(2).setCellRenderer(new ModeBadgeRenderer());
 
         JScrollPane scroll = new JScrollPane(tablePaiements);
         scroll.setBorder(BorderFactory.createLineBorder(UiColors.BORDER));
         scroll.getViewport().setBackground(UiColors.SURFACE);
+        scroll.setPreferredSize(new Dimension(0, 165));
+        ma.dentalsoft.ui.components.ScrollablePagePanel.configurerTableResponsive(tablePaiements, scroll, 560);
         carte.add(scroll, BorderLayout.CENTER);
 
         JPanel bas = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         bas.setOpaque(false);
         bas.add(boutonRecu);
         carte.add(bas, BorderLayout.SOUTH);
+        carte.setPreferredSize(new Dimension(0, 355));
         return carte;
     }
 
@@ -377,6 +369,65 @@ public class PaiementPanel extends JPanel {
                     }
                 },
                 () -> setEtat(EtatEcran.ERREUR, "Impossible de charger les factures."));
+    }
+
+    /**
+     * Charge les factures, sélectionne la facture impayée du dossier concerné
+     * et ouvre directement le formulaire d'encaissement (depuis la File d'attente).
+     */
+    public void ouvrirEncaissementPourDossier(Long dossierId, String patientNom) {
+        champRecherche.setText("");
+        filtreAffichage.setSelectedItem("Encaissables (VALIDEE)");
+        setEtat(EtatEcran.CHARGEMENT, "Recherche de la facture à encaisser…");
+        executerAsync(
+                () -> {
+                    List<FactureDTO> factures = controller.listerFactures();
+                    Long sfId = null;
+                    if (dossierId != null && dossierId > 0) {
+                        try {
+                            var sfs = ma.dentalsoft.config.ApplicationContext.getInstance()
+                                    .getBean(ma.dentalsoft.service.api.SituationFinanciereService.class);
+                            if (sfs != null) {
+                                var sf = sfs.obtenirParDossier(dossierId);
+                                if (sf != null) {
+                                    sfId = sf.id();
+                                }
+                            }
+                        } catch (Exception ex) {
+                            java.util.logging.Logger.getLogger(PaiementPanel.class.getName())
+                                    .log(java.util.logging.Level.FINE, "Situation financière indisponible pour ce dossier", ex);
+                        }
+                    }
+                    FactureDTO cible = null;
+                    if (sfId != null) {
+                        final Long targetSfId = sfId;
+                        cible = factures.stream()
+                                .filter(f -> targetSfId.equals(f.situationFinanciereId()) && estEncaissable(f))
+                                .findFirst()
+                                .orElse(null);
+                    }
+                    return new Object[]{factures, cible};
+                },
+                res -> {
+                    @SuppressWarnings("unchecked")
+                    List<FactureDTO> factures = (List<FactureDTO>) res[0];
+                    FactureDTO cible = (FactureDTO) res[1];
+                    this.toutesFactures = factures == null ? List.of() : factures;
+                    mettreAJourKpis();
+                    appliquerFiltres();
+                    if (cible != null) {
+                        selectionnerParId(cible.id());
+                        setEtat(EtatEcran.SUCCES, "Facture " + cible.numero() + " prête à encaisser.");
+                        ouvrirDialogueEncaissement(cible);
+                    } else {
+                        String nom = (patientNom == null || patientNom.isBlank()) ? "ce patient" : patientNom;
+                        setEtat(EtatEcran.VIDE, "Aucune facture impayée trouvée pour " + nom + ".");
+                        JOptionPane.showMessageDialog(this,
+                                "Aucune facture impayée n'a été trouvée pour " + nom + ".",
+                                "Encaissement", JOptionPane.INFORMATION_MESSAGE);
+                    }
+                },
+                () -> setEtat(EtatEcran.ERREUR, "Impossible de charger la facture à encaisser."));
     }
 
     private void mettreAJourKpis() {
@@ -482,92 +533,29 @@ public class PaiementPanel extends JPanel {
     }
 
     private void ouvrirDialogueEncaissement() {
-        if (factureSelectionnee == null) {
-            return;
-        }
-        FactureDTO cible = factureSelectionnee;
-        Window parent = SwingUtilities.getWindowAncestor(this);
-        JDialog dialogue = new JDialog(parent, "Encaisser un paiement — " + cible.numero(),
-                JDialog.ModalityType.APPLICATION_MODAL);
-        dialogue.setLayout(new BorderLayout(0, 12));
-        dialogue.getContentPane().setBackground(UiColors.BACKGROUND);
-
-        JPanel corps = new JPanel();
-        corps.setOpaque(false);
-        corps.setLayout(new BoxLayout(corps, BoxLayout.Y_AXIS));
-        corps.setBorder(new EmptyBorder(16, 18, 8, 18));
-
-        JLabel info = new JLabel("Reste à payer : " + formaterMontant(cible.reste()));
-        info.setFont(UiTypography.bold(14));
-        info.setForeground(UiColors.PRIMARY);
-        info.setAlignmentX(LEFT_ALIGNMENT);
-        corps.add(info);
-        corps.add(Box.createVerticalStrut(10));
-
-        JTextField champMontant = new JTextField(
-                cible.reste() == null ? "" : cible.reste().setScale(2, RoundingMode.HALF_UP).toPlainString());
-        JComboBox<String> comboMode = new JComboBox<>(MODES_PAIEMENT);
-        JTextField champReference = new JTextField(UUID.randomUUID().toString());
-        champReference.setToolTipText("Référence unique anti-double encaissement (RG-10)");
-
-        corps.add(new FormFieldPanel("Montant à encaisser (DH)", champMontant, true));
-        corps.add(Box.createVerticalStrut(8));
-        corps.add(new FormFieldPanel("Mode de paiement", comboMode, true));
-        corps.add(Box.createVerticalStrut(8));
-        corps.add(new FormFieldPanel("Référence unique (UUID)", champReference, true));
-
-        JLabel erreurDialogue = new JLabel(" ");
-        erreurDialogue.setFont(UiTypography.caption());
-        erreurDialogue.setForeground(COULEUR_DANGER);
-        erreurDialogue.setAlignmentX(LEFT_ALIGNMENT);
-        corps.add(Box.createVerticalStrut(6));
-        corps.add(erreurDialogue);
-
-        JPanel pied = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 10));
-        pied.setOpaque(false);
-        JButton btnAnnuler = ButtonFactory.create("Annuler", ButtonStyles.OUTLINED);
-        JButton btnConfirmer = ButtonFactory.create("Enregistrer le paiement", ButtonStyles.PRIMARY);
-        btnAnnuler.addActionListener(e -> dialogue.dispose());
-        btnConfirmer.addActionListener(e -> {
-            BigDecimal montant = parserMontant(champMontant.getText());
-            if (montant == null || montant.compareTo(BigDecimal.ZERO) <= 0) {
-                erreurDialogue.setText("Veuillez saisir un montant strictement positif (ex. 300.00).");
-                return;
-            }
-            if (cible.reste() != null && montant.compareTo(cible.reste()) > 0) {
-                erreurDialogue.setText("Le montant dépasse le reste à payer (" + formaterMontant(cible.reste()) + ").");
-                return;
-            }
-            String reference = champReference.getText() == null ? "" : champReference.getText().trim();
-            if (reference.isEmpty()) {
-                erreurDialogue.setText("La référence unique de paiement est obligatoire.");
-                return;
-            }
-            String mode = (String) comboMode.getSelectedItem();
-            dialogue.dispose();
-            enregistrerPaiementAsync(cible.id(), montant, mode, reference);
-        });
-        pied.add(btnAnnuler);
-        pied.add(btnConfirmer);
-
-        dialogue.add(corps, BorderLayout.CENTER);
-        dialogue.add(pied, BorderLayout.SOUTH);
-        dialogue.setSize(440, 340);
-        dialogue.setLocationRelativeTo(this);
-        dialogue.setVisible(true);
+        ouvrirDialogueEncaissement(factureSelectionnee);
     }
 
-    private void enregistrerPaiementAsync(Long factureId, BigDecimal montant, String mode, String reference) {
-        setEtat(EtatEcran.CHARGEMENT, "Enregistrement du paiement en cours...");
-        executerAsync(
-                () -> controller.encaisser(factureId, montant, mode, reference),
-                paiement -> {
-                    setEtat(EtatEcran.SUCCES,
-                            "Paiement enregistré : " + formaterMontant(paiement.montant())
-                                    + " (" + paiement.mode() + ").");
-                    chargerFactures(factureId);
-                },
-                () -> setEtat(EtatEcran.ERREUR, "Échec de l'enregistrement du paiement."));
+    private void ouvrirDialogueEncaissement(FactureDTO cible) {
+        if (!estEncaissable(cible)) {
+            return;
+        }
+        EncaissementDialog.ouvrir(this, cible, controller, paiement -> {
+            setEtat(EtatEcran.SUCCES,
+                    "Paiement enregistré : " + formaterMontant(paiement.montant())
+                            + " (" + paiement.mode() + ").");
+            chargerFactures(cible.id());
+            if (onPaiementValide != null) {
+                onPaiementValide.accept(cible.id());
+            }
+        });
+    }
+
+    private boolean estEncaissable(FactureDTO f) {
+        return f != null
+                && "VALIDEE".equals(f.statut())
+                && f.reste() != null
+                && f.reste().compareTo(BigDecimal.ZERO) > 0;
     }
 
     private void imprimerRecuSelectionne() {
@@ -719,9 +707,9 @@ public class PaiementPanel extends JPanel {
         T executer() throws Exception;
     }
 
-    private static final class FactureEncaissementTableModel extends AbstractTableModel {
+    private final class FactureEncaissementTableModel extends AbstractTableModel {
         private static final String[] COLONNES = {
-                "N° Facture", "Date", "Total", "Payé", "Reste", "Statut", "Règlement"
+                "N° Facture", "Date", "Total", "Payé", "Reste", "Statut", "Règlement", "Action"
         };
         private List<FactureDTO> factures = List.of();
 
@@ -739,6 +727,11 @@ public class PaiementPanel extends JPanel {
         @Override public String getColumnName(int col) { return COLONNES[col]; }
 
         @Override
+        public boolean isCellEditable(int row, int col) {
+            return col == 7 && row >= 0 && row < factures.size() && estEncaissable(factures.get(row));
+        }
+
+        @Override
         public Object getValueAt(int row, int col) {
             FactureDTO f = factures.get(row);
             return switch (col) {
@@ -749,6 +742,7 @@ public class PaiementPanel extends JPanel {
                 case 4 -> formaterMontant(f.reste());
                 case 5 -> f.statut();
                 case 6 -> f.statutReglement();
+                case 7 -> estEncaissable(f) ? "Encaisser" : "—";
                 default -> "";
             };
         }
@@ -806,9 +800,58 @@ public class PaiementPanel extends JPanel {
             String texte = value == null ? "—" : value.toString();
             var badge = new StatusBadge(texte, BadgeStyles.INFO);
             var conteneur = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
-            conteneur.setBackground(isSelected ? UiColors.SELECTION_BACKGROUND : UiColors.SURFACE);
+            conteneur.setBackground(isSelected ? table.getSelectionBackground() : table.getBackground());
             conteneur.add(badge);
             return conteneur;
+        }
+    }
+
+    private final class EncaisserCellRenderer implements TableCellRenderer {
+        @Override
+        public Component getTableCellRendererComponent(JTable table, Object value,
+                                                       boolean isSelected, boolean hasFocus,
+                                                       int row, int column) {
+            var conteneur = new JPanel(new FlowLayout(FlowLayout.CENTER, 4, 4));
+            conteneur.setBackground(isSelected ? table.getSelectionBackground() : table.getBackground());
+            FactureDTO f = modeleFactures.getFacture(row);
+            if (estEncaissable(f)) {
+                JButton btn = ButtonFactory.create("Encaisser", ButtonStyles.PRIMARY);
+                btn.setFont(UiTypography.bold(11));
+                btn.setMargin(new java.awt.Insets(2, 8, 2, 8));
+                conteneur.add(btn);
+            } else {
+                JLabel lbl = new JLabel("—");
+                lbl.setForeground(table.getForeground());
+                conteneur.add(lbl);
+            }
+            return conteneur;
+        }
+    }
+
+    private final class EncaisserCellEditor extends AbstractCellEditor implements TableCellEditor {
+        private FactureDTO cible;
+
+        @Override
+        public Component getTableCellEditorComponent(JTable table, Object value,
+                                                     boolean isSelected, int row, int column) {
+            this.cible = modeleFactures.getFacture(row);
+            var conteneur = new JPanel(new FlowLayout(FlowLayout.CENTER, 4, 4));
+            conteneur.setBackground(table.getSelectionBackground());
+            JButton btn = ButtonFactory.create("Encaisser", ButtonStyles.PRIMARY);
+            btn.setFont(UiTypography.bold(11));
+            btn.setMargin(new java.awt.Insets(2, 8, 2, 8));
+            btn.addActionListener(e -> {
+                FactureDTO facture = cible;
+                fireEditingStopped();
+                ouvrirDialogueEncaissement(facture);
+            });
+            conteneur.add(btn);
+            return conteneur;
+        }
+
+        @Override
+        public Object getCellEditorValue() {
+            return "Encaisser";
         }
     }
 }

@@ -277,11 +277,11 @@ public class JdbcDashboardRepository {
 
     private String calculerHeuresTravailJour(Connection cn) {
         try (PreparedStatement ps = cn.prepareStatement("""
-                SELECT MIN(s.date_debut) AS debut_jour
+                SELECT MIN(s.debut) AS debut_jour
                 FROM session_utilisateur s
                 JOIN utilisateurs u ON u.id_utilisateur = s.utilisateur_id
                 JOIN roles r ON r.id_role = u.id_role AND r.code = 'SECRETAIRE'
-                WHERE DATE(s.date_debut) = CURDATE()
+                WHERE DATE(s.debut) = CURDATE()
                 """);
              ResultSet rs = ps.executeQuery()) {
             if (rs.next() && rs.getTimestamp("debut_jour") != null) {
@@ -303,7 +303,7 @@ public class JdbcDashboardRepository {
                 SELECT c.id, c.nom,
                        (SELECT COUNT(*) FROM session_utilisateur s
                         JOIN utilisateurs u ON u.id_utilisateur = s.utilisateur_id
-                        WHERE s.statut = 'ACTIVE' AND COALESCE(u.cabinet_id, 1) = c.id) AS sessions_actives,
+                        WHERE s.etat = 'ACTIVE' AND COALESCE(u.cabinet_id, 1) = c.id) AS sessions_actives,
                        (SELECT COUNT(*) FROM utilisateurs u
                         JOIN roles r ON r.id_role = u.id_role AND r.code = 'SECRETAIRE'
                         WHERE u.actif = TRUE AND COALESCE(u.cabinet_id, 1) = c.id) AS nb_secretaires,
@@ -315,8 +315,8 @@ public class JdbcDashboardRepository {
                        (SELECT COALESCE(SUM(pa.montant), 0.00)
                         FROM paiement pa
                         JOIN facture f ON f.id = pa.facture_id
-                        JOIN situation_financiere sf ON sf.id = f.situation_financiere_id
-                        JOIN dossier_medical dm ON dm.id = sf.dossier_id
+                        JOIN situation_financiere sf ON sf.id = f.id_sf
+                        JOIN dossier_medical dm ON dm.id = sf.id_dossier
                         JOIN patient p ON p.id = dm.patient_id
                         WHERE COALESCE(p.cabinet_id, 1) = c.id) AS chiffre_affaires
                 FROM cabinet_medical c
@@ -336,7 +336,9 @@ public class JdbcDashboardRepository {
                         ca != null ? ca : java.math.BigDecimal.ZERO
                 ));
             }
-        } catch (SQLException ignored) {
+        } catch (SQLException ex) {
+            java.util.logging.Logger.getLogger(JdbcDashboardRepository.class.getName())
+                    .log(java.util.logging.Level.WARNING, "Échec chargement indicateurs par cabinet", ex);
         }
         return list;
     }

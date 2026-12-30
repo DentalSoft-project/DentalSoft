@@ -87,15 +87,15 @@ public class AgendaPanel extends JPanel {
     private final DefaultComboBoxModel<MedecinOptionDTO> modeleMedecins = new DefaultComboBoxModel<>();
     private final JComboBox<MedecinOptionDTO> cmbMedecin = new JComboBox<>(modeleMedecins);
     private final JTextField txtDate = new JTextField(9);
-    private final JButton btnPrecedent = ButtonFactory.create("< Sem.", ButtonStyles.OUTLINED);
-    private final JButton btnAujourdhui = ButtonFactory.create("Aujourd'hui", ButtonStyles.OUTLINED);
-    private final JButton btnSuivant = ButtonFactory.create("Sem. >", ButtonStyles.OUTLINED);
-    private final JButton btnAller = ButtonFactory.create("Afficher", ButtonStyles.OUTLINED);
-    private final JButton btnNouveauRdv = ButtonFactory.create("Nouveau RDV", ButtonStyles.PRIMARY);
-    private final JButton btnBloquerJour = ButtonFactory.create("Bloquer ce jour", ButtonStyles.OUTLINED);
-    private final JButton btnIndisponibilites = ButtonFactory.create("Indisponibilités", ButtonStyles.OUTLINED);
-    private final JButton btnRafraichir = ButtonFactory.create("Rafraîchir", ButtonStyles.SECONDARY);
-    private final JLabel lblInfo = new JLabel("Initialisation d'AgendaFX…");
+    private final JButton btnPrecedent = new ma.dentalsoft.ui.components.PillButton("‹ Sem.", ma.dentalsoft.ui.components.PillButton.Style.OUTLINED);
+    private final JButton btnAujourdhui = new ma.dentalsoft.ui.components.PillButton("Aujourd'hui", ma.dentalsoft.ui.components.PillButton.Style.NAVY_PRIMARY);
+    private final JButton btnSuivant = new ma.dentalsoft.ui.components.PillButton("Sem. ›", ma.dentalsoft.ui.components.PillButton.Style.OUTLINED);
+    private final JButton btnAller = new ma.dentalsoft.ui.components.PillButton("Aller", ma.dentalsoft.ui.components.PillButton.Style.OUTLINED);
+    private final JButton btnNouveauRdv = new ma.dentalsoft.ui.components.PillButton("+ Nouveau RDV", ma.dentalsoft.ui.components.PillButton.Style.TEAL_PRIMARY);
+    private final JButton btnBloquerJour = new ma.dentalsoft.ui.components.PillButton("Bloquer jour", ma.dentalsoft.ui.components.PillButton.Style.OUTLINED);
+    private final JButton btnIndisponibilites = new ma.dentalsoft.ui.components.PillButton("Indisponibilités", ma.dentalsoft.ui.components.PillButton.Style.OUTLINED);
+    private final JButton btnRafraichir = new ma.dentalsoft.ui.components.PillButton("Actualiser", ma.dentalsoft.ui.components.PillButton.Style.OUTLINED);
+    private final JLabel lblInfo = new JLabel("Initialisation de l'agenda…");
     private final JLabel lblCreneaux = new JLabel(" ");
 
     private final JFXPanel jfxPanel = new JFXPanel();
@@ -135,59 +135,48 @@ public class AgendaPanel extends JPanel {
     }
 
     private void initComponents() {
-        setLayout(new BorderLayout(0, 14));
+        setLayout(new BorderLayout(0, 10));
         setBackground(UiColors.BACKGROUND);
-        setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
+        setBorder(BorderFactory.createEmptyBorder(14, 18, 12, 18));
 
-        JLabel titre = new JLabel("Agenda médical (AgendaFX)");
-        titre.setFont(UiTypography.pageTitle());
-        titre.setForeground(UiColors.PRIMARY);
-        JLabel sousTitre = new JLabel(
-                "Vue interactive jour/semaine/mois — glissez sur un créneau pour planifier ou déplacez un RDV.");
-        sousTitre.setFont(UiTypography.body());
-        sousTitre.setForeground(UiColors.SECONDARY);
-
-        JPanel titres = new JPanel(new GridLayout(2, 1, 0, 2));
-        titres.setOpaque(false);
-        titres.add(titre);
-        titres.add(sousTitre);
-
-        CardPanel barreOutils = new CardPanel(new BorderLayout(0, 10));
-        JPanel ligne1 = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
-        ligne1.setOpaque(false);
-        ligne1.add(new JLabel("Médecin :"));
-        cmbMedecin.setPreferredSize(new Dimension(240, 32));
-        ligne1.add(cmbMedecin);
-        ligne1.add(new JLabel("Date :"));
-        txtDate.setText(dateReference.format(DATE_FORMAT));
-        ligne1.add(txtDate);
-        ligne1.add(btnAller);
-        ligne1.add(btnPrecedent);
-        ligne1.add(btnAujourdhui);
-        ligne1.add(btnSuivant);
-
-        JPanel ligne2 = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
-        ligne2.setOpaque(false);
         btnNouveauRdv.setEnabled(session.peut(Permission.RDV_CREER));
         btnBloquerJour.setEnabled(session.peut(Permission.AGENDA_CREER));
         btnIndisponibilites.setEnabled(session.peut(Permission.AGENDA_CONSULTER));
 
-        ligne2.add(btnNouveauRdv);
-        ligne2.add(btnBloquerJour);
-        ligne2.add(btnIndisponibilites);
-        ligne2.add(btnRafraichir);
+        JPanel entete = ma.dentalsoft.ui.components.ScrollablePagePanel.creerEntetePage(
+                "Agenda médical",
+                "Planification, créneaux libres et suivi des rendez-vous",
+                btnNouveauRdv,
+                btnRafraichir);
 
-        barreOutils.add(ligne1, BorderLayout.NORTH);
-        barreOutils.add(ligne2, BorderLayout.SOUTH);
+        CardPanel barreOutils = new CardPanel(new ma.dentalsoft.ui.components.WrapLayout(FlowLayout.LEFT, 8, 5), 10, 8);
+        JLabel lblMed = new JLabel("Médecin :");
+        lblMed.setFont(UiTypography.label());
+        lblMed.setForeground(UiColors.SECONDARY);
+        cmbMedecin.setPreferredSize(new Dimension(190, 36));
+        JLabel lblDate = new JLabel("Date :");
+        lblDate.setFont(UiTypography.label());
+        lblDate.setForeground(UiColors.SECONDARY);
+        txtDate.setText(dateReference.format(DATE_FORMAT));
+        txtDate.setPreferredSize(new Dimension(112, 36));
+        barreOutils.add(lblMed);
+        barreOutils.add(cmbMedecin);
+        barreOutils.add(lblDate);
+        barreOutils.add(txtDate);
+        barreOutils.add(btnAller);
+        barreOutils.add(btnPrecedent);
+        barreOutils.add(btnAujourdhui);
+        barreOutils.add(btnSuivant);
+        barreOutils.add(btnBloquerJour);
+        barreOutils.add(btnIndisponibilites);
 
-        JPanel nord = new JPanel(new BorderLayout(0, 10));
+        JPanel nord = new JPanel(new BorderLayout(0, 8));
         nord.setOpaque(false);
-        nord.add(titres, BorderLayout.NORTH);
+        nord.add(entete, BorderLayout.NORTH);
         nord.add(barreOutils, BorderLayout.CENTER);
         add(nord, BorderLayout.NORTH);
 
-        CardPanel carteAgenda = new CardPanel(new BorderLayout(), 10, 12);
-        jfxPanel.setPreferredSize(new Dimension(950, 560));
+        CardPanel carteAgenda = new CardPanel(new BorderLayout(), 6, 6);
         carteAgenda.add(jfxPanel, BorderLayout.CENTER);
         add(carteAgenda, BorderLayout.CENTER);
 
@@ -197,7 +186,7 @@ public class AgendaPanel extends JPanel {
         lblInfo.setForeground(UiColors.PRIMARY);
         lblCreneaux.setFont(UiTypography.caption());
         lblCreneaux.setForeground(UiColors.SECONDARY);
-        barreInfo.add(lblInfo, BorderLayout.WEST);
+        barreInfo.add(lblInfo, BorderLayout.CENTER);
         barreInfo.add(lblCreneaux, BorderLayout.EAST);
         add(barreInfo, BorderLayout.SOUTH);
 
@@ -292,15 +281,44 @@ public class AgendaPanel extends JPanel {
                 return null;
             });
 
-            AgendaSkinSwitcher switcher = new AgendaSkinSwitcher(agendaFx);
-            HBox legende = creerLegendeFx();
-            Region spacer = new Region();
-            HBox.setHgrow(spacer, Priority.ALWAYS);
+            javafx.scene.control.Button btnVueSemaine = new javafx.scene.control.Button("Semaine");
+            javafx.scene.control.Button btnVueJour = new javafx.scene.control.Button("Jour");
+            Runnable majStyleVue = () -> {
+                boolean isDay = agendaFx.getSkin() instanceof jfxtras.internal.scene.control.skin.agenda.AgendaDaySkin;
+                String actif = "-fx-background-color: #0F3559; -fx-text-fill: white; -fx-font-weight: bold; "
+                        + "-fx-background-radius: 999; -fx-padding: 5 14 5 14; -fx-cursor: hand; -fx-font-size: 11.5px;";
+                String inactif = "-fx-background-color: #E6EEF6; -fx-text-fill: #0F3559; -fx-font-weight: bold; "
+                        + "-fx-background-radius: 999; -fx-padding: 5 14 5 14; -fx-cursor: hand; -fx-font-size: 11.5px;";
+                btnVueSemaine.setStyle(isDay ? inactif : actif);
+                btnVueJour.setStyle(isDay ? actif : inactif);
+            };
+            btnVueSemaine.setOnAction(e -> {
+                agendaFx.setSkin(new jfxtras.internal.scene.control.skin.agenda.AgendaWeekSkin(agendaFx));
+                majStyleVue.run();
+                appliquerHauteurHoraire(agendaFx.getSkin());
+            });
+            btnVueJour.setOnAction(e -> {
+                agendaFx.setSkin(new jfxtras.internal.scene.control.skin.agenda.AgendaDaySkin(agendaFx));
+                majStyleVue.run();
+                appliquerHauteurHoraire(agendaFx.getSkin());
+            });
+            majStyleVue.run();
 
-            HBox barreFx = new HBox(12, switcher, spacer, legende);
+            HBox vueToggle = new HBox(6, btnVueSemaine, btnVueJour);
+            vueToggle.setAlignment(Pos.CENTER_LEFT);
+
+            javafx.scene.layout.FlowPane barreFx = new javafx.scene.layout.FlowPane(10, 6);
             barreFx.setAlignment(Pos.CENTER_LEFT);
-            barreFx.setPadding(new Insets(8, 10, 8, 10));
-            barreFx.setStyle("-fx-background-color: #F4F7FA; -fx-border-color: #DCE3EB; -fx-border-width: 0 0 1 0;");
+            barreFx.setPadding(new Insets(8, 12, 8, 12));
+            barreFx.setStyle("-fx-background-color: #EDF3FA; -fx-border-color: #DCE8F4; -fx-border-width: 0 0 1 0;");
+            barreFx.getChildren().addAll(
+                    vueToggle,
+                    badgeLegende("●  Planifié", "#DBEAFE", "#1D4ED8"),
+                    badgeLegende("✓  Confirmé", "#CCFBF1", "#0F766E"),
+                    badgeLegende("●  En attente", "#FEF3C7", "#B45309"),
+                    badgeLegende("✕  Annulé", "#E2E8F0", "#475569"),
+                    badgeLegende("■  Indisponible", "#FEE2E2", "#B91C1C")
+            );
 
             BorderPane conteneur = new BorderPane();
             conteneur.setTop(barreFx);
@@ -322,9 +340,9 @@ public class AgendaPanel extends JPanel {
                     scene.getStylesheets().remove(darkUri);
                     if (sombre) {
                         scene.getStylesheets().add(darkUri);
-                        barreFx.setStyle("-fx-background-color: #252C38; -fx-border-color: #334155; -fx-border-width: 0 0 1 0;");
+                        barreFx.setStyle("-fx-background-color: #1B2330; -fx-border-color: #2E3C52; -fx-border-width: 0 0 1 0;");
                     } else {
-                        barreFx.setStyle("-fx-background-color: #F4F7FA; -fx-border-color: #DCE3EB; -fx-border-width: 0 0 1 0;");
+                        barreFx.setStyle("-fx-background-color: #EDF3FA; -fx-border-color: #DCE8F4; -fx-border-width: 0 0 1 0;");
                     }
                 }
                 ma.dentalsoft.ui.i18n.I18nManager.translateFxTree(conteneur);
@@ -341,68 +359,91 @@ public class AgendaPanel extends JPanel {
     }
 
     /**
-     * Agrandit nativement la hauteur horaire interne de JFXtras Agenda (110 px / heure,
-     * soit 55 px pour un RDV de 30 min) afin que l'horaire, le nom du patient et le motif
-     * soient entièrement lisibles dans chaque case, tout en gardant un défilement fluide.
+     * Laisse JFXtras gérer nativement la grille 24h (zéro décalage / zéro zone grise),
+     * adapte l'affichage des cartes RDV courtes (<= 30 min : « HH:mm · Patient » sur une ligne)
+     * et installe une infobulle complète au survol de chaque rendez-vous.
      */
     private void appliquerHauteurHoraire(javafx.scene.control.Skin<?> skin) {
-        if (skin == null) {
+        if (agendaFx == null) {
             return;
         }
-        try {
-            Class<?> cls = skin.getClass();
-            java.lang.reflect.Field fLayout = null;
-            while (cls != null && fLayout == null) {
-                try {
-                    fLayout = cls.getDeclaredField("layoutHelp");
-                } catch (NoSuchFieldException ignored) {
-                    cls = cls.getSuperclass();
+        Platform.runLater(() -> {
+            enrichirCartesRendezVous();
+            centrerSurJourneeOuvree();
+        });
+    }
+
+    private void enrichirCartesRendezVous() {
+        if (agendaFx == null) {
+            return;
+        }
+        for (Node node : agendaFx.lookupAll(".Appointment")) {
+            if (!(node instanceof javafx.scene.layout.Region pane)) {
+                continue;
+            }
+            javafx.scene.text.Text timeText = null;
+            javafx.scene.text.Text summaryText = null;
+            for (Node child : pane.getChildrenUnmodifiable()) {
+                if (child instanceof javafx.scene.text.Text t) {
+                    if (t.getStyleClass().contains("AppointmentTimeLabel")) {
+                        timeText = t;
+                    } else if (t.getStyleClass().contains("AppointmentLabel")) {
+                        summaryText = t;
+                    }
                 }
             }
-            if (fLayout == null) {
-                return;
+            if (timeText == null || summaryText == null) {
+                continue;
             }
-            fLayout.setAccessible(true);
-            Object layoutHelp = fLayout.get(skin);
-            if (layoutHelp == null) {
-                return;
+            final javafx.scene.text.Text tNode = timeText;
+            final javafx.scene.text.Text sNode = summaryText;
+            String origTime = (String) pane.getProperties().computeIfAbsent(
+                    "dentalsoft.origTime", k -> tNode.getText());
+            String origSummary = (String) pane.getProperties().computeIfAbsent(
+                    "dentalsoft.origSummary", k -> sNode.getText());
+            if (origSummary == null || origSummary.isBlank()) {
+                continue;
             }
-            java.lang.reflect.Field fHour = layoutHelp.getClass().getDeclaredField("hourHeighProperty");
-            fHour.setAccessible(true);
-            javafx.beans.property.DoubleProperty hourProp =
-                    (javafx.beans.property.DoubleProperty) fHour.get(layoutHelp);
-            final double minHourHeight = 110.0;
-            hourProp.addListener((o, oldV, newV) -> {
-                if (newV != null && newV.doubleValue() < minHourHeight) {
-                    hourProp.set(minHourHeight);
-                }
-            });
-            if (hourProp.get() < minHourHeight) {
-                hourProp.set(minHourHeight);
+            String tooltipTxt = (origTime == null ? "" : origTime + "\n") + origSummary;
+            javafx.scene.control.Tooltip tip = new javafx.scene.control.Tooltip(tooltipTxt);
+            tip.setShowDelay(javafx.util.Duration.millis(200));
+            javafx.scene.control.Tooltip.install(pane, tip);
+
+            double h = pane.getPrefHeight() > 0 ? pane.getPrefHeight() : pane.getBoundsInLocal().getHeight();
+            if (h < 38.0) {
+                String debut = origTime != null && origTime.contains("-")
+                        ? origTime.substring(0, origTime.indexOf('-')).trim()
+                        : (origTime == null ? "" : origTime.trim());
+                String premiereLigne = origSummary.contains("\n")
+                        ? origSummary.substring(0, origSummary.indexOf('\n')).trim()
+                        : origSummary.trim();
+                timeText.setText(debut.isEmpty() ? premiereLigne : debut + " · " + premiereLigne);
+                summaryText.setVisible(false);
+            } else {
+                timeText.setText(origTime);
+                summaryText.setText(origSummary);
+                summaryText.setVisible(true);
             }
-        } catch (ReflectiveOperationException ignored) {
-            // Autre skin (ex. vue mois) sans layoutHelp 24h
         }
     }
 
-    private HBox creerLegendeFx() {
-        HBox box = new HBox(8);
-        box.setAlignment(Pos.CENTER_RIGHT);
-        box.getChildren().addAll(
-                badgeLegende("Planifié", "#4986E7"),
-                badgeLegende("Confirmé", "#16A765"),
-                badgeLegende("En attente", "#FFAD46"),
-                badgeLegende("Annulé", "#C2C2C2"),
-                badgeLegende("Indisponible", "#F83A22")
-        );
-        return box;
+    private void centrerSurJourneeOuvree() {
+        if (agendaFx == null) {
+            return;
+        }
+        for (Node n : agendaFx.lookupAll(".scroll-pane")) {
+            if (n instanceof ScrollPane sp) {
+                sp.setVvalue(0.34); // ~08h00 en haut de la zone visible
+                break;
+            }
+        }
     }
 
-    private Label badgeLegende(String texte, String couleurHex) {
+    private Label badgeLegende(String texte, String couleurHex, String texteHex) {
         Label badge = new Label(texte);
         badge.setStyle("-fx-background-color: " + couleurHex
-                + "; -fx-text-fill: #102030; -fx-font-size: 11px; -fx-font-weight: bold;"
-                + " -fx-padding: 3 8 3 8; -fx-background-radius: 4;");
+                + "; -fx-text-fill: " + texteHex + "; -fx-font-size: 10.5px; -fx-font-weight: bold;"
+                + " -fx-padding: 3 8 3 8; -fx-background-radius: 10;");
         return badge;
     }
 
@@ -496,7 +537,7 @@ public class AgendaPanel extends JPanel {
                     row.getDossierId(), utilisateur.getIdUtilisateur(), row.getId());
             JFrame fenetre = new JFrame("DentalSoft — Consultation (RDV #" + row.getId() + ")");
             fenetre.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-            fenetre.setSize(1050, 760);
+            fenetre.setSize(ma.dentalsoft.ui.theme.UiTheme.fitToScreen(1050, 760));
             fenetre.setLocationRelativeTo(this);
             fenetre.setContentPane(panel);
             fenetre.setVisible(true);
@@ -654,13 +695,16 @@ public class AgendaPanel extends JPanel {
             }
 
             for (RendezVousRow r : rdvs) {
-                String patient = r.getNomPatient() + " " + r.getPrenomPatient();
-                String motif = r.getMotif() == null || r.getMotif().isBlank() ? "Consultation" : r.getMotif();
+                String patient = (r.getPrenomPatient() == null ? "" : r.getPrenomPatient().trim() + " ")
+                        + (r.getNomPatient() == null ? "" : r.getNomPatient().trim());
+                patient = patient.trim();
+                String motif = r.getMotif() == null || r.getMotif().isBlank() ? "Consultation" : r.getMotif().trim();
                 Agenda.Appointment item = new Agenda.AppointmentImplLocal()
                         .withStartLocalDateTime(r.getDebut())
                         .withEndLocalDateTime(r.getFin())
                         .withSummary(patient + "\n" + motif)
-                        .withDescription("Statut : " + r.getStatut())
+                        .withDescription(r.getDebut().format(HEURE_FORMAT) + "–" + r.getFin().format(HEURE_FORMAT)
+                                + " · " + patient + " — " + motif + " (" + r.getStatut() + ")")
                         .withDraggable(!"ANNULE".equals(r.getStatut()) && session.peut(Permission.RDV_MODIFIER))
                         .withAppointmentGroup(groupePourStatut(r.getStatut()));
                 rendezVousParItem.put(item, r);
@@ -674,13 +718,18 @@ public class AgendaPanel extends JPanel {
     }
 
     private Agenda.AppointmentGroup groupePourStatut(String statut) {
-        if ("CONFIRME".equalsIgnoreCase(statut)) {
+        if ("CONFIRME".equalsIgnoreCase(statut)
+                || "EN_CONSULTATION".equalsIgnoreCase(statut)
+                || "APPELE".equalsIgnoreCase(statut)) {
             return grpConfirme;
         }
-        if ("EN_ATTENTE".equalsIgnoreCase(statut)) {
+        if ("EN_ATTENTE".equalsIgnoreCase(statut)
+                || "ATTENTE_PAIEMENT".equalsIgnoreCase(statut)) {
             return grpAttente;
         }
-        if ("ANNULE".equalsIgnoreCase(statut) || "TERMINE".equalsIgnoreCase(statut)) {
+        if ("ANNULE".equalsIgnoreCase(statut)
+                || "TERMINE".equalsIgnoreCase(statut)
+                || "CLOTURE".equalsIgnoreCase(statut)) {
             return grpAnnule;
         }
         return grpPlanifie;
@@ -780,7 +829,7 @@ public class AgendaPanel extends JPanel {
                 owner, "Jours indisponibles — " + medecin.nomComplet(),
                 JDialog.ModalityType.APPLICATION_MODAL);
         dialogue.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-        dialogue.setSize(680, 460);
+        dialogue.setSize(ma.dentalsoft.ui.theme.UiTheme.fitToScreen(680, 460));
         dialogue.setLocationRelativeTo(this);
         dialogue.setContentPane(new IndisponibilitePanel(
                 indisponibiliteController, medecin.id(), this::chargerDonneesAgenda));

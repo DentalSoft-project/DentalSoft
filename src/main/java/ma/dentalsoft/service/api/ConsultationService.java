@@ -21,8 +21,20 @@ public interface ConsultationService {
     Intervention ajouterIntervention(Long consultationId, Long acteId, String dent, int quantite)
             throws SQLException;
 
+    default Intervention ajouterIntervention(
+            Long consultationId, Long acteId, String dent, int quantite, BigDecimal prixUnitaire)
+            throws SQLException {
+        return ajouterIntervention(consultationId, acteId, dent, quantite);
+    }
+
     Intervention modifierIntervention(Long consultationId, Long interventionId, String dent, int quantite)
             throws SQLException;
+
+    default Intervention modifierIntervention(
+            Long consultationId, Long interventionId, String dent, int quantite, BigDecimal prixUnitaire)
+            throws SQLException {
+        return modifierIntervention(consultationId, interventionId, dent, quantite);
+    }
 
     void supprimerIntervention(Long consultationId, Long interventionId) throws SQLException;
 

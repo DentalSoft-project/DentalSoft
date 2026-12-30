@@ -1,8 +1,10 @@
 package ma.dentalsoft.service.impl;
 
 import ma.dentalsoft.domain.JournalAudit;
+import ma.dentalsoft.domain.Permission;
 import ma.dentalsoft.repository.api.JournalAuditRepository;
 import ma.dentalsoft.service.api.JournalAuditService;
+import ma.dentalsoft.session.SessionManager;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -33,6 +35,7 @@ public class JournalAuditServiceImpl implements JournalAuditService {
 
     @Override
     public List<JournalAudit> lister() {
+        SessionManager.getInstance().exiger(Permission.LOGS_CONSULTER);
         return repo.findAll();
     }
 }

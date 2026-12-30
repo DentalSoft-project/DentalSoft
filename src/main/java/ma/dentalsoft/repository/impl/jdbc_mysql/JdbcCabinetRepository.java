@@ -106,37 +106,56 @@ public class JdbcCabinetRepository implements CabinetRepository {
 
     @Override
     public List<Long> listerSecretairesDuMedecin(Connection cn, Long medecinId) throws SQLException {
-        if (medecinId == null) return List.of();
-        String sql = """
-                SELECT ms.secretaire_id
-                FROM medecin_secretaire ms
-                JOIN utilisateurs u ON u.id_utilisateur = ms.secretaire_id
-                WHERE ms.medecin_id = ? AND u.actif = TRUE
-                ORDER BY ms.secretaire_id
-                """;
         List<Long> ids = new ArrayList<>();
-        try (PreparedStatement ps = cn.prepareStatement(sql)) {
-            ps.setLong(1, medecinId);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) ids.add(rs.getLong(1));
-            }
-        }
-        // Fallback : si aucune association explicite, retourne les secrétaires actives du même cabinet
-        if (ids.isEmpty()) {
-            String fallback = """
-                    SELECT s.id_utilisateur
-                    FROM utilisateurs s
-                    JOIN roles r ON r.id_role = s.id_role AND r.code = 'SECRETAIRE'
-                    JOIN utilisateurs m ON m.id_utilisateur = ?
-                    WHERE s.actif = TRUE
-                      AND COALESCE(s.cabinet_id, 1) = COALESCE(m.cabinet_id, 1)
-                    ORDER BY s.id_utilisateur
+        if (medecinId != null) {
+            String sql = """
+                    SELECT ms.secretaire_id
+                    FROM medecin_secretaire ms
+                    JOIN utilisateurs u ON u.id_utilisateur = ms.secretaire_id
+                    WHERE ms.medecin_id = ? AND u.actif = TRUE
+                    ORDER BY ms.secretaire_id
                     """;
-            try (PreparedStatement ps = cn.prepareStatement(fallback)) {
+            try (PreparedStatement ps = cn.prepareStatement(sql)) {
                 ps.setLong(1, medecinId);
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) ids.add(rs.getLong(1));
                 }
+            } catch (SQLException ignored) {
+                // La table medecin_secretaire peut être absente sur certaines bases locales
+            }
+            // Fallback 1 : secrétaires actives du même cabinet
+            if (ids.isEmpty()) {
+                String fallback = """
+                        SELECT s.id_utilisateur
+                        FROM utilisateurs s
+                        JOIN roles r ON r.id_role = s.id_role AND r.code = 'SECRETAIRE'
+                        JOIN utilisateurs m ON m.id_utilisateur = ?
+                        WHERE s.actif = TRUE
+                          AND COALESCE(s.cabinet_id, 1) = COALESCE(m.cabinet_id, 1)
+                        ORDER BY s.id_utilisateur
+                        """;
+                try (PreparedStatement ps = cn.prepareStatement(fallback)) {
+                    ps.setLong(1, medecinId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) ids.add(rs.getLong(1));
+                    }
+                } catch (SQLException ignored) {
+                    // Colonne cabinet_id potentiellement absente
+                }
+            }
+        }
+        // Fallback 2 : toutes les secrétaires actives du cabinet
+        if (ids.isEmpty()) {
+            String fallbackGlobal = """
+                    SELECT s.id_utilisateur
+                    FROM utilisateurs s
+                    JOIN roles r ON r.id_role = s.id_role AND r.code = 'SECRETAIRE'
+                    WHERE s.actif = TRUE
+                    ORDER BY s.id_utilisateur
+                    """;
+            try (PreparedStatement ps = cn.prepareStatement(fallbackGlobal);
+                 ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) ids.add(rs.getLong(1));
             }
         }
         return ids;

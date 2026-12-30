@@ -33,8 +33,10 @@ final class M1UiStyling {
 
     static void styleInput(JComponent input) {
         input.setFont(UiTypography.body());
-        input.setForeground(UiColors.TEXT);
-        input.setBackground(Color.WHITE);
+        input.setBackground(ma.dentalsoft.ui.theme.UiTheme.isDarkMode()
+                ? ma.dentalsoft.ui.theme.UiTheme.DARK_SURFACE_ALT : Color.WHITE);
+        input.setForeground(ma.dentalsoft.ui.theme.UiTheme.isDarkMode()
+                ? ma.dentalsoft.ui.theme.UiTheme.DARK_TEXT : UiColors.TEXT);
     }
 
     static CardPanel glassCard(LayoutManager layout, int padding, int radius) {
@@ -59,22 +61,8 @@ final class M1UiStyling {
     }
 
     static void styleTable(JTable table) {
+        // Style, hauteur de ligne et en-tête identiques à toutes les autres tables (TableStyler).
         TableStyler.applyTo(table);
-        table.setFont(UiTypography.regular(13));
-        table.setRowHeight(48);
-        table.setShowVerticalLines(false);
-        table.setShowHorizontalLines(true);
-        table.setGridColor(UiColors.BORDER);
-        table.setIntercellSpacing(new Dimension(0, 1));
-        table.setSelectionBackground(UiColors.SELECTION_BACKGROUND);
-        table.setSelectionForeground(UiColors.TEXT);
-        JTableHeader header = table.getTableHeader();
-        if (header != null) {
-            header.setBackground(UiColors.BACKGROUND);
-            header.setForeground(UiColors.TEXT);
-            header.setFont(UiTypography.bold(12));
-            header.setOpaque(true);
-        }
     }
 
     static void styleScrollPane(JScrollPane scroll) {
@@ -108,37 +96,44 @@ final class M1UiStyling {
                 float height = getHeight() - 17f;
                 float arc = Math.max(12, radius * 2);
 
-                for (int layer = 7; layer >= 1; layer--) {
-                    float spread = layer * 0.65f;
-                    g2.setColor(new Color(31, 62, 91, 2 + (8 - layer) * 2));
-                    g2.fill(new RoundRectangle2D.Float(
-                            x - spread / 2f,
-                            y + spread,
-                            width + spread,
-                            height + spread,
-                            arc + spread,
-                            arc + spread));
-                }
-
                 RoundRectangle2D.Float surface = new RoundRectangle2D.Float(
                         x, y, width, height, arc, arc);
-                g2.setPaint(new GradientPaint(
-                        0, y, new Color(255, 255, 255, 246),
-                        0, y + height, new Color(255, 255, 255, 224)));
-                g2.fill(surface);
+                if (ma.dentalsoft.ui.theme.UiTheme.isDarkMode()) {
+                    g2.setColor(ma.dentalsoft.ui.theme.UiTheme.DARK_SURFACE);
+                    g2.fill(surface);
+                    g2.setStroke(new BasicStroke(1f));
+                    g2.setColor(ma.dentalsoft.ui.theme.UiTheme.DARK_BORDER);
+                    g2.draw(surface);
+                } else {
+                    for (int layer = 7; layer >= 1; layer--) {
+                        float spread = layer * 0.65f;
+                        g2.setColor(new Color(31, 62, 91, 2 + (8 - layer) * 2));
+                        g2.fill(new RoundRectangle2D.Float(
+                                x - spread / 2f,
+                                y + spread,
+                                width + spread,
+                                height + spread,
+                                arc + spread,
+                                arc + spread));
+                    }
+                    g2.setPaint(new GradientPaint(
+                            0, y, new Color(255, 255, 255, 246),
+                            0, y + height, new Color(255, 255, 255, 224)));
+                    g2.fill(surface);
 
-                g2.setStroke(new BasicStroke(1f));
-                g2.setColor(new Color(255, 255, 255, 245));
-                g2.draw(surface);
-                g2.setColor(new Color(196, 213, 227, 155));
-                g2.draw(new RoundRectangle2D.Float(
-                        x + 1f, y + 1f, width - 2f, height - 2f, arc - 2f, arc - 2f));
+                    g2.setStroke(new BasicStroke(1f));
+                    g2.setColor(new Color(255, 255, 255, 245));
+                    g2.draw(surface);
+                    g2.setColor(new Color(196, 213, 227, 155));
+                    g2.draw(new RoundRectangle2D.Float(
+                            x + 1f, y + 1f, width - 2f, height - 2f, arc - 2f, arc - 2f));
 
-                g2.setStroke(new BasicStroke(1.2f));
-                g2.setColor(new Color(255, 255, 255, 180));
-                g2.drawLine(
-                        (int) (x + 18), (int) (y + 1),
-                        (int) (x + width - 18), (int) (y + 1));
+                    g2.setStroke(new BasicStroke(1.2f));
+                    g2.setColor(new Color(255, 255, 255, 180));
+                    g2.drawLine(
+                            (int) (x + 18), (int) (y + 1),
+                            (int) (x + width - 18), (int) (y + 1));
+                }
             } finally {
                 g2.dispose();
             }

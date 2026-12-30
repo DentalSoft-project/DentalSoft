@@ -78,7 +78,12 @@ public class ConsultationServiceImpl implements ConsultationService {
 
     @Override
     public List<Consultation> listerConsultationsDossier(Long dossierId) throws SQLException {
-        verifierPermission(Permission.CONSULTATIONS_CONSULTER);
+        SessionManager session = SessionManager.getInstance();
+        if (!session.peut(Permission.CONSULTATIONS_CONSULTER)
+                && !(session.aLeRole(ma.dentalsoft.domain.Role.SECRETAIRE)
+                && session.peut(Permission.PATIENTS_CONSULTER))) {
+            verifierPermission(Permission.CONSULTATIONS_CONSULTER);
+        }
         verifierIdentifiant(dossierId, "dossier");
         Long medecinConnecte = medecinConnecteId();
         return consultations.listerParDossier(dossierId).stream()
@@ -100,6 +105,13 @@ public class ConsultationServiceImpl implements ConsultationService {
     @Override
     public Intervention ajouterIntervention(Long consultationId, Long acteId, String dent, int quantite)
             throws SQLException {
+        return ajouterIntervention(consultationId, acteId, dent, quantite, null);
+    }
+
+    @Override
+    public Intervention ajouterIntervention(
+            Long consultationId, Long acteId, String dent, int quantite, BigDecimal prixUnitaire)
+            throws SQLException {
         verifierPermission(Permission.CONSULTATIONS_MODIFIER);
         verifierIdentifiant(consultationId, "consultation");
         verifierIdentifiant(acteId, "acte");
@@ -116,8 +128,9 @@ public class ConsultationServiceImpl implements ConsultationService {
         if (!acte.isActif()) {
             throw new IllegalStateException("Cet acte est archivé et ne peut pas être ajouté.");
         }
+        BigDecimal prixApplique = prixUnitaire == null ? acte.getPrix() : validerPrixApplique(prixUnitaire);
         Intervention intervention = new Intervention(
-                consultationId, acteId, acte.getLibelle(), normaliserDent(dent), quantite, acte.getPrix()
+                consultationId, acteId, acte.getLibelle(), normaliserDent(dent), quantite, prixApplique
         );
         return consultations.insererIntervention(intervention);
     }
@@ -125,18 +138,38 @@ public class ConsultationServiceImpl implements ConsultationService {
     @Override
     public Intervention modifierIntervention(Long consultationId, Long interventionId, String dent, int quantite)
             throws SQLException {
+        return modifierIntervention(consultationId, interventionId, dent, quantite, null);
+    }
+
+    @Override
+    public Intervention modifierIntervention(
+            Long consultationId, Long interventionId, String dent, int quantite, BigDecimal prixUnitaire)
+            throws SQLException {
         verifierPermission(Permission.CONSULTATIONS_MODIFIER);
         verifierIdentifiant(consultationId, "consultation");
         verifierIdentifiant(interventionId, "intervention");
         if (quantite <= 0) {
             throw new IllegalArgumentException("Erreur RG-07 : La quantité doit être strictement supérieure à 0.");
         }
+        BigDecimal prixValide = prixUnitaire == null ? null : validerPrixApplique(prixUnitaire);
         Consultation consultation = trouverConsultationObligatoire(consultationId);
         if (!"EN_COURS".equals(consultation.getStatut())) {
             throw new IllegalStateException(
                     "Impossible de modifier un acte : la consultation est " + consultation.getStatut() + ".");
         }
-        return consultations.modifierIntervention(consultationId, interventionId, normaliserDent(dent), quantite);
+        return consultations.modifierIntervention(
+                consultationId, interventionId, normaliserDent(dent), quantite, prixValide);
+    }
+
+    private BigDecimal validerPrixApplique(BigDecimal prix) {
+        if (prix.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("Erreur RG-08 : Le prix appliqué doit être positif ou nul.");
+        }
+        BigDecimal normalise = prix.stripTrailingZeros();
+        if (normalise.scale() > 2) {
+            throw new IllegalArgumentException("Erreur RG-08 : Le prix appliqué ne peut pas dépasser deux décimales.");
+        }
+        return prix.setScale(2, java.math.RoundingMode.HALF_UP);
     }
 
     @Override
@@ -190,11 +223,14 @@ public class ConsultationServiceImpl implements ConsultationService {
     public Consultation reprendreConsultation(Long consultationId, Long prochainRdvId) throws SQLException {
         verifierPermission(Permission.CONSULTATIONS_MODIFIER);
         verifierIdentifiant(consultationId, "consultation");
-        verifierIdentifiant(prochainRdvId, "prochain rendez-vous");
         Consultation consultation = trouverConsultationObligatoire(consultationId);
         if (!"SUSPENDUE".equals(consultation.getStatut())) {
             throw new IllegalStateException("La consultation n'est pas suspendue.");
         }
+        if (prochainRdvId == null) {
+            return consultations.changerStatut(consultationId, "EN_COURS", "SUSPENDUE");
+        }
+        verifierIdentifiant(prochainRdvId, "prochain rendez-vous");
         Optional<Consultation> autre = consultations.trouverParRdv(prochainRdvId);
         if (autre.isPresent() && !autre.get().getId().equals(consultationId)) {
             throw new IllegalStateException("Ce rendez-vous est déjà associé à une autre consultation.");

@@ -34,17 +34,14 @@ public final class UiColors {
      * Used for supporting text, labels,
      * informational elements and secondary details.
      */
-    public static final Color SECONDARY = new Color(0x64748B);
+    public static final Color SECONDARY = new Color(0x5A6B80);
 
     /**
      * Main application background color.
      * Used for the background of pages and content areas.
      */
-    public static final Color BACKGROUND = new Color(0xF6F8FB);
+    public static final Color BACKGROUND = new Color(0xF1F6FC);
 
-    /**
-     * Prevents instantiation of this utility class.
-     */
     /**
      * Background of content cards and form surfaces.
      */
@@ -52,20 +49,17 @@ public final class UiColors {
 
     /**
      * Subtle border for cards and containers.
-     * Provisional value to validate against Stitch.
      */
-    public static final Color BORDER = new Color(0xE3E8EE);
+    public static final Color BORDER = new Color(0xDCE8F4);
     /**
      * Main text color for content and data.
-     * Provisional value to verify against Stitch.
      */
-    public static final Color TEXT = new Color(0x1F2937);
+    public static final Color TEXT = new Color(0x1E293B);
 
     /**
      * Highlight for selected table rows.
-     * Provisional value to verify against Stitch.
      */
-    public static final Color SELECTION_BACKGROUND = new Color(0xE7F5F6);
+    public static final Color SELECTION_BACKGROUND = new Color(0xE2F8F5);
 
     public static final Color WARNING = new Color(0xB45309);
     public static final Color DANGER = new Color(0xC62828);

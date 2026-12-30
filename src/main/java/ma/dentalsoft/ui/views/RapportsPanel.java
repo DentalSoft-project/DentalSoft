@@ -1,11 +1,12 @@
 package ma.dentalsoft.ui.views;
 
-import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcRapportRepository;
 import ma.dentalsoft.repository.impl.jdbc_mysql.JdbcRapportRepository.RapportData;
 import ma.dentalsoft.ui.components.CardPanel;
+import ma.dentalsoft.ui.components.ScrollablePagePanel;
 import ma.dentalsoft.ui.components.buttons.ButtonFactory;
 import ma.dentalsoft.ui.components.buttons.ButtonStyles;
 import ma.dentalsoft.ui.components.tables.TableStyler;
+import ma.dentalsoft.ui.controllers.RapportController;
 import ma.dentalsoft.ui.theme.UiColors;
 import ma.dentalsoft.ui.theme.UiTypography;
 import ma.dentalsoft.ui.views.dashboard.DashboardCharts;
@@ -38,11 +39,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Écran dédié « Rapports & Statistiques » sans SQL direct (délègue à {@link JdbcRapportRepository}).
+ * Écran dédié « Rapports & Statistiques » (passe par {@link RapportController}).
  */
 public final class RapportsPanel extends JPanel {
 
-    private final JdbcRapportRepository repository = new JdbcRapportRepository();
+    private static final java.util.logging.Logger LOGGER =
+            java.util.logging.Logger.getLogger(RapportsPanel.class.getName());
+
+    private final RapportController controller = new RapportController();
     private final JComboBox<String> periodeCombo = new JComboBox<>(
             new String[]{"6 derniers mois", "3 derniers mois", "12 derniers mois"});
     private final KpiCard kpiPatients = new KpiCard(IconKind.PATIENTS, "Patients actifs", "0", "");
@@ -68,19 +72,7 @@ public final class RapportsPanel extends JPanel {
     private void initUi() {
         setLayout(new BorderLayout(0, 14));
         setBackground(UiColors.BACKGROUND);
-        setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
-
-        JLabel titre = new JLabel("Rapports & Statistiques");
-        titre.setFont(UiTypography.pageTitle());
-        titre.setForeground(UiColors.PRIMARY);
-        JLabel sous = new JLabel("Analyse de l'activité clinique, des rendez-vous et des recettes du cabinet.");
-        sous.setFont(UiTypography.body());
-        sous.setForeground(UiColors.SECONDARY);
-
-        JPanel titres = new JPanel(new BorderLayout(0, 2));
-        titres.setOpaque(false);
-        titres.add(titre, BorderLayout.NORTH);
-        titres.add(sous, BorderLayout.SOUTH);
+        setBorder(BorderFactory.createEmptyBorder(16, 20, 20, 20));
 
         JButton btnExport = ButtonFactory.create("Exporter CSV", ButtonStyles.PRIMARY);
         JButton btnActualiser = ButtonFactory.create("Actualiser", ButtonStyles.SECONDARY);
@@ -88,17 +80,13 @@ public final class RapportsPanel extends JPanel {
         btnActualiser.addActionListener(e -> charger());
         btnExport.addActionListener(e -> exporterCsv());
 
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        actions.setOpaque(false);
-        actions.add(new JLabel("Période :"));
-        actions.add(periodeCombo);
-        actions.add(btnExport);
-        actions.add(btnActualiser);
-
-        JPanel entete = new JPanel(new BorderLayout(12, 0));
-        entete.setOpaque(false);
-        entete.add(titres, BorderLayout.WEST);
-        entete.add(actions, BorderLayout.EAST);
+        JPanel entete = ScrollablePagePanel.creerEntetePage(
+                "Rapports & Statistiques",
+                "Analyse globale de l'activité clinique, des rendez-vous et des recettes de tous les cabinets.",
+                new JLabel("Période :"),
+                periodeCombo,
+                btnExport,
+                btnActualiser);
 
         JPanel kpis = new JPanel(new GridLayout(1, 4, 14, 0));
         kpis.setOpaque(false);
@@ -151,7 +139,7 @@ public final class RapportsPanel extends JPanel {
         new SwingWorker<RapportData, Void>() {
             @Override
             protected RapportData doInBackground() {
-                return repository.chargerRapport(nbMois);
+                return controller.chargerRapport(nbMois);
             }
 
             @Override
@@ -180,8 +168,8 @@ public final class RapportsPanel extends JPanel {
                     for (Object[] row : d.lignesActes()) {
                         tableModel.addRow(row);
                     }
-                } catch (Exception ignored) {
-                    // Ignore
+                } catch (Exception ex) {
+                    LOGGER.log(java.util.logging.Level.WARNING, "Échec de chargement du rapport", ex);
                 }
             }
         }.execute();

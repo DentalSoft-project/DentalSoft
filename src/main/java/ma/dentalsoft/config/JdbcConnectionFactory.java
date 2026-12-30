@@ -18,7 +18,7 @@ public final class JdbcConnectionFactory {
 
     public static Connection createConnection(Properties props) throws SQLException {
         var driver = resoudre(props, "dataSource.driver", "DENTALSOFT_DB_DRIVER");
-        var url = resoudre(props, "dataSource.url", "DENTALSOFT_DB_URL");
+        var url = normaliserTimezoneUrl(resoudre(props, "dataSource.url", "DENTALSOFT_DB_URL"));
         var user = resoudre(props, "dataSource.user", "DENTALSOFT_DB_USER");
         var pass = resoudre(props, "dataSource.pass", "DENTALSOFT_DB_PASS");
         try {
@@ -32,6 +32,26 @@ public final class JdbcConnectionFactory {
                             + "\nVérifie que MySQL est démarré, que db/install.sql a été exécuté "
                             + "et que les variables d'environnement ou application.properties sont valides.", e);
         }
+    }
+
+    /**
+     * Aligne le fuseau horaire JDBC sur celui du poste local si l'URL force serverTimezone=UTC,
+     * afin d'éviter le décalage de +1h (ex. 23h03 affiché comme 00h03 le lendemain).
+     */
+    private static String normaliserTimezoneUrl(String url) {
+        if (url == null || url.isBlank()) {
+            return url;
+        }
+        String rawTz = java.time.ZoneId.systemDefault().getId();
+        String localTz = "Z".equals(rawTz) ? "UTC" : rawTz;
+        String lower = url.toLowerCase(java.util.Locale.ROOT);
+        if (lower.contains("servertimezone=")) {
+            return url.replaceAll("(?i)serverTimezone=[^&]+", "serverTimezone=" + localTz);
+        }
+        if (!lower.contains("connectiontimezone=")) {
+            return url + (url.contains("?") ? "&" : "?") + "serverTimezone=" + localTz;
+        }
+        return url;
     }
 
     private static String resoudre(Properties props, String cleProp, String cleEnv) {

@@ -29,7 +29,7 @@ import ma.dentalsoft.ui.theme.UiTypography;
 public final class HistoriqueConnexionsDialog extends JDialog {
     private static final DateTimeFormatter DATE_HEURE =
             DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
-    private static final Color ERROR = new Color(0xB42318);
+    private static final Color ERROR = UiColors.DANGER;
 
     private final SessionAuditController controller;
     private final Utilisateur utilisateur;
@@ -43,7 +43,7 @@ public final class HistoriqueConnexionsDialog extends JDialog {
         this.utilisateur = utilisateur;
         this.controller = controller;
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
-        setSize(760, 470);
+        setSize(ma.dentalsoft.ui.theme.UiTheme.fitToScreen(760, 470));
         setMinimumSize(new Dimension(620, 360));
         setLocationRelativeTo(owner);
         construire();
@@ -58,9 +58,6 @@ public final class HistoriqueConnexionsDialog extends JDialog {
         entete.setOpaque(false);
         JPanel titres = new JPanel(new BorderLayout(0, 4));
         titres.setOpaque(false);
-        JLabel fil = new JLabel("Administration  >  Utilisateurs  >  Historique");
-        fil.setFont(UiTypography.caption());
-        fil.setForeground(UiColors.SECONDARY);
         JLabel titre = new JLabel("Historique des connexions");
         titre.setFont(UiTypography.pageTitle());
         titre.setForeground(UiColors.PRIMARY);
@@ -69,7 +66,6 @@ public final class HistoriqueConnexionsDialog extends JDialog {
         JPanel empile = new JPanel();
         empile.setOpaque(false);
         empile.setLayout(new javax.swing.BoxLayout(empile, javax.swing.BoxLayout.Y_AXIS));
-        empile.add(fil);
         empile.add(titre);
         empile.add(compte);
         titres.add(empile, BorderLayout.CENTER);

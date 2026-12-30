@@ -23,8 +23,8 @@ import java.util.Objects;
  */
 public class CardPanel extends JPanel {
 
-    private static final int DEFAULT_RADIUS = 12;
-    private static final int DEFAULT_PADDING = 20;
+    private static final int DEFAULT_RADIUS = 20;
+    private static final int DEFAULT_PADDING = 18;
 
     private final int cornerRadius;
 
@@ -80,12 +80,31 @@ public class CardPanel extends JPanel {
     /**
      * Paints the rounded card background and border.
      */
+    // Marge réservée dans les limites du composant pour l'ombre portée (la mise en page ne bouge pas).
+    private static final int SHADOW_SIDE = 3;
+    private static final int SHADOW_TOP = 1;
+    private static final int SHADOW_BOTTOM = 6;
+
+    private RoundRectangle2D.Float corps() {
+        float arc = Math.max(cornerRadius, 20);
+        return new RoundRectangle2D.Float(
+                SHADOW_SIDE + 0.5f,
+                SHADOW_TOP + 0.5f,
+                getWidth() - 2f * SHADOW_SIDE - 1f,
+                getHeight() - SHADOW_TOP - SHADOW_BOTTOM - 1f,
+                arc,
+                arc);
+    }
+
+    /**
+     * Paints the rounded card background, soft shadow and border.
+     */
     @Override
     protected void paintComponent(Graphics graphics) {
 
         super.paintComponent(graphics);
 
-        if (getWidth() <= 1 || getHeight() <= 1) {
+        if (getWidth() <= 2 * SHADOW_SIDE + 2 || getHeight() <= SHADOW_TOP + SHADOW_BOTTOM + 2) {
             return;
         }
 
@@ -97,28 +116,49 @@ public class CardPanel extends JPanel {
                     RenderingHints.VALUE_ANTIALIAS_ON
             );
 
-            float width = getWidth() - 1f;
-            float height = getHeight() - 1f;
+            RoundRectangle2D.Float shape = corps();
+            boolean dark = ma.dentalsoft.ui.theme.UiTheme.isDarkMode();
 
-            RoundRectangle2D.Float shape =
-                    new RoundRectangle2D.Float(
-                            0.5f,
-                            0.5f,
-                            width - 1f,
-                            height - 1f,
-                            cornerRadius,
-                            cornerRadius
-                    );
+            // Ombre portée douce (couches translucides décalées vers le bas)
+            for (int k = SHADOW_SIDE; k >= 1; k--) {
+                int alpha = dark ? 10 + (SHADOW_SIDE - k) * 6 : 5 + (SHADOW_SIDE - k) * 5;
+                g2.setColor(dark ? new Color(0, 0, 0, alpha) : new Color(15, 53, 89, alpha));
+                g2.fill(new RoundRectangle2D.Float(
+                        shape.x - k, shape.y - k + 3,
+                        shape.width + 2f * k, shape.height + 2f * k,
+                        shape.arcwidth + 2f * k, shape.archeight + 2f * k));
+            }
 
             // Card surface
-            g2.setColor(getBackground());
+            g2.setColor(dark ? ma.dentalsoft.ui.theme.UiTheme.DARK_SURFACE : getBackground());
             g2.fill(shape);
 
             // Subtle outline
-            g2.setColor(UiColors.BORDER);
+            g2.setColor(dark ? ma.dentalsoft.ui.theme.UiTheme.DARK_BORDER : new Color(0xD3E2F1));
             g2.setStroke(new BasicStroke(1f));
             g2.draw(shape);
 
+        } finally {
+            g2.dispose();
+        }
+    }
+
+    /** Les liserés d'accent (KPI) suivent les coins arrondis de la carte au lieu de dépasser. */
+    @Override
+    protected void paintBorder(Graphics graphics) {
+        javax.swing.border.Border bordure = getBorder();
+        if (bordure == null || getWidth() <= 2 * SHADOW_SIDE + 2) {
+            return;
+        }
+        Graphics2D g2 = (Graphics2D) graphics.create();
+        try {
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            RoundRectangle2D.Float shape = corps();
+            g2.clip(shape);
+            bordure.paintBorder(this, g2,
+                    SHADOW_SIDE, SHADOW_TOP,
+                    getWidth() - 2 * SHADOW_SIDE,
+                    getHeight() - SHADOW_TOP - SHADOW_BOTTOM);
         } finally {
             g2.dispose();
         }

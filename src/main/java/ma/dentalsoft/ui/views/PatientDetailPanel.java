@@ -86,12 +86,15 @@ public class PatientDetailPanel extends JPanel {
     private final Consumer<String> onNavigate;
 
     private PatientRow patient;
+    private Long dossierIdCourant;
     private DossierMedical dossier;
     private List<Consultation> consultations = List.of();
+    private List<RendezVousRow> rdvsPatient = List.of();
     private List<FactureDTO> facturesPatient = List.of();
     private List<CertificatMedicalDTO> certificatsPatient = List.of();
     private List<OrdonnanceDTO> ordonnancesPatient = List.of();
     private SituationFinanciereDTO situationFinanciere;
+    private JPanel carteNotesCliniques;
 
     // Header widgets
     private final ma.dentalsoft.ui.components.AvatarBadge avatarPatient = new ma.dentalsoft.ui.components.AvatarBadge(58, true);
@@ -133,12 +136,14 @@ public class PatientDetailPanel extends JPanel {
     private final DefaultTableModel certModel = nonEditableModel("ID", "Consultation #", "Émission", "Du", "Au", "Durée (j)", "Motif", "Statut");
     private final JTable tableCerts = new JTable(certModel);
     private final JButton btnGererCert = new ma.dentalsoft.ui.components.PillButton("+ Délivrer / Gérer certificat", ma.dentalsoft.ui.components.PillButton.Style.TEAL_PRIMARY);
+    private JButton btnSignerCert;
     private final javax.swing.JEditorPane apercuCertificat = creerFeuilleApercu();
 
     // Onglet 5 : Ordonnances (+ aperçu papier live fidèle à la maquette)
     private final DefaultTableModel ordModel = nonEditableModel("ID", "Consultation #", "Date", "Nb médicaments", "Statut");
     private final JTable tableOrds = new JTable(ordModel);
     private final JButton btnGererOrd = new ma.dentalsoft.ui.components.PillButton("+ Rédiger / Gérer ordonnance", ma.dentalsoft.ui.components.PillButton.Style.TEAL_PRIMARY);
+    private JButton btnSignerOrd;
     private final javax.swing.JEditorPane apercuOrdonnance = creerFeuilleApercu();
     private final JTextArea txtConseilsOrdonnance = new JTextArea(
             "Éviter les aliments chauds pendant 24h. Maintenir une hygiène bucco-dentaire douce et régulière.", 3, 28);
@@ -166,16 +171,21 @@ public class PatientDetailPanel extends JPanel {
 
     public void chargerPatient(PatientRow row) {
         this.patient = Objects.requireNonNull(row, "patient");
+        this.dossierIdCourant = null;
         this.dossier = null;
         this.consultations = List.of();
         this.facturesPatient = List.of();
+        this.certificatsPatient = List.of();
+        this.ordonnancesPatient = List.of();
         this.situationFinanciere = null;
 
         // Mise à jour immédiate de l'en-tête
         avatarPatient.setIdentity("patient_" + row.id(), row.prenom(), row.nom(), !row.archive());
         lblNom.setText(row.nomComplet());
         consultVueLayout.show(consultVueConteneur, "LISTE_CONSULTS");
-        selectionnerOnglet("SITUATION_FINANCIERE");
+        boolean estMedecin = session.aLeRole(Role.MEDECIN);
+        configurerVisibiliteOnglets(estMedecin);
+        selectionnerOnglet("SITUATION_FINANCIERE", false);
         int age = row.dateNaissance() != null ? Period.between(row.dateNaissance(), LocalDate.now()).getYears() : 0;
         String ass = (row.assurance() == null || row.assurance().isBlank()) ? "Sans assurance" : row.assurance();
         lblMeta.setText(String.format("N° Patient : PAT-%05d   •   %d ans   •   %s   •   %s",
@@ -187,16 +197,30 @@ public class PatientDetailPanel extends JPanel {
                 + "<br><b>Téléphone :</b> " + (row.telephone() != null ? row.telephone() : "—")
                 + " &nbsp;&nbsp;|&nbsp;&nbsp; <b>Assurance :</b> " + ass + "</html>");
 
-        boolean estMedecin = session.aLeRole(Role.MEDECIN);
         btnNouvelleConsult.setVisible(estMedecin);
         btnOuvrirConsult.setVisible(estMedecin);
         btnNouveauRdv.setVisible(session.peut(Permission.RDV_CREER));
         btnGererCert.setVisible(estMedecin);
         btnGererOrd.setVisible(estMedecin);
+        if (btnSignerCert != null) btnSignerCert.setVisible(estMedecin);
+        if (btnSignerOrd != null) btnSignerOrd.setVisible(estMedecin);
+        txtConseilsOrdonnance.setEditable(estMedecin);
+        boolean peutNotes = estMedecin && session.peut(Permission.DOSSIER_CLINIQUE_CONSULTER);
+        if (carteNotesCliniques != null) {
+            carteNotesCliniques.setVisible(peutNotes);
+        }
         btnEnregistrerNotes.setVisible(estMedecin && session.peut(Permission.DOSSIER_CLINIQUE_MODIFIER));
         txtNotesCliniques.setEditable(estMedecin && session.peut(Permission.DOSSIER_CLINIQUE_MODIFIER));
 
         rafraichirDonnees();
+    }
+
+    private void configurerVisibiliteOnglets(boolean estMedecin) {
+        // Les onglets Consultations, Certificats et Ordonnances restent visibles
+        // pour la secrétaire en mode lecture seule (actions d'édition masquées).
+        for (JButton btn : ongletBoutons.values()) {
+            btn.setVisible(true);
+        }
     }
 
     public void rafraichirDonnees() {
@@ -207,12 +231,23 @@ public class PatientDetailPanel extends JPanel {
             @Override
             protected PatientDossierSnapshot doInBackground() {
                 var ctx = ApplicationContext.getInstance();
+                var avertissements = new java.util.ArrayList<String>();
                 DossierMedical d = null;
+                Long dossierId = null;
                 try {
                     DossierMedicalService dms = ctx.getDossierMedicalService();
-                    Optional<DossierMedical> opt = dms.trouverParPatient(patientId);
-                    d = opt.orElse(null);
-                } catch (Exception ignored) {}
+                    if (session.peut(Permission.DOSSIER_CLINIQUE_CONSULTER)) {
+                        Optional<DossierMedical> opt = dms.trouverParPatient(patientId);
+                        if (opt.isPresent()) {
+                            d = opt.get();
+                            dossierId = d.getId();
+                        }
+                    } else {
+                        dossierId = dms.trouverIdentifiantParPatient(patientId).orElse(null);
+                    }
+                } catch (Exception ex) {
+                    avertissements.add("Dossier: " + messageCourt(ex));
+                }
 
                 List<Consultation> cons = List.of();
                 List<RendezVousRow> rdvs = List.of();
@@ -221,52 +256,81 @@ public class PatientDetailPanel extends JPanel {
                 SituationFinanciereDTO sf = null;
                 List<FactureDTO> factures = List.of();
 
-                if (d != null) {
-                    long dossierId = d.getId();
+                if (dossierId != null) {
+                    final long idDossier = dossierId;
+                    boolean secretaireLecture = session.aLeRole(Role.SECRETAIRE)
+                            && session.peut(Permission.PATIENTS_CONSULTER);
                     try {
                         ConsultationService cs = ctx.getBean(ConsultationService.class);
-                        if (cs != null && session.peut(Permission.CONSULTATIONS_CONSULTER)) {
-                            cons = cs.listerConsultationsDossier(dossierId);
+                        if (cs != null && ((session.aLeRole(Role.MEDECIN)
+                                && session.peut(Permission.CONSULTATIONS_CONSULTER)) || secretaireLecture)) {
+                            cons = cs.listerConsultationsDossier(idDossier);
                         }
-                    } catch (Exception ignored) {}
+                    } catch (Exception ex) {
+                        avertissements.add("Consultations: " + messageCourt(ex));
+                    }
 
                     try {
                         RendezVousService rs = ctx.getBean(RendezVousService.class);
-                        if (rs != null) {
-                            rdvs = rs.getRendezVousParPatient(dossierId);
+                        if (rs != null && session.peut(Permission.RDV_CONSULTER)) {
+                            rdvs = rs.getRendezVousParPatient(idDossier);
                         }
-                    } catch (Exception ignored) {}
+                    } catch (Exception ex) {
+                        avertissements.add("RDV: " + messageCourt(ex));
+                    }
 
                     try {
-                        if (session.aLeRole(Role.MEDECIN) && session.peut(Permission.CERTIFICATS_CONSULTER)) {
+                        if ((session.aLeRole(Role.MEDECIN) && session.peut(Permission.CERTIFICATS_CONSULTER))
+                                || secretaireLecture) {
                             CertificatMedicalService cms = ctx.getBean(CertificatMedicalService.class);
-                            if (cms != null) certs = cms.listerParDossier(dossierId);
+                            if (cms != null) certs = cms.listerParDossier(idDossier);
                         }
-                    } catch (Exception ignored) {}
+                    } catch (Exception ex) {
+                        avertissements.add("Certificats: " + messageCourt(ex));
+                    }
 
                     try {
-                        if (session.aLeRole(Role.MEDECIN) && session.peut(Permission.ORDONNANCES_CONSULTER)) {
+                        if ((session.aLeRole(Role.MEDECIN) && session.peut(Permission.ORDONNANCES_CONSULTER))
+                                || secretaireLecture) {
                             OrdonnanceService os = ctx.getBean(OrdonnanceService.class);
-                            if (os != null) ords = os.listerParDossier(dossierId);
+                            if (os != null) ords = os.listerParDossier(idDossier);
                         }
-                    } catch (Exception ignored) {}
+                    } catch (Exception ex) {
+                        avertissements.add("Ordonnances: " + messageCourt(ex));
+                    }
 
-                    try {
-                        SituationFinanciereService sfs = ctx.getBean(SituationFinanciereService.class);
-                        if (sfs != null) sf = sfs.obtenirParDossier(dossierId);
-                    } catch (Exception ignored) {}
-
-                    try {
-                        FactureService fs = ctx.getBean(FactureService.class);
-                        if (fs != null && sf != null) {
-                            long sfId = sf.id();
-                            factures = fs.listerFactures().stream()
-                                    .filter(f -> f.situationFinanciereId() != null && f.situationFinanciereId() == sfId)
-                                    .toList();
+                    if (session.peut(Permission.GERER_CAISSE)) {
+                        try {
+                            SituationFinanciereService sfs = ctx.getBean(SituationFinanciereService.class);
+                            if (sfs != null) sf = sfs.obtenirParDossier(idDossier);
+                        } catch (ma.dentalsoft.exceptions.ValidationException ignored) {
+                            // Aucune situation financière créée tant qu'aucune facture n'a été générée
+                        } catch (Exception ex) {
+                            avertissements.add("Situation financière: " + messageCourt(ex));
                         }
-                    } catch (Exception ignored) {}
+
+                        try {
+                            FactureService fs = ctx.getBean(FactureService.class);
+                            if (fs != null) {
+                                final Long sfId = sf != null ? sf.id() : null;
+                                java.util.Set<Long> consultIds = cons.stream()
+                                        .map(Consultation::getId)
+                                        .filter(Objects::nonNull)
+                                        .collect(java.util.stream.Collectors.toSet());
+                                factures = fs.listerFactures().stream()
+                                        .filter(f -> (sfId != null && sfId.equals(f.situationFinanciereId()))
+                                                || (sfId == null && f.consultationId() != null
+                                                && consultIds.contains(f.consultationId())))
+                                        .toList();
+                            }
+                        } catch (Exception ex) {
+                            avertissements.add("Factures: " + messageCourt(ex));
+                        }
+                    }
+                } else {
+                    avertissements.add("Aucun dossier médical associé à ce patient.");
                 }
-                return new PatientDossierSnapshot(d, cons, rdvs, certs, ords, sf, factures);
+                return new PatientDossierSnapshot(dossierId, d, cons, rdvs, certs, ords, sf, factures, avertissements);
             }
 
             @Override
@@ -280,7 +344,14 @@ public class PatientDetailPanel extends JPanel {
         }.execute();
     }
 
+    private static String messageCourt(Throwable ex) {
+        if (ex == null) return "erreur inconnue";
+        String m = ex.getMessage();
+        return (m == null || m.isBlank()) ? ex.getClass().getSimpleName() : m;
+    }
+
     private void appliquerSnapshot(PatientDossierSnapshot s) {
+        this.dossierIdCourant = s.dossierId();
         this.dossier = s.dossier();
         this.consultations = s.consultations();
         this.situationFinanciere = s.sf();
@@ -291,9 +362,24 @@ public class PatientDetailPanel extends JPanel {
         lblKpiRdv.setText(String.valueOf(s.rdvs().size()));
         lblKpiConsults.setText(String.valueOf(s.consultations().size()));
 
-        BigDecimal totalSoins = s.sf() != null && s.sf().totalActes() != null ? s.sf().totalActes() : BigDecimal.ZERO;
-        BigDecimal totalPaye = s.sf() != null && s.sf().totalPaye() != null ? s.sf().totalPaye() : BigDecimal.ZERO;
-        BigDecimal reste = s.sf() != null && s.sf().credit() != null ? s.sf().credit() : BigDecimal.ZERO;
+        BigDecimal totalSoins;
+        BigDecimal totalPaye;
+        BigDecimal reste;
+        if (s.sf() != null) {
+            totalSoins = s.sf().totalActes() != null ? s.sf().totalActes() : BigDecimal.ZERO;
+            totalPaye = s.sf().totalPaye() != null ? s.sf().totalPaye() : BigDecimal.ZERO;
+            reste = s.sf().credit() != null ? s.sf().credit() : BigDecimal.ZERO;
+        } else {
+            totalSoins = s.factures().stream()
+                    .filter(f -> "VALIDEE".equals(f.statut()) && f.total() != null)
+                    .map(FactureDTO::total)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            totalPaye = s.factures().stream()
+                    .filter(f -> "VALIDEE".equals(f.statut()) && f.totalPaye() != null)
+                    .map(FactureDTO::totalPaye)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            reste = totalSoins.subtract(totalPaye).max(BigDecimal.ZERO);
+        }
 
         lblKpiSolde.setText(DisplayFormats.formatAmount(reste));
         lblSfTotalSoins.setText(DisplayFormats.formatAmount(totalSoins));
@@ -331,6 +417,7 @@ public class PatientDetailPanel extends JPanel {
         }
 
         // RDVs
+        this.rdvsPatient = s.rdvs();
         rdvModel.setRowCount(0);
         for (RendezVousRow r : s.rdvs()) {
             rdvModel.addRow(new Object[]{
@@ -394,27 +481,28 @@ public class PatientDetailPanel extends JPanel {
             });
         }
 
-        lblMajPied.setText("Dernière mise à jour : " + java.time.LocalDateTime.now().format(FMT_DATETIME));
+        if (s.avertissements() != null && !s.avertissements().isEmpty()) {
+            lblMajPied.setText("Dernière mise à jour : " + java.time.LocalDateTime.now().format(FMT_DATETIME)
+                    + "  •  " + String.join(" | ", s.avertissements()));
+        } else {
+            lblMajPied.setText("Dernière mise à jour : " + java.time.LocalDateTime.now().format(FMT_DATETIME));
+        }
         if (I18nManager.getLangue() != I18nManager.Langue.FR) {
             I18nManager.translateTree(this);
         }
     }
 
     private void construireInterface() {
-        setLayout(new BorderLayout(0, 8));
+        setLayout(new BorderLayout());
         setBackground(new Color(0xEFF6FC));
-        setBorder(BorderFactory.createEmptyBorder(10, 18, 8, 18));
 
-        // --- TOP : Barre retour + Bandeau Identité & KPIs + Barre d'onglets pilules (maquette) ---
-        JPanel top = new JPanel(new BorderLayout(0, 10));
-        top.setOpaque(false);
-
+        // --- TOP : Barre retour + Bandeau Identité & KPIs + Barre d'onglets pilules ---
         JPanel navRow = new JPanel(new BorderLayout(10, 0));
         navRow.setOpaque(false);
         JButton btnRetour = ButtonFactory.create("← Retour aux patients", ButtonStyles.OUTLINED);
         btnRetour.addActionListener(e -> { if (onRetour != null) onRetour.run(); });
         JLabel titrePage = new JLabel("Dossier médical");
-        titrePage.setFont(new Font(UiTypography.pageTitle().getFamily(), Font.BOLD, 22));
+        titrePage.setFont(new Font(UiTypography.pageTitle().getFamily(), Font.BOLD, 21));
         titrePage.setForeground(new Color(0x0F3559));
         JButton btnRefresh = ButtonFactory.create("Actualiser", ButtonStyles.SECONDARY);
         btnRefresh.addActionListener(e -> rafraichirDonnees());
@@ -423,19 +511,10 @@ public class PatientDetailPanel extends JPanel {
         leftNav.setOpaque(false);
         leftNav.add(btnRetour);
         leftNav.add(titrePage);
-        navRow.add(leftNav, BorderLayout.WEST);
+        navRow.add(leftNav, BorderLayout.CENTER);
         navRow.add(btnRefresh, BorderLayout.EAST);
 
-        JPanel headerAndTabs = new JPanel(new BorderLayout(0, 10));
-        headerAndTabs.setOpaque(false);
-        headerAndTabs.add(creerBandeauPatient(), BorderLayout.NORTH);
-        headerAndTabs.add(creerBarreOngletsPilules(), BorderLayout.SOUTH);
-
-        top.add(navRow, BorderLayout.NORTH);
-        top.add(headerAndTabs, BorderLayout.CENTER);
-        add(top, BorderLayout.NORTH);
-
-        // --- CENTER : Contenu des 6 onglets de la maquette ---
+        // --- CENTER : Contenu des 6 onglets ---
         ongletsContenu.setOpaque(false);
         ongletsContenu.add(creerOngletInformations(), "INFORMATIONS");
         ongletsContenu.add(creerOngletConsultations(), "CONSULTATIONS");
@@ -443,23 +522,43 @@ public class PatientDetailPanel extends JPanel {
         ongletsContenu.add(creerOngletCertificats(), "CERTIFICATS");
         ongletsContenu.add(creerOngletOrdonnances(), "ORDONNANCES");
         ongletsContenu.add(creerOngletSituationFinanciere(), "SITUATION_FINANCIERE");
-        add(ongletsContenu, BorderLayout.CENTER);
+        ongletsContenu.setPreferredSize(new Dimension(0, 520));
         selectionnerOnglet("SITUATION_FINANCIERE");
 
-        // --- BOTTOM : Bandeau d'information doux (style maquette) ---
+        JPanel pageBody = new ma.dentalsoft.ui.components.ScrollablePagePanel(new BorderLayout(0, 12));
+        pageBody.setBackground(new Color(0xEFF6FC));
+        pageBody.setBorder(BorderFactory.createEmptyBorder(14, 18, 16, 18));
+
+        JPanel top = new JPanel(new BorderLayout(0, 10));
+        top.setOpaque(false);
+        JPanel headerAndTabs = new JPanel(new BorderLayout(0, 10));
+        headerAndTabs.setOpaque(false);
+        headerAndTabs.add(creerBandeauPatient(), BorderLayout.NORTH);
+        headerAndTabs.add(creerBarreOngletsPilules(), BorderLayout.SOUTH);
+        top.add(navRow, BorderLayout.NORTH);
+        top.add(headerAndTabs, BorderLayout.CENTER);
+
+        pageBody.add(top, BorderLayout.NORTH);
+        pageBody.add(ongletsContenu, BorderLayout.CENTER);
+
+        JScrollPane scrollPage = ma.dentalsoft.ui.components.ScrollablePagePanel.wrap(pageBody);
+        scrollPage.getViewport().setBackground(new Color(0xEFF6FC));
+        add(scrollPage, BorderLayout.CENTER);
+
+        // --- BOTTOM : Bandeau d'information doux ---
         JPanel footBar = new JPanel(new BorderLayout());
         footBar.setBackground(new Color(0xE4F5F8));
         footBar.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(0xC5E8EE), 1, true),
-                BorderFactory.createEmptyBorder(8, 16, 8, 16)));
+                BorderFactory.createMatteBorder(1, 0, 0, 0, new Color(0xC5E8EE)),
+                BorderFactory.createEmptyBorder(7, 18, 7, 18)));
         lblMajPied.setFont(UiTypography.caption());
         lblMajPied.setForeground(new Color(0x0F3559));
-        footBar.add(lblMajPied, BorderLayout.WEST);
+        footBar.add(lblMajPied, BorderLayout.CENTER);
         add(footBar, BorderLayout.SOUTH);
     }
 
     private JPanel creerBarreOngletsPilules() {
-        CardPanel bar = new CardPanel(new GridLayout(1, 6, 8, 0), 8, 6);
+        CardPanel bar = new CardPanel(new ma.dentalsoft.ui.components.WrapLayout(FlowLayout.LEFT, 6, 4), 8, 6);
         ajouterBoutonOnglet(bar, "INFORMATIONS", "Informations");
         ajouterBoutonOnglet(bar, "CONSULTATIONS", "Consultations");
         ajouterBoutonOnglet(bar, "RDV", "Rendez-vous");
@@ -471,10 +570,10 @@ public class PatientDetailPanel extends JPanel {
 
     private void ajouterBoutonOnglet(JPanel bar, String cle, String libelle) {
         JButton btn = new JButton(libelle);
-        btn.setFont(UiTypography.bold(13));
+        btn.setFont(UiTypography.bold(12));
         btn.setFocusPainted(false);
         btn.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
-        btn.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
+        btn.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
         btn.setContentAreaFilled(false);
         btn.setOpaque(true);
         btn.addActionListener(e -> selectionnerOnglet(cle));
@@ -483,6 +582,10 @@ public class PatientDetailPanel extends JPanel {
     }
 
     private void selectionnerOnglet(String cle) {
+        selectionnerOnglet(cle, true);
+    }
+
+    private void selectionnerOnglet(String cle, boolean rafraichir) {
         ongletsLayout.show(ongletsContenu, cle);
         ongletBoutons.forEach((k, b) -> {
             boolean actif = k.equals(cle);
@@ -491,9 +594,12 @@ public class PatientDetailPanel extends JPanel {
             b.setBorder(actif
                     ? BorderFactory.createCompoundBorder(
                             BorderFactory.createMatteBorder(0, 0, 3, 0, UiColors.ACCENT),
-                            BorderFactory.createEmptyBorder(10, 12, 7, 12))
-                    : BorderFactory.createEmptyBorder(10, 12, 10, 12));
+                            BorderFactory.createEmptyBorder(8, 12, 5, 12))
+                    : BorderFactory.createEmptyBorder(8, 12, 8, 12));
         });
+        if (rafraichir && patient != null) {
+            rafraichirDonnees();
+        }
     }
 
     private JPanel creerBandeauPatient() {
@@ -562,6 +668,7 @@ public class PatientDetailPanel extends JPanel {
         carteId.add(lblInfoIdentite, BorderLayout.CENTER);
 
         CardPanel carteNotes = new CardPanel(new BorderLayout(0, 8), 16, 14);
+        this.carteNotesCliniques = carteNotes;
         JLabel t2 = new JLabel("Observations et notes cliniques confidentielles (Médecin)");
         t2.setFont(UiTypography.bold(14));
         t2.setForeground(UiColors.PRIMARY);
@@ -619,10 +726,28 @@ public class PatientDetailPanel extends JPanel {
         JLabel title = new JLabel("Rendez-vous du patient");
         title.setFont(UiTypography.bold(15));
         title.setForeground(UiColors.PRIMARY);
-        btnNouveauRdv.addActionListener(e -> ouvrirNouveauRendezVous());
-        header.add(title, BorderLayout.WEST);
-        header.add(btnNouveauRdv, BorderLayout.EAST);
 
+        JPanel actionsRdv = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        actionsRdv.setOpaque(false);
+        if (session.peut(Permission.RDV_MODIFIER)) {
+            JButton btnConfirmerRdv = new ma.dentalsoft.ui.components.PillButton(
+                    "Confirmer", ma.dentalsoft.ui.components.PillButton.Style.OUTLINED);
+            btnConfirmerRdv.addActionListener(e -> confirmerRdvSelectionne());
+            actionsRdv.add(btnConfirmerRdv);
+        }
+        if (session.aLeRole(Role.MEDECIN) && session.peut(Permission.CONSULTATIONS_CREER)) {
+            JButton btnDemarrerRdv = new ma.dentalsoft.ui.components.PillButton(
+                    "Démarrer consultation", ma.dentalsoft.ui.components.PillButton.Style.NAVY_PRIMARY);
+            btnDemarrerRdv.addActionListener(e -> demarrerConsultationDepuisRdv());
+            actionsRdv.add(btnDemarrerRdv);
+        }
+        btnNouveauRdv.addActionListener(e -> ouvrirNouveauRendezVous());
+        actionsRdv.add(btnNouveauRdv);
+
+        header.add(title, BorderLayout.WEST);
+        header.add(actionsRdv, BorderLayout.EAST);
+
+        tableRdvs.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         JScrollPane spRdvs = new JScrollPane(tableRdvs);
         ma.dentalsoft.ui.components.ModernTableStyler.apply(tableRdvs, spRdvs);
         card.add(header, BorderLayout.NORTH);
@@ -630,8 +755,72 @@ public class PatientDetailPanel extends JPanel {
         return card;
     }
 
+    private RendezVousRow rdvPatientSelectionne() {
+        int row = tableRdvs.getSelectedRow();
+        if (row < 0) return null;
+        int modelRow = tableRdvs.convertRowIndexToModel(row);
+        return modelRow >= 0 && modelRow < rdvsPatient.size() ? rdvsPatient.get(modelRow) : null;
+    }
+
+    private void confirmerRdvSelectionne() {
+        RendezVousRow rdv = rdvPatientSelectionne();
+        if (rdv == null) {
+            JOptionPane.showMessageDialog(this, "Sélectionnez un rendez-vous dans la liste.",
+                    "Rendez-vous", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        RendezVousService rdvService = ApplicationContext.getInstance().getBean(RendezVousService.class);
+        if (rdvService == null) return;
+        new SwingWorker<Void, Void>() {
+            @Override
+            protected Void doInBackground() throws Exception {
+                rdvService.marquerArrivee(rdv.getId());
+                return null;
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    get();
+                    rafraichirDonnees();
+                    JOptionPane.showMessageDialog(PatientDetailPanel.this,
+                            "Arrivée confirmée — patient ajouté en salle d'attente.",
+                            "Rendez-vous", JOptionPane.INFORMATION_MESSAGE);
+                } catch (Exception ex) {
+                    Throwable cause = ex instanceof java.util.concurrent.ExecutionException && ex.getCause() != null
+                            ? ex.getCause() : ex;
+                    JOptionPane.showMessageDialog(PatientDetailPanel.this, cause.getMessage(),
+                            "Rendez-vous", JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        }.execute();
+    }
+
+    private void demarrerConsultationDepuisRdv() {
+        RendezVousRow rdv = rdvPatientSelectionne();
+        if (rdv == null) {
+            JOptionPane.showMessageDialog(this, "Sélectionnez un rendez-vous dans la liste.",
+                    "Consultation", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        Utilisateur u = session.getUtilisateur();
+        if (u == null || dossierIdCourant == null) return;
+        try {
+            if ("PLANIFIE".equals(rdv.getStatut())) {
+                RendezVousService rdvService = ApplicationContext.getInstance().getBean(RendezVousService.class);
+                if (rdvService != null) {
+                    rdvService.marquerArrivee(rdv.getId());
+                }
+            }
+            ongletsLayout.show(ongletsContenu, "CONSULTS");
+            afficherConsultationInline(new ConsultationPanel(dossierIdCourant, u.getIdUtilisateur(), rdv.getId()));
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Consultation", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
     private void ouvrirNouveauRendezVous() {
-        if (dossier == null) {
+        if (dossierIdCourant == null) {
             JOptionPane.showMessageDialog(this, "Aucun dossier médical associé à ce patient.",
                     "Rendez-vous", JOptionPane.WARNING_MESSAGE);
             return;
@@ -648,7 +837,7 @@ public class PatientDetailPanel extends JPanel {
                 SwingUtilities.getWindowAncestor(this),
                 rdvService,
                 medecinPreselect,
-                dossier.getId(),
+                dossierIdCourant,
                 null,
                 null);
         dlg.setVisible(true);
@@ -694,27 +883,27 @@ public class PatientDetailPanel extends JPanel {
 
         // Colonne droite (44%) : Aperçu papier du certificat + Signer + PDF + Imprimer
         CardPanel right = new CardPanel(new BorderLayout(0, 10), 16, 14);
-        JPanel headPreview = new JPanel(new BorderLayout(6, 0));
+        JPanel headPreview = new JPanel(new BorderLayout(6, 6));
         headPreview.setOpaque(false);
         JLabel titlePreview = new JLabel("Aperçu du certificat");
         titlePreview.setFont(UiTypography.bold(15));
         titlePreview.setForeground(UiColors.PRIMARY);
 
-        JButton btnSignerCert = new ma.dentalsoft.ui.components.PillButton("✍ Signer", ma.dentalsoft.ui.components.PillButton.Style.OUTLINED);
+        btnSignerCert = new ma.dentalsoft.ui.components.PillButton("✍ Signer", ma.dentalsoft.ui.components.PillButton.Style.OUTLINED);
         btnSignerCert.addActionListener(e -> ouvrirSignaturePad());
         JButton btnPdfCert = new ma.dentalsoft.ui.components.PillButton("⬇ PDF", ma.dentalsoft.ui.components.PillButton.Style.NAVY_PRIMARY);
         btnPdfCert.addActionListener(e -> exporterPdf(apercuCertificat, "Certificat_Medical"));
         JButton btnImprimerCert = new ma.dentalsoft.ui.components.PillButton("Imprimer", ma.dentalsoft.ui.components.PillButton.Style.TEAL_PRIMARY);
         btnImprimerCert.addActionListener(e -> imprimerDocument(apercuCertificat, "Certificat médical"));
 
-        JPanel actionsPreviewCert = new JPanel(new FlowLayout(FlowLayout.RIGHT, 5, 0));
+        JPanel actionsPreviewCert = new JPanel(new ma.dentalsoft.ui.components.WrapLayout(FlowLayout.LEFT, 6, 2));
         actionsPreviewCert.setOpaque(false);
         for (JButton b : new JButton[]{btnSignerCert, btnPdfCert, btnImprimerCert}) {
             b.setBorder(BorderFactory.createEmptyBorder(5, 10, 5, 10));
             actionsPreviewCert.add(b);
         }
-        headPreview.add(titlePreview, BorderLayout.WEST);
-        headPreview.add(actionsPreviewCert, BorderLayout.EAST);
+        headPreview.add(titlePreview, BorderLayout.NORTH);
+        headPreview.add(actionsPreviewCert, BorderLayout.SOUTH);
 
         JScrollPane spPreview = new JScrollPane(apercuCertificat);
         spPreview.setBorder(BorderFactory.createLineBorder(new Color(0x7DD3FC), 2, true));
@@ -790,27 +979,27 @@ public class PatientDetailPanel extends JPanel {
 
         // Colonne droite (44%) : Aperçu papier de l'ordonnance + Signer + PDF + Imprimer
         CardPanel right = new CardPanel(new BorderLayout(0, 10), 16, 14);
-        JPanel headPreview = new JPanel(new BorderLayout(6, 0));
+        JPanel headPreview = new JPanel(new BorderLayout(6, 6));
         headPreview.setOpaque(false);
         JLabel titlePreview = new JLabel("Aperçu de l'ordonnance");
         titlePreview.setFont(UiTypography.bold(15));
         titlePreview.setForeground(UiColors.PRIMARY);
 
-        JButton btnSignerOrd = new ma.dentalsoft.ui.components.PillButton("✍ Signer", ma.dentalsoft.ui.components.PillButton.Style.OUTLINED);
+        btnSignerOrd = new ma.dentalsoft.ui.components.PillButton("✍ Signer", ma.dentalsoft.ui.components.PillButton.Style.OUTLINED);
         btnSignerOrd.addActionListener(e -> ouvrirSignaturePad());
         JButton btnPdfOrd = new ma.dentalsoft.ui.components.PillButton("⬇ PDF", ma.dentalsoft.ui.components.PillButton.Style.NAVY_PRIMARY);
         btnPdfOrd.addActionListener(e -> exporterPdf(apercuOrdonnance, "Ordonnance"));
         JButton btnImprimerOrd = new ma.dentalsoft.ui.components.PillButton("Imprimer", ma.dentalsoft.ui.components.PillButton.Style.TEAL_PRIMARY);
         btnImprimerOrd.addActionListener(e -> imprimerDocument(apercuOrdonnance, "Ordonnance médicale"));
 
-        JPanel actionsPreviewOrd = new JPanel(new FlowLayout(FlowLayout.RIGHT, 5, 0));
+        JPanel actionsPreviewOrd = new JPanel(new ma.dentalsoft.ui.components.WrapLayout(FlowLayout.LEFT, 6, 2));
         actionsPreviewOrd.setOpaque(false);
         for (JButton b : new JButton[]{btnSignerOrd, btnPdfOrd, btnImprimerOrd}) {
             b.setBorder(BorderFactory.createEmptyBorder(5, 10, 5, 10));
             actionsPreviewOrd.add(b);
         }
-        headPreview.add(titlePreview, BorderLayout.WEST);
-        headPreview.add(actionsPreviewOrd, BorderLayout.EAST);
+        headPreview.add(titlePreview, BorderLayout.NORTH);
+        headPreview.add(actionsPreviewOrd, BorderLayout.SOUTH);
 
         JScrollPane spPreview = new JScrollPane(apercuOrdonnance);
         spPreview.setBorder(BorderFactory.createLineBorder(new Color(0x7DD3FC), 2, true));
@@ -1073,8 +1262,8 @@ public class PatientDetailPanel extends JPanel {
         right.setOpaque(false);
 
         CardPanel actionsCard = new CardPanel(new GridLayout(3, 1, 0, 10), 14, 14);
-        JButton btnPaiement = new ma.dentalsoft.ui.components.PillButton("Ajouter un paiement +", ma.dentalsoft.ui.components.PillButton.Style.NAVY_PRIMARY);
-        btnPaiement.addActionListener(e -> { if (onNavigate != null) onNavigate.accept("CAISSE"); });
+        JButton btnPaiement = new ma.dentalsoft.ui.components.PillButton("Encaisser une facture +", ma.dentalsoft.ui.components.PillButton.Style.NAVY_PRIMARY);
+        btnPaiement.addActionListener(e -> encaisserFactureDepuisDossier());
         JButton btnFacture = new ma.dentalsoft.ui.components.PillButton("Générer une facture", ma.dentalsoft.ui.components.PillButton.Style.OUTLINED);
         btnFacture.addActionListener(e -> { if (onNavigate != null) onNavigate.accept("CAISSE"); });
         JButton btnRecu = new ma.dentalsoft.ui.components.PillButton("Imprimer un reçu", ma.dentalsoft.ui.components.PillButton.Style.OUTLINED);
@@ -1242,13 +1431,44 @@ public class PatientDetailPanel extends JPanel {
         return ("" + parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase(Locale.ROOT);
     }
 
+    private void encaisserFactureDepuisDossier() {
+        FactureDTO cible = null;
+        int row = tableSfFactures.getSelectedRow();
+        if (row >= 0 && row < facturesPatient.size()) {
+            FactureDTO sel = facturesPatient.get(tableSfFactures.convertRowIndexToModel(row));
+            if ("VALIDEE".equals(sel.statut()) && sel.reste() != null && sel.reste().signum() > 0) {
+                cible = sel;
+            }
+        }
+        if (cible == null) {
+            cible = facturesPatient.stream()
+                    .filter(f -> "VALIDEE".equals(f.statut()) && f.reste() != null && f.reste().signum() > 0)
+                    .findFirst()
+                    .orElse(null);
+        }
+        if (cible == null) {
+            if (onNavigate != null) {
+                onNavigate.accept("CAISSE");
+            }
+            return;
+        }
+        var ctx = ApplicationContext.getInstance();
+        var caisseController = new ma.dentalsoft.ui.controllers.CaisseController(
+                ctx.getBean(FactureService.class),
+                ctx.getBean(ma.dentalsoft.service.api.PaiementService.class),
+                ctx.getBean(ma.dentalsoft.service.api.StatistiqueService.class));
+        EncaissementDialog.ouvrir(this, cible, caisseController, paiement -> rafraichirDonnees());
+    }
+
     private record PatientDossierSnapshot(
+            Long dossierId,
             DossierMedical dossier,
             List<Consultation> consultations,
             List<RendezVousRow> rdvs,
             List<CertificatMedicalDTO> certs,
             List<OrdonnanceDTO> ords,
             SituationFinanciereDTO sf,
-            List<FactureDTO> factures
+            List<FactureDTO> factures,
+            List<String> avertissements
     ) {}
 }

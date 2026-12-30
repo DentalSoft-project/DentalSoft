@@ -50,7 +50,7 @@ import ma.dentalsoft.ui.theme.UserAppearancePrefs;
 public final class ProfilPanel extends JPanel {
     private static final DateTimeFormatter FORMAT =
             DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
-    private static final Color ERROR = new Color(0xB42318);
+    private static final Color ERROR = UiColors.DANGER;
 
     private final SessionManager session;
     private final UtilisateurController controller;
@@ -124,19 +124,9 @@ public final class ProfilPanel extends JPanel {
     }
 
     private JPanel creerEntete() {
-        JPanel entete = new JPanel();
-        entete.setOpaque(false);
-        entete.setLayout(new BoxLayout(entete, BoxLayout.Y_AXIS));
-        JLabel fil = new JLabel("Mon espace  >  Mon profil & préférences");
-        fil.setFont(UiTypography.caption());
-        fil.setForeground(UiColors.SECONDARY);
-        JLabel titre = new JLabel("Mon profil & Apparence");
-        titre.setFont(UiTypography.pageTitle());
-        titre.setForeground(UiColors.PRIMARY);
-        entete.add(fil);
-        entete.add(Box.createVerticalStrut(5));
-        entete.add(titre);
-        return entete;
+        return ma.dentalsoft.ui.components.ScrollablePagePanel.creerEntetePage(
+                "Mon profil & Apparence",
+                "Informations personnelles, sécurité du compte et préférences visuelles");
     }
 
     private JPanel creerContenu(Utilisateur utilisateur) {

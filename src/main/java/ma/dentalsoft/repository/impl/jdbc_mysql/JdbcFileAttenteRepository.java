@@ -23,7 +23,50 @@ public class JdbcFileAttenteRepository implements FileAttenteRepository {
             SELECT r.id, r.dossier_id, r.medecin_id,
                    CONCAT(p.prenom, ' ', p.nom) AS patient_nom,
                    CONCAT('Dr. ', m.prenom, ' ', m.nom) AS medecin_nom,
-                   r.debut, r.fin, r.motif, r.statut, r.salle, r.arrivee_at
+                   r.debut, r.fin, r.motif,
+                   CASE
+                       WHEN r.statut = 'ATTENTE_PAIEMENT' AND EXISTS (
+                           SELECT 1
+                           FROM consultation c
+                           JOIN facture f ON f.consultation_id = c.id
+                           WHERE c.rdv_id = r.id
+                             AND f.statut = 'VALIDEE'
+                             AND f.total <= COALESCE(
+                                 (SELECT SUM(pay.montant) FROM paiement pay WHERE pay.facture_id = f.id), 0)
+                       ) THEN 'CLOTURE'
+                       WHEN r.statut IN ('EN_CONSULTATION', 'APPELE', 'EN_ATTENTE')
+                            AND (
+                                EXISTS (
+                                    SELECT 1 FROM consultation_module cm
+                                    WHERE cm.rdv_id = r.id
+                                      AND UPPER(cm.statut) IN ('TERMINEE', 'TERMINE', 'VALIDEE', 'CLOTURE', 'CLOTUREE', 'ANNULEE')
+                                )
+                                OR EXISTS (
+                                    SELECT 1 FROM consultation c2
+                                    WHERE c2.rdv_id = r.id
+                                      AND UPPER(c2.statut) IN ('TERMINEE', 'TERMINE', 'VALIDEE', 'CLOTURE', 'CLOTUREE', 'ANNULEE')
+                                )
+                            )
+                            AND NOT EXISTS (
+                                SELECT 1 FROM consultation_module cm2
+                                WHERE cm2.rdv_id = r.id
+                                  AND UPPER(cm2.statut) IN ('EN_COURS', 'SUSPENDUE')
+                            ) THEN
+                           CASE
+                               WHEN EXISTS (
+                                   SELECT 1
+                                   FROM consultation c
+                                   JOIN facture f ON f.consultation_id = c.id
+                                   WHERE c.rdv_id = r.id
+                                     AND f.statut = 'VALIDEE'
+                                     AND f.total > COALESCE(
+                                         (SELECT SUM(pay.montant) FROM paiement pay WHERE pay.facture_id = f.id), 0)
+                               ) THEN 'ATTENTE_PAIEMENT'
+                               ELSE 'CLOTURE'
+                           END
+                       ELSE r.statut
+                   END AS statut,
+                   r.salle, r.arrivee_at
             FROM rdv r
             JOIN dossier_medical d ON d.id = r.dossier_id
             JOIN patient p ON p.id = d.patient_id
@@ -33,31 +76,51 @@ public class JdbcFileAttenteRepository implements FileAttenteRepository {
     @Override
     public List<FileAttenteItemDTO> listerRdvDuJour(Connection cn, LocalDate jour, Long cabinetId, Long medecinId)
             throws SQLException {
-        StringBuilder sql = new StringBuilder(BASE_SELECT)
-                .append(" WHERE DATE(r.debut) = ? AND r.statut <> 'ANNULE' ");
+        StringBuilder inner = new StringBuilder(BASE_SELECT)
+                .append("""
+                         WHERE (
+                             (r.debut >= ? AND r.debut < ?)
+                             OR (
+                                 r.statut IN ('EN_ATTENTE', 'APPELE', 'EN_CONSULTATION')
+                                 AND NOT EXISTS (
+                                     SELECT 1 FROM consultation_module cm
+                                     WHERE cm.rdv_id = r.id
+                                       AND UPPER(cm.statut) IN ('TERMINEE', 'TERMINE', 'VALIDEE', 'CLOTURE', 'CLOTUREE', 'ANNULEE')
+                                 )
+                                 AND NOT EXISTS (
+                                     SELECT 1 FROM consultation c3
+                                     WHERE c3.rdv_id = r.id
+                                       AND UPPER(c3.statut) IN ('TERMINEE', 'TERMINE', 'VALIDEE', 'CLOTURE', 'CLOTUREE', 'ANNULEE')
+                                 )
+                             )
+                         )
+                         AND r.statut <> 'ANNULE'
+                        """);
         if (cabinetId != null) {
-            sql.append(" AND (p.cabinet_id = ? OR p.cabinet_id IS NULL) ");
+            inner.append(" AND (p.cabinet_id = ? OR p.cabinet_id IS NULL) ");
         }
         if (medecinId != null) {
-            sql.append(" AND r.medecin_id = ? ");
+            inner.append(" AND r.medecin_id = ? ");
         }
-        sql.append("""
-                ORDER BY CASE r.statut
+        String sql = "SELECT * FROM (" + inner + ") q " + """
+                ORDER BY CASE q.statut
                     WHEN 'APPELE' THEN 1
                     WHEN 'EN_ATTENTE' THEN 2
                     WHEN 'EN_CONSULTATION' THEN 3
                     WHEN 'PLANIFIE' THEN 4
                     WHEN 'CONFIRME' THEN 4
-                    WHEN 'CLOTURE' THEN 5
-                    WHEN 'TERMINE' THEN 5
-                    ELSE 6
-                END, COALESCE(r.arrivee_at, r.debut) ASC
-                """);
+                    WHEN 'ATTENTE_PAIEMENT' THEN 5
+                    WHEN 'CLOTURE' THEN 6
+                    WHEN 'TERMINE' THEN 6
+                    ELSE 7
+                END, COALESCE(q.arrivee_at, q.debut) ASC
+                """;
 
         List<FileAttenteItemDTO> items = new ArrayList<>();
-        try (PreparedStatement ps = cn.prepareStatement(sql.toString())) {
+        try (PreparedStatement ps = cn.prepareStatement(sql)) {
             int idx = 1;
-            ps.setDate(idx++, Date.valueOf(jour));
+            ps.setTimestamp(idx++, Timestamp.valueOf(jour.atStartOfDay()));
+            ps.setTimestamp(idx++, Timestamp.valueOf(jour.plusDays(1).atStartOfDay()));
             if (cabinetId != null) ps.setLong(idx++, cabinetId);
             if (medecinId != null) ps.setLong(idx, medecinId);
             try (ResultSet rs = ps.executeQuery()) {

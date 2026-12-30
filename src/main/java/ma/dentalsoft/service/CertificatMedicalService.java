@@ -66,17 +66,34 @@ public final class CertificatMedicalService implements ma.dentalsoft.service.api
     }
 
     public List<CertificatMedicalDTO> listerParDossier(long dossierId) throws SQLException {
-        verifierMedecin(Permission.CERTIFICATS_CONSULTER);
+        boolean lectureSecretaire = estSecretaireLectureSeule();
+        if (!lectureSecretaire) {
+            verifierMedecin(Permission.CERTIFICATS_CONSULTER);
+        }
         verifierId(dossierId, "dossier");
         return transactions.execute(connection -> {
             java.util.ArrayList<CertificatMedicalDTO> resultat = new java.util.ArrayList<>();
             for (CertificatMedical certificat : certificats.listerParDossier(connection, dossierId)) {
-                if (estDuMedecinConnecte(certificat.consultationId(), certificat.dossierId())) {
+                if (lectureSecretaire) {
                     resultat.add(versDTO(certificat));
+                } else {
+                    try {
+                        if (estDuMedecinConnecte(certificat.consultationId(), certificat.dossierId())) {
+                            resultat.add(versDTO(certificat));
+                        }
+                    } catch (RuntimeException ignored) {
+                        // Ne pas bloquer l'affichage des autres certificats du dossier
+                    }
                 }
             }
             return List.copyOf(resultat);
         });
+    }
+
+    private boolean estSecretaireLectureSeule() {
+        var session = ma.dentalsoft.session.SessionManager.getInstance();
+        return session.aLeRole(ma.dentalsoft.domain.Role.SECRETAIRE)
+                && session.peut(Permission.PATIENTS_CONSULTER);
     }
 
     public List<CertificatMedicalDTO> listerParConsultation(long consultationId) throws SQLException {

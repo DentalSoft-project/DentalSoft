@@ -175,9 +175,43 @@ public class FileAttenteServiceImpl implements FileAttenteService {
         Utilisateur acteur = exigerSession();
         validerRdvId(rdvId);
         try (Connection cn = ouvrirConnexion()) {
-            fileAttenteRepository.changerStatut(cn, rdvId, "ATTENTE_PAIEMENT", acteur.getIdUtilisateur());
-            return fileAttenteRepository.trouverParRdvId(cn, rdvId)
-                    .orElseThrow(() -> new ValidationException("Rendez-vous introuvable."));
+            boolean autoCommit = cn.getAutoCommit();
+            cn.setAutoCommit(false);
+            try {
+                FileAttenteItemDTO item = fileAttenteRepository.trouverParRdvId(cn, rdvId)
+                        .orElseThrow(() -> new ValidationException("Rendez-vous introuvable."));
+                fileAttenteRepository.changerStatut(cn, rdvId, "ATTENTE_PAIEMENT", acteur.getIdUtilisateur());
+
+                // Notifier toutes les secrétaires qu'un patient doit régler sa consultation
+                List<Long> secretaires = cabinetRepository.listerSecretairesDuMedecin(cn, item.medecinId());
+                for (Long secId : secretaires) {
+                    Notification notif = new Notification(
+                            secId,
+                            "Patient en attente de paiement",
+                            item.patientNomComplet() + " a terminé sa consultation avec "
+                                    + item.medecinNomComplet() + " et attend à la caisse pour le règlement.",
+                            "FACTURATION",
+                            "HAUTE",
+                            LocalDateTime.now(),
+                            null
+                    );
+                    notif.setCreePar(acteur.getIdUtilisateur());
+                    notificationRepository.inserer(cn, notif);
+                }
+
+                FileAttenteItemDTO maj = fileAttenteRepository.trouverParRdvId(cn, rdvId).orElse(item);
+                cn.commit();
+                return maj;
+            } catch (Exception e) {
+                rollbackSilencieux(cn);
+                if (e instanceof DentalSoftException dse) throw dse;
+                if (e instanceof SQLException sql) {
+                    throw new DatabaseException("Impossible de passer le patient en attente de paiement.", sql);
+                }
+                throw new DatabaseException("Erreur lors du passage en attente de paiement.", e);
+            } finally {
+                restaurerAutoCommit(cn, autoCommit);
+            }
         } catch (SQLException e) {
             throw new DatabaseException("Impossible de passer le patient en attente de paiement.", e);
         }

@@ -50,7 +50,7 @@ public class PatientPanel extends JPanel {
             DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT);
     private static final AssuranceDTO AUCUNE = new AssuranceDTO(0L, "Aucune");
     private static final Color COULEUR_SUCCES = new Color(0x2E8B72);
-    private static final Color COULEUR_ERREUR = new Color(0xC62828);
+    private static final Color COULEUR_ERREUR = UiColors.DANGER;
 
     private final PatientController controller;
     private final PatientTableModel modele = new PatientTableModel();
@@ -108,22 +108,18 @@ public class PatientPanel extends JPanel {
         setLayout(vueCartes);
         setBackground(UiColors.BACKGROUND);
 
-        JPanel page = new JPanel(new BorderLayout(0, 14));
-        page.setBorder(new EmptyBorder(16, 22, 18, 22));
+        JPanel page = new ma.dentalsoft.ui.components.ScrollablePagePanel(new BorderLayout(0, 14));
+        page.setBorder(new EmptyBorder(16, 20, 20, 20));
         page.setBackground(UiColors.BACKGROUND);
 
         JPanel carteListe = creerCarteListe();
-        carteListe.setPreferredSize(new java.awt.Dimension(760, 320));
-        carteListe.setMinimumSize(new java.awt.Dimension(480, 260));
+        carteListe.setPreferredSize(new java.awt.Dimension(0, 350));
 
         page.add(creerEnTeteMaquette(), BorderLayout.NORTH);
         page.add(carteListe, BorderLayout.CENTER);
         page.add(creerCarteFormulaire(), BorderLayout.SOUTH);
 
-        JScrollPane scrollPage = new JScrollPane(page);
-        scrollPage.setBorder(null);
-        scrollPage.getViewport().setBackground(UiColors.BACKGROUND);
-        scrollPage.getVerticalScrollBar().setUnitIncrement(16);
+        JScrollPane scrollPage = ma.dentalsoft.ui.components.ScrollablePagePanel.wrap(page);
         add(scrollPage, "LISTE");
 
         detailPanel = new PatientDetailPanel(
@@ -229,6 +225,7 @@ public class PatientPanel extends JPanel {
         var defilement = new JScrollPane(tableau);
         defilement.setBorder(BorderFactory.createLineBorder(UiColors.BORDER));
         defilement.getViewport().setBackground(UiColors.SURFACE);
+        ma.dentalsoft.ui.components.ScrollablePagePanel.configurerTableResponsive(tableau, defilement, 740);
 
         libelleTotal.setFont(UiTypography.label());
         libelleTotal.setForeground(UiColors.SECONDARY);

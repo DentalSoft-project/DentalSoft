@@ -7,16 +7,21 @@ import javafx.scene.Parent;
 import javafx.scene.control.Labeled;
 
 import javax.swing.AbstractButton;
+import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JList;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.ListCellRenderer;
+import javax.swing.SwingUtilities;
 import javax.swing.border.Border;
 import javax.swing.border.TitledBorder;
 import java.awt.Component;
 import java.awt.ComponentOrientation;
 import java.awt.Container;
+import java.awt.Window;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -26,7 +31,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.MissingResourceException;
-import java.util.Properties;
+import java.util.Objects;
 import java.util.ResourceBundle;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -37,7 +42,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public final class I18nManager {
 
     private static final String KEY_ORIG_TEXT = "dentalsoft.i18n.origText";
+    private static final String KEY_LAST_TRANSLATED = "dentalsoft.i18n.lastTranslated";
     private static final String KEY_ORIG_PLACEHOLDER = "dentalsoft.i18n.origPlaceholder";
+    private static final String KEY_COMBO_WRAPPED = "dentalsoft.i18n.comboWrapped";
 
     public enum Langue {
         FR("FR", "Français", Locale.FRENCH, false),
@@ -99,8 +106,24 @@ public final class I18nManager {
         langueCourante = langue;
         bundleCourant = chargerBundle(langue);
         Locale.setDefault(langue.locale());
+        translateAllWindows();
         for (Runnable listener : LISTENERS) {
             try { listener.run(); } catch (RuntimeException ignored) {}
+        }
+    }
+
+    public static void translateAllWindows() {
+        Runnable task = () -> {
+            for (Window w : Window.getWindows()) {
+                if (w != null && w.isDisplayable()) {
+                    translateTree(w);
+                }
+            }
+        };
+        if (SwingUtilities.isEventDispatchThread()) {
+            task.run();
+        } else {
+            SwingUtilities.invokeLater(task);
         }
     }
 
@@ -137,7 +160,7 @@ public final class I18nManager {
             return exact;
         }
 
-        // 2. Motifs dynamiques courants
+        // 2. Motifs dynamiques courants (EN & AR)
         if (langueCourante == Langue.EN) {
             if (trimmed.startsWith("Bonjour ")) {
                 return "Hello " + trimmed.substring("Bonjour ".length());
@@ -150,21 +173,26 @@ public final class I18nManager {
                 String suite = trimmed.substring("Administration  >  ".length());
                 return "Administration  >  " + translateText(suite);
             }
-            if (trimmed.startsWith("Notifications (")) {
-                return trimmed;
-            }
-            if (trimmed.startsWith("Messages  (")) {
-                return trimmed;
-            }
             if (trimmed.startsWith("Dossier #")) {
                 return "Record #" + trimmed.substring("Dossier #".length());
+            }
+            if (trimmed.startsWith("Facture ")) {
+                return "Invoice " + trimmed.substring("Facture ".length());
+            }
+            if (trimmed.startsWith("Consultation #")) {
+                return "Consultation #" + trimmed.substring("Consultation #".length());
             }
             if (trimmed.startsWith("Dernière visite : ")) {
                 return "Last visit: " + trimmed.substring("Dernière visite : ".length());
             }
-            // Boutons HTML multi-lignes des tuiles d'actions rapides
+            if (trimmed.startsWith("Dernière mise à jour : ")) {
+                return "Last updated: " + trimmed.substring("Dernière mise à jour : ".length());
+            }
+            if (trimmed.startsWith("Total : ")) {
+                return "Total: " + trimmed.substring("Total : ".length());
+            }
             if (trimmed.startsWith("<html>") && trimmed.endsWith("</html>")) {
-                String inner = trimmed
+                return trimmed
                         .replace("Ajouter un utilisateur", "Add User")
                         .replace("Gérer les médecins", "Manage Doctors")
                         .replace("Consulter les rapports", "View Reports")
@@ -174,15 +202,56 @@ public final class I18nManager {
                         .replace("Ouvrir<br>l'agenda", "Open<br>Schedule")
                         .replace("Caisse &<br>Factures", "Cashier &<br>Billing")
                         .replace("Nouveau<br>rendez-vous", "New<br>Appointment");
-                return inner;
+            }
+        } else if (langueCourante == Langue.AR) {
+            if (trimmed.startsWith("Bonjour ")) {
+                return "مرحباً " + trimmed.substring("Bonjour ".length());
+            }
+            if (trimmed.startsWith("Mon espace  >  ")) {
+                String suite = trimmed.substring("Mon espace  >  ".length());
+                return "مساحتي  >  " + translateText(suite);
+            }
+            if (trimmed.startsWith("Administration  >  ")) {
+                String suite = trimmed.substring("Administration  >  ".length());
+                return "الإدارة  >  " + translateText(suite);
+            }
+            if (trimmed.startsWith("Dossier #")) {
+                return "الملف #" + trimmed.substring("Dossier #".length());
+            }
+            if (trimmed.startsWith("Facture ")) {
+                return "الفاتورة " + trimmed.substring("Facture ".length());
+            }
+            if (trimmed.startsWith("Consultation #")) {
+                return "الاستشارة #" + trimmed.substring("Consultation #".length());
+            }
+            if (trimmed.startsWith("Dernière visite : ")) {
+                return "آخر زيارة: " + trimmed.substring("Dernière visite : ".length());
+            }
+            if (trimmed.startsWith("Dernière mise à jour : ")) {
+                return "آخر تحديث: " + trimmed.substring("Dernière mise à jour : ".length());
+            }
+            if (trimmed.startsWith("Total : ")) {
+                return "المجموع: " + trimmed.substring("Total : ".length());
+            }
+            if (trimmed.startsWith("<html>") && trimmed.endsWith("</html>")) {
+                return trimmed
+                        .replace("Ajouter un utilisateur", "إضافة مستخدم")
+                        .replace("Gérer les médecins", "إدارة الأطباء")
+                        .replace("Consulter les rapports", "عرض التقارير")
+                        .replace("Paramètres système", "إعدادات النظام")
+                        .replace("Salle<br>d'attente", "قاعة<br>الانتظار")
+                        .replace("Ajouter<br>un patient", "إضافة<br>مريض")
+                        .replace("Ouvrir<br>l'agenda", "فتح<br>الأجندة")
+                        .replace("Caisse &<br>Factures", "الصندوق<br>والفواتير")
+                        .replace("Nouveau<br>rendez-vous", "موعد<br>جديد");
             }
         }
         return frenchText;
     }
 
     /**
-     * Traduit récursivement toute une arborescence Swing (JLabel, JButton, JTabbedPane,
-     * JTable headers, TitledBorder, placeholders FlatLaf) de façon 100 % réversible.
+     * Traduit récursivement toute une arborescence Swing (JLabel, JButton, JComboBox,
+     * JTabbedPane, JTable headers, TitledBorder, placeholders FlatLaf) de façon 100 % réversible.
      */
     public static void translateTree(Component root) {
         if (root == null) return;
@@ -195,20 +264,24 @@ public final class I18nManager {
         applyOrientation(root);
     }
 
+    @SuppressWarnings({"rawtypes", "unchecked"})
     private static void traduireComposant(Component comp) {
+        if (comp instanceof JComponent jc && Boolean.TRUE.equals(jc.getClientProperty("dentalsoft.i18n.skip"))) {
+            return;
+        }
         if (comp instanceof JLabel label) {
             String orig = memoriserOriginal(label, label.getText());
             if (orig != null) {
-                label.setText(translateText(orig));
+                String traduit = translateText(orig);
+                label.putClientProperty(KEY_LAST_TRANSLATED, traduit);
+                label.setText(traduit);
             }
         } else if (comp instanceof AbstractButton btn) {
-            // Ne pas écraser le libellé du bouton de bascule de langue lui-même
-            if (Boolean.TRUE.equals(btn.getClientProperty("dentalsoft.i18n.skip"))) {
-                return;
-            }
             String orig = memoriserOriginal(btn, btn.getText());
             if (orig != null) {
-                btn.setText(translateText(orig));
+                String traduit = translateText(orig);
+                btn.putClientProperty(KEY_LAST_TRANSLATED, traduit);
+                btn.setText(traduit);
             }
         } else if (comp instanceof JTextField tf) {
             Object ph = tf.getClientProperty(FlatClientProperties.PLACEHOLDER_TEXT);
@@ -218,6 +291,16 @@ public final class I18nManager {
                 if (saved == null) tf.putClientProperty(KEY_ORIG_PLACEHOLDER, orig);
                 tf.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, translateText(orig));
             }
+        } else if (comp instanceof JComboBox combo) {
+            if (!Boolean.TRUE.equals(combo.getClientProperty(KEY_COMBO_WRAPPED))) {
+                ListCellRenderer delegate = combo.getRenderer();
+                combo.setRenderer((JList list, Object value, int index, boolean isSelected, boolean cellHasFocus) -> {
+                    Object displayVal = value instanceof String s ? translateText(s) : value;
+                    return delegate.getListCellRendererComponent(list, displayVal, index, isSelected, cellHasFocus);
+                });
+                combo.putClientProperty(KEY_COMBO_WRAPPED, Boolean.TRUE);
+            }
+            combo.repaint();
         } else if (comp instanceof JTabbedPane tabs) {
             for (int i = 0; i < tabs.getTabCount(); i++) {
                 String key = KEY_ORIG_TEXT + ".tab." + i;
@@ -256,7 +339,15 @@ public final class I18nManager {
 
     private static String memoriserOriginal(JComponent comp, String currentText) {
         Object saved = comp.getClientProperty(KEY_ORIG_TEXT);
+        Object lastTranslated = comp.getClientProperty(KEY_LAST_TRANSLATED);
         if (saved instanceof String s) {
+            // Si le code métier a changé dynamiquement le texte du composant, mettre à jour l'original
+            if (currentText != null && !currentText.isBlank()
+                    && !Objects.equals(currentText, s)
+                    && !Objects.equals(currentText, lastTranslated)) {
+                comp.putClientProperty(KEY_ORIG_TEXT, currentText);
+                return currentText;
+            }
             return s;
         }
         if (currentText != null && !currentText.isBlank()) {
@@ -279,12 +370,28 @@ public final class I18nManager {
         }
         if (node instanceof Labeled labeled) {
             Object saved = labeled.getProperties().get(KEY_ORIG_TEXT);
-            String orig = saved instanceof String s ? s : labeled.getText();
-            if (saved == null && orig != null && !orig.isBlank()) {
-                labeled.getProperties().put(KEY_ORIG_TEXT, orig);
+            Object lastTranslated = labeled.getProperties().get(KEY_LAST_TRANSLATED);
+            String current = labeled.getText();
+            String orig;
+            if (saved instanceof String s) {
+                if (current != null && !current.isBlank()
+                        && !Objects.equals(current, s)
+                        && !Objects.equals(current, lastTranslated)) {
+                    orig = current;
+                    labeled.getProperties().put(KEY_ORIG_TEXT, orig);
+                } else {
+                    orig = s;
+                }
+            } else {
+                orig = current;
+                if (orig != null && !orig.isBlank()) {
+                    labeled.getProperties().put(KEY_ORIG_TEXT, orig);
+                }
             }
             if (orig != null && !orig.isBlank()) {
-                labeled.setText(translateText(orig));
+                String traduit = translateText(orig);
+                labeled.getProperties().put(KEY_LAST_TRANSLATED, traduit);
+                labeled.setText(traduit);
             }
         }
         if (node instanceof Parent parent) {

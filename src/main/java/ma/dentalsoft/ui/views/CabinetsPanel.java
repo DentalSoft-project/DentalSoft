@@ -135,10 +135,10 @@ public class CabinetsPanel extends JPanel {
         JPanel assignBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 6));
         assignBar.setOpaque(false);
         assignBar.add(new JLabel("Utilisateur :"));
-        comboUtilisateurCabinet.setPreferredSize(new Dimension(180, 30));
+        comboUtilisateurCabinet.setPreferredSize(new Dimension(180, 36));
         assignBar.add(comboUtilisateurCabinet);
         assignBar.add(new JLabel("Cabinet :"));
-        comboTargetCabinet.setPreferredSize(new Dimension(160, 30));
+        comboTargetCabinet.setPreferredSize(new Dimension(160, 36));
         assignBar.add(comboTargetCabinet);
         JButton btnAffecter = createPrimaryButton("Affecter");
         btnAffecter.addActionListener(e -> affecterUtilisateur());
@@ -154,7 +154,7 @@ public class CabinetsPanel extends JPanel {
         JPanel topMed = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
         topMed.setOpaque(false);
         topMed.add(new JLabel("Médecin :"));
-        comboMedecins.setPreferredSize(new Dimension(220, 30));
+        comboMedecins.setPreferredSize(new Dimension(220, 36));
         comboMedecins.addActionListener(e -> chargerSecretairesDuMedecinSelectionne());
         topMed.add(comboMedecins);
 
@@ -170,7 +170,7 @@ public class CabinetsPanel extends JPanel {
 
         JPanel bottomRight = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
         bottomRight.setOpaque(false);
-        comboSecretaires.setPreferredSize(new Dimension(190, 30));
+        comboSecretaires.setPreferredSize(new Dimension(190, 36));
         JButton btnAddSec = createPrimaryButton("+ Associer");
         btnAddSec.addActionListener(e -> associerSecretaire());
         JButton btnDelSec = createSecondaryButton("Retirer");

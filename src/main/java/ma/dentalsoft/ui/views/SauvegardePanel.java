@@ -8,11 +8,19 @@ import ma.dentalsoft.service.api.SauvegardeService;
 import ma.dentalsoft.service.impl.JournalAuditServiceImpl;
 import ma.dentalsoft.service.impl.SauvegardeServiceImpl;
 import ma.dentalsoft.session.SessionManager;
+import ma.dentalsoft.ui.components.CardPanel;
+import ma.dentalsoft.ui.components.ScrollablePagePanel;
+import ma.dentalsoft.ui.components.buttons.ButtonFactory;
+import ma.dentalsoft.ui.components.buttons.ButtonStyles;
+import ma.dentalsoft.ui.components.tables.TableStyler;
+import ma.dentalsoft.ui.theme.UiColors;
+import ma.dentalsoft.ui.theme.UiTypography;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.concurrent.ExecutionException;
 
 /** Écran des sauvegardes : création d'un dump MySQL et historique. */
@@ -22,7 +30,8 @@ public class SauvegardePanel extends JPanel {
 
     private final SauvegardeService service;
     private final DefaultTableModel model;
-    private final JButton btnCreer = new JButton("Créer une sauvegarde");
+    private final JButton btnCreer = ButtonFactory.create("+ Créer une sauvegarde", ButtonStyles.PRIMARY);
+    private final JButton btnRafraichir = ButtonFactory.create("Actualiser", ButtonStyles.OUTLINED);
     private final JLabel statut = new JLabel(" ");
 
     public SauvegardePanel() {
@@ -31,26 +40,38 @@ public class SauvegardePanel extends JPanel {
                 new JournalAuditServiceImpl(new JdbcJournalAuditRepository()),
                 BackupSettings.load());
 
-        setLayout(new BorderLayout(0, 8));
-        setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+        setLayout(new BorderLayout(0, 14));
+        setBackground(UiColors.BACKGROUND);
+        setBorder(BorderFactory.createEmptyBorder(16, 20, 20, 20));
+
+        btnCreer.addActionListener(e -> lancerSauvegarde());
+        btnRafraichir.addActionListener(e -> charger());
+
+        add(ScrollablePagePanel.creerEntetePage(
+                "Sauvegardes",
+                "Création de sauvegardes MySQL et historique des exports",
+                btnCreer,
+                btnRafraichir), BorderLayout.NORTH);
 
         model = new DefaultTableModel(
                 new String[]{"ID", "Fichier", "Taille (Ko)", "Date de création", "Chemin"}, 0) {
             @Override public boolean isCellEditable(int row, int column) { return false; }
         };
         JTable table = new JTable(model);
-        table.setRowHeight(26);
-        add(new JScrollPane(table), BorderLayout.CENTER);
+        table.setAutoCreateRowSorter(true);
+        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        TableStyler.applyTo(table);
 
-        JButton btnRafraichir = new JButton("Rafraîchir");
-        btnCreer.addActionListener(e -> lancerSauvegarde());
-        btnRafraichir.addActionListener(e -> charger());
+        JScrollPane scroll = new JScrollPane(table);
+        ScrollablePagePanel.configurerTableResponsive(table, scroll, 680);
 
-        JPanel bas = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        bas.add(btnCreer);
-        bas.add(btnRafraichir);
-        bas.add(statut);
-        add(bas, BorderLayout.SOUTH);
+        statut.setFont(UiTypography.caption());
+        statut.setForeground(UiColors.SECONDARY);
+
+        CardPanel carte = new CardPanel(new BorderLayout(0, 12), 16, 20);
+        carte.add(scroll, BorderLayout.CENTER);
+        carte.add(statut, BorderLayout.SOUTH);
+        add(carte, BorderLayout.CENTER);
 
         charger();
     }
@@ -62,16 +83,37 @@ public class SauvegardePanel extends JPanel {
     }
 
     private void charger() {
-        try {
-            model.setRowCount(0);
-            for (Sauvegarde s : service.lister()) {
-                model.addRow(new Object[]{s.getId(), s.getNomFichier(), s.getTailleKo(),
-                        s.getDateCreation() != null ? s.getDateCreation().format(FORMAT) : "",
-                        s.getCheminAcces()});
+        btnRafraichir.setEnabled(false);
+        statut.setText("Chargement des sauvegardes…");
+        new SwingWorker<List<Sauvegarde>, Void>() {
+            @Override
+            protected List<Sauvegarde> doInBackground() {
+                return service.lister();
             }
-        } catch (RuntimeException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Erreur", JOptionPane.ERROR_MESSAGE);
-        }
+
+            @Override
+            protected void done() {
+                btnRafraichir.setEnabled(true);
+                try {
+                    List<Sauvegarde> liste = get();
+                    model.setRowCount(0);
+                    for (Sauvegarde s : liste) {
+                        model.addRow(new Object[]{s.getId(), s.getNomFichier(), s.getTailleKo(),
+                                s.getDateCreation() != null ? s.getDateCreation().format(FORMAT) : "",
+                                s.getCheminAcces()});
+                    }
+                    statut.setText(liste.size() + " sauvegarde(s) enregistrée(s).");
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    statut.setText("Chargement interrompu.");
+                } catch (ExecutionException ex) {
+                    Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+                    statut.setText("Erreur : " + cause.getMessage());
+                    JOptionPane.showMessageDialog(SauvegardePanel.this, cause.getMessage(),
+                            "Erreur", JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        }.execute();
     }
 
     private void lancerSauvegarde() {
@@ -89,15 +131,16 @@ public class SauvegardePanel extends JPanel {
                 btnCreer.setEnabled(true);
                 try {
                     Sauvegarde s = get();
-                    statut.setText("Sauvegarde créée : " + s.getNomFichier());
+                    statut.setText("Sauvegarde créée : " + s.getNomFichier() + " (" + s.getTailleKo() + " Ko)");
                     charger();
                 } catch (InterruptedException ex) {
                     Thread.currentThread().interrupt();
+                    statut.setText("Sauvegarde interrompue.");
                 } catch (ExecutionException ex) {
-                    statut.setText(" ");
-                    JOptionPane.showMessageDialog(SauvegardePanel.this,
-                            ex.getCause() != null ? ex.getCause().getMessage() : ex.getMessage(),
-                            "Échec de la sauvegarde", JOptionPane.ERROR_MESSAGE);
+                    Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+                    statut.setText("Échec de la sauvegarde.");
+                    JOptionPane.showMessageDialog(SauvegardePanel.this, cause.getMessage(),
+                            "Erreur de sauvegarde", JOptionPane.ERROR_MESSAGE);
                 }
             }
         }.execute();

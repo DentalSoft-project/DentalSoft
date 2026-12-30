@@ -1,9 +1,11 @@
 package ma.dentalsoft.service.impl;
 
 import ma.dentalsoft.domain.Medicament;
+import ma.dentalsoft.domain.Permission;
 import ma.dentalsoft.repository.api.MedicamentRepository;
 import ma.dentalsoft.service.api.JournalAuditService;
 import ma.dentalsoft.service.api.MedicamentService;
+import ma.dentalsoft.session.SessionManager;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -22,11 +24,17 @@ public class MedicamentServiceImpl implements MedicamentService {
 
     @Override
     public List<Medicament> lister() {
+        SessionManager session = SessionManager.getInstance();
+        if (!session.peut(Permission.REFERENTIELS_CONSULTER)
+                && !session.peut(Permission.ORDONNANCES_CONSULTER)) {
+            session.exiger(Permission.REFERENTIELS_CONSULTER);
+        }
         return repo.findAll();
     }
 
     @Override
     public void ajouter(Medicament m, Long userId) {
+        SessionManager.getInstance().exiger(Permission.REFERENTIELS_CREER);
         valider(m);
         m.setCreePar(userId);
         repo.save(m);
@@ -35,6 +43,7 @@ public class MedicamentServiceImpl implements MedicamentService {
 
     @Override
     public void modifier(Medicament m, Long userId) {
+        SessionManager.getInstance().exiger(Permission.REFERENTIELS_MODIFIER);
         if (m.getId() == null) throw new IllegalArgumentException("Médicament sans identifiant.");
         valider(m);
         m.setModifiePar(userId);
@@ -44,6 +53,7 @@ public class MedicamentServiceImpl implements MedicamentService {
 
     @Override
     public void supprimer(Long id, Long userId) {
+        SessionManager.getInstance().exiger(Permission.REFERENTIELS_SUPPRIMER);
         Medicament m = repo.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Médicament introuvable (id=" + id + ")."));
         repo.delete(id);

@@ -111,8 +111,9 @@ public final class MedecinsPanel extends JPanel {
                         model.addRow(r);
                     }
                     lblResume.setText(rows.size() + " médecin(s) enregistré(s).");
-                } catch (Exception ignored) {
-                    // Ignore
+                } catch (Exception ex) {
+                    java.util.logging.Logger.getLogger(MedecinsPanel.class.getName())
+                            .log(java.util.logging.Level.WARNING, "Impossible de charger la liste des médecins", ex);
                 }
             }
         }.execute();

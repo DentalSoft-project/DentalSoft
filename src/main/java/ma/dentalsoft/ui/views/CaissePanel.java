@@ -66,7 +66,7 @@ import java.util.function.Consumer;
 public class CaissePanel extends JPanel {
 
     private static final DateTimeFormatter FORMAT_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-    private static final Color COULEUR_DANGER = new Color(0xA52331);
+    private static final Color COULEUR_DANGER = UiColors.DANGER;
     private static final Color COULEUR_SUCCES = new Color(0x086A58);
 
     private final CaisseController controller;
@@ -102,67 +102,38 @@ public class CaissePanel extends JPanel {
     }
 
     private void construireInterface() {
-        setLayout(new BorderLayout(0, 14));
+        setLayout(new BorderLayout());
         setBackground(UiColors.BACKGROUND);
-        setBorder(new EmptyBorder(18, 20, 16, 20));
 
-        JPanel haut = new JPanel();
-        haut.setOpaque(false);
-        haut.setLayout(new BoxLayout(haut, BoxLayout.Y_AXIS));
-        haut.add(creerEntete());
-        haut.add(Box.createVerticalStrut(12));
-        haut.add(creerBarrePeriode());
-        haut.add(Box.createVerticalStrut(12));
-        haut.add(creerCartesKpi());
-        add(haut, BorderLayout.NORTH);
-
-        JPanel centre = new JPanel(new BorderLayout(0, 12));
-        centre.setOpaque(false);
-        centre.add(creerCarteGraphique(), BorderLayout.NORTH);
-        centre.add(creerCarteImpayes(), BorderLayout.CENTER);
-        add(centre, BorderLayout.CENTER);
+        var corps = new ma.dentalsoft.ui.components.ScrollablePagePanel();
+        corps.addSection(creerEntete(), 12);
+        corps.addSection(creerBarrePeriode(), 12);
+        corps.addSection(creerCartesKpi(), 12);
+        corps.addSection(creerCarteGraphique(), 14);
+        corps.addSection(creerCarteImpayes(), 0);
+        add(ma.dentalsoft.ui.components.ScrollablePagePanel.wrap(corps), BorderLayout.CENTER);
 
         bandeauEtat.setFont(UiTypography.caption());
         bandeauEtat.setForeground(UiColors.SECONDARY);
-        bandeauEtat.setBorder(new EmptyBorder(4, 2, 0, 2));
+        bandeauEtat.setBorder(new EmptyBorder(6, 20, 8, 20));
         add(bandeauEtat, BorderLayout.SOUTH);
     }
 
     private JPanel creerEntete() {
-        JPanel entete = new JPanel(new BorderLayout(12, 0));
-        entete.setOpaque(false);
-
-        JPanel titres = new JPanel();
-        titres.setOpaque(false);
-        titres.setLayout(new BoxLayout(titres, BoxLayout.Y_AXIS));
-        JLabel titre = new JLabel("Caisse et synthèse financière");
-        titre.setFont(UiTypography.pageTitle());
-        titre.setForeground(UiColors.PRIMARY);
-        JLabel sousTitre = new JLabel("Recettes issues des paiements et factures impayées par période");
-        sousTitre.setFont(UiTypography.caption());
-        sousTitre.setForeground(UiColors.SECONDARY);
-        titres.add(titre);
-        titres.add(Box.createVerticalStrut(2));
-        titres.add(sousTitre);
-
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        actions.setOpaque(false);
-        actions.add(boutonActualiser);
-        actions.add(boutonExporterCsv);
-        actions.add(boutonImprimer);
-
-        entete.add(titres, BorderLayout.WEST);
-        entete.add(actions, BorderLayout.EAST);
-        return entete;
+        return ma.dentalsoft.ui.components.ScrollablePagePanel.creerEntetePage(
+                "Caisse et synthèse financière",
+                "Recettes issues des paiements et factures impayées par période",
+                boutonActualiser,
+                boutonExporterCsv,
+                boutonImprimer);
     }
 
     private CardPanel creerBarrePeriode() {
-        CardPanel barre = new CardPanel(new FlowLayout(FlowLayout.LEFT, 10, 6));
-        barre.setBorder(new EmptyBorder(6, 12, 6, 12));
+        CardPanel barre = new CardPanel(new ma.dentalsoft.ui.components.WrapLayout(FlowLayout.LEFT, 10, 6), 10, 8);
 
-        presetPeriode.setPreferredSize(new Dimension(150, 32));
-        champDebut.setPreferredSize(new Dimension(105, 32));
-        champFin.setPreferredSize(new Dimension(105, 32));
+        presetPeriode.setPreferredSize(new Dimension(150, 36));
+        champDebut.setPreferredSize(new Dimension(118, 36));
+        champFin.setPreferredSize(new Dimension(118, 36));
         champDebut.setToolTipText("Format jj/mm/aaaa");
         champFin.setToolTipText("Format jj/mm/aaaa");
 
@@ -185,8 +156,10 @@ public class CaissePanel extends JPanel {
     }
 
     private CardPanel creerCarteKpi(String libelle, JLabel valeur, Color accent) {
-        CardPanel carte = new CardPanel(new BorderLayout(0, 6));
-        carte.setBorder(new EmptyBorder(12, 14, 12, 14));
+        CardPanel carte = new CardPanel(new BorderLayout(0, 4), 12, 10);
+        carte.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 4, 0, 0, accent),
+                new EmptyBorder(10, 14, 10, 14)));
         JLabel lbl = new JLabel(libelle);
         lbl.setFont(UiTypography.caption());
         lbl.setForeground(UiColors.SECONDARY);
@@ -198,25 +171,24 @@ public class CaissePanel extends JPanel {
 
     private static JLabel creerValeurKpi() {
         JLabel lbl = new JLabel("—");
-        lbl.setFont(UiTypography.bold(17));
+        lbl.setFont(UiTypography.bold(24));
         return lbl;
     }
 
     private CardPanel creerCarteGraphique() {
-        CardPanel carte = new CardPanel(new BorderLayout(0, 6));
-        carte.setBorder(new EmptyBorder(12, 14, 12, 14));
+        CardPanel carte = new CardPanel(new BorderLayout(0, 8), 14, 12);
         JLabel titre = new JLabel("Répartition financière sur la période");
         titre.setFont(UiTypography.sectionTitle());
         titre.setForeground(UiColors.PRIMARY);
         carte.add(titre, BorderLayout.NORTH);
-        graphiquePanel.setPreferredSize(new Dimension(0, 145));
+        graphiquePanel.setPreferredSize(new Dimension(0, 92));
         carte.add(graphiquePanel, BorderLayout.CENTER);
+        carte.setPreferredSize(new Dimension(0, 142));
         return carte;
     }
 
     private CardPanel creerCarteImpayes() {
-        CardPanel carte = new CardPanel(new BorderLayout(0, 8));
-        carte.setBorder(new EmptyBorder(12, 14, 12, 14));
+        CardPanel carte = new CardPanel(new BorderLayout(0, 10), 14, 12);
 
         JLabel titre = new JLabel("Factures validées avec reste à payer");
         titre.setFont(UiTypography.sectionTitle());
@@ -224,13 +196,23 @@ public class CaissePanel extends JPanel {
         carte.add(titre, BorderLayout.NORTH);
 
         TableStyler.applyTo(tableImpayes);
-        tableImpayes.setRowHeight(32);
-        tableImpayes.getColumnModel().getColumn(5).setCellRenderer(new ReglementBadgeRenderer());
+        tableImpayes.setRowHeight(34);
+        var cm = tableImpayes.getColumnModel();
+        cm.getColumn(0).setPreferredWidth(150);
+        cm.getColumn(1).setPreferredWidth(95);
+        cm.getColumn(2).setPreferredWidth(110);
+        cm.getColumn(3).setPreferredWidth(110);
+        cm.getColumn(4).setPreferredWidth(115);
+        cm.getColumn(5).setPreferredWidth(160);
+        cm.getColumn(5).setCellRenderer(new ReglementBadgeRenderer());
 
         JScrollPane scroll = new JScrollPane(tableImpayes);
         scroll.setBorder(BorderFactory.createLineBorder(UiColors.BORDER));
         scroll.getViewport().setBackground(UiColors.SURFACE);
+        scroll.setPreferredSize(new Dimension(0, 270));
+        ma.dentalsoft.ui.components.ScrollablePagePanel.configurerTableResponsive(tableImpayes, scroll, 740);
         carte.add(scroll, BorderLayout.CENTER);
+        carte.setPreferredSize(new Dimension(0, 325));
         return carte;
     }
 
@@ -514,12 +496,13 @@ public class CaissePanel extends JPanel {
                 int rowHeight = 28;
                 int y = 10;
 
+                boolean dark = ma.dentalsoft.ui.theme.UiTheme.isDarkMode();
                 g2.setFont(UiTypography.body());
                 for (Barre b : barres) {
-                    g2.setColor(UiColors.TEXT);
+                    g2.setColor(dark ? ma.dentalsoft.ui.theme.UiTheme.DARK_TEXT : UiColors.TEXT);
                     g2.drawString(b.libelle(), 4, y + 16);
 
-                    g2.setColor(new Color(0xEEF2F6));
+                    g2.setColor(dark ? ma.dentalsoft.ui.theme.UiTheme.DARK_SURFACE_ALT : new Color(0xEEF2F6));
                     g2.fillRoundRect(labelWidth, y + 4, trackWidth, 16, 8, 8);
 
                     double ratio = b.valeur().doubleValue() / max.doubleValue();
@@ -529,7 +512,7 @@ public class CaissePanel extends JPanel {
                         g2.fillRoundRect(labelWidth, y + 4, Math.max(6, filled), 16, 8, 8);
                     }
 
-                    g2.setColor(UiColors.SECONDARY);
+                    g2.setColor(dark ? ma.dentalsoft.ui.theme.UiTheme.DARK_TEXT_MUTED : UiColors.SECONDARY);
                     g2.drawString(formaterMontant(b.valeur()), labelWidth + trackWidth + 12, y + 16);
                     y += rowHeight;
                 }
@@ -584,7 +567,7 @@ public class CaissePanel extends JPanel {
             var badge = new StatusBadge(texte,
                     "PARTIELLEMENT_PAYEE".equals(texte) ? BadgeStyles.WARNING : BadgeStyles.DANGER);
             var conteneur = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 5));
-            conteneur.setBackground(isSelected ? UiColors.SELECTION_BACKGROUND : UiColors.SURFACE);
+            conteneur.setBackground(isSelected ? table.getSelectionBackground() : table.getBackground());
             conteneur.add(badge);
             return conteneur;
         }

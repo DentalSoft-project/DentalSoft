@@ -73,9 +73,12 @@ public final class CertificatMedicalDialog extends JDialog {
 
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setMinimumSize(new java.awt.Dimension(820, 560));
-        setSize(980, 670);
+        setSize(ma.dentalsoft.ui.theme.UiTheme.fitToScreen(980, 670));
         setLocationRelativeTo(owner);
         setContentPane(creerContenu());
+        if (UiTheme.isDarkMode()) {
+            UiTheme.applyThemeToTree(this);
+        }
         btnEnregistrer.setEnabled(!consultationAnnulee);
         actualiserDuree();
         SwingUtilities.invokeLater(this::chargerHistorique);
@@ -161,14 +164,12 @@ public final class CertificatMedicalDialog extends JDialog {
         formulaire.add(textes, BorderLayout.CENTER);
 
         btnEnregistrer.addActionListener(event -> enregistrer());
-        btnNouveau.addActionListener(event -> nouveauCertificat());
         JPanel actions = new JPanel(new BorderLayout());
         actions.setOpaque(false);
         lblMode.setFont(UiTypography.label());
         lblMode.setForeground(UiColors.SECONDARY);
         JPanel boutons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         boutons.setOpaque(false);
-        boutons.add(btnNouveau);
         boutons.add(btnEnregistrer);
         actions.add(lblMode, BorderLayout.WEST);
         actions.add(boutons, BorderLayout.EAST);

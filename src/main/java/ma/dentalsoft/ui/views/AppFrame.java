@@ -54,8 +54,16 @@ public class AppFrame extends JFrame {
         this.session = controller.getSession();
         this.patientControllerProvider = patientControllerProvider;
         setDefaultCloseOperation(EXIT_ON_CLOSE);
-        setSize(1200, 780);
+        java.awt.Rectangle maxBounds = java.awt.GraphicsEnvironment
+                .getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        int largeur = Math.min(1260, Math.max(880, maxBounds.width - 24));
+        int hauteur = Math.min(800, Math.max(580, maxBounds.height - 24));
+        setMinimumSize(new java.awt.Dimension(860, 560));
+        setSize(largeur, hauteur);
         setLocationRelativeTo(null);
+        if (maxBounds.width <= 1440 || maxBounds.height <= 860) {
+            setExtendedState(getExtendedState() | MAXIMIZED_BOTH);
+        }
         Toolkit.getDefaultToolkit().addAWTEventListener(ecouteurActivite,
                 AWTEvent.MOUSE_EVENT_MASK | AWTEvent.MOUSE_MOTION_EVENT_MASK
                         | AWTEvent.MOUSE_WHEEL_EVENT_MASK | AWTEvent.KEY_EVENT_MASK);

@@ -86,9 +86,12 @@ public final class OrdonnanceDialog extends JDialog {
 
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setMinimumSize(new java.awt.Dimension(850, 580));
-        setSize(1050, 700);
+        setSize(ma.dentalsoft.ui.theme.UiTheme.fitToScreen(1050, 700));
         setLocationRelativeTo(owner);
         setContentPane(creerContenu());
+        if (UiTheme.isDarkMode()) {
+            UiTheme.applyThemeToTree(this);
+        }
         btnEnregistrer.setEnabled(!consultationAnnulee);
         chargerDonnees();
     }
@@ -185,14 +188,12 @@ public final class OrdonnanceDialog extends JDialog {
         centre.add(new JScrollPane(tableauLignes), BorderLayout.CENTER);
 
         btnEnregistrer.addActionListener(event -> enregistrer());
-        btnNouvelle.addActionListener(event -> nouvelleOrdonnance());
         JPanel bas = new JPanel(new BorderLayout());
         bas.setOpaque(false);
         lblMode.setFont(UiTypography.label());
         lblMode.setForeground(UiColors.SECONDARY);
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         actions.setOpaque(false);
-        actions.add(btnNouvelle);
         actions.add(btnEnregistrer);
         bas.add(lblMode, BorderLayout.WEST);
         bas.add(actions, BorderLayout.EAST);
@@ -230,24 +231,42 @@ public final class OrdonnanceDialog extends JDialog {
     }
 
     private void ajouterLigne() {
+        ajouterLigneInterne(true);
+    }
+
+    private boolean ajouterLigneInterne(boolean afficherErreurSiEchec) {
         try {
             MedicamentDTO medicament = (MedicamentDTO) cmbMedicament.getSelectedItem();
             if (medicament == null) {
                 throw new IllegalStateException("Ajoutez d'abord un médicament actif au catalogue.");
             }
+            String posologie = txtPosologie.getText().trim();
+            if (posologie.isEmpty()) {
+                throw new IllegalArgumentException("La posologie est obligatoire.");
+            }
             int quantite = Integer.parseInt(txtQuantite.getText().trim());
             int duree = Integer.parseInt(txtDuree.getText().trim());
+            if (quantite <= 0 || duree <= 0) {
+                throw new IllegalArgumentException("La quantité et la durée doivent être positives.");
+            }
             lignesBrouillon.add(new PrescriptionSaisieDTO(medicament.id(),
-                    txtPosologie.getText().trim(), quantite, duree, txtInstructions.getText().trim()));
+                    posologie, quantite, duree, txtInstructions.getText().trim()));
             lignesModel.setLignes(lignesBrouillon, medicaments);
             txtPosologie.setText("");
             txtQuantite.setText("1");
             txtDuree.setText("1");
             txtInstructions.setText("");
+            return true;
         } catch (NumberFormatException ex) {
-            afficherErreur("Saisie invalide", "La quantité et la durée doivent être des nombres entiers.");
+            if (afficherErreurSiEchec) {
+                afficherErreur("Saisie invalide", "La quantité et la durée doivent être des nombres entiers.");
+            }
+            return false;
         } catch (RuntimeException ex) {
-            afficherErreur("Impossible d'ajouter la ligne", ex.getMessage());
+            if (afficherErreurSiEchec) {
+                afficherErreur("Impossible d'ajouter la ligne", ex.getMessage());
+            }
+            return false;
         }
     }
 
@@ -262,6 +281,12 @@ public final class OrdonnanceDialog extends JDialog {
 
     private void enregistrer() {
         try {
+            if ((lignesBrouillon.isEmpty() || !txtPosologie.getText().isBlank())
+                    && cmbMedicament.getSelectedItem() != null) {
+                if (!ajouterLigneInterne(true)) {
+                    return;
+                }
+            }
             LocalDate date = txtDate.getText().isBlank()
                     ? null : LocalDate.parse(txtDate.getText().trim(),
                     java.time.format.DateTimeFormatter.ofPattern("dd/MM/uuuu")

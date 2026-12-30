@@ -32,7 +32,8 @@ import java.util.Set;
 public class RendezVousServiceImpl implements RendezVousService {
 
     private static final Set<String> STATUTS_AUTORISES = Set.of(
-            "PLANIFIE", "CONFIRME", "EN_ATTENTE", "APPELE", "EN_CONSULTATION", "CLOTURE", "ANNULE", "TERMINE");
+            "PLANIFIE", "CONFIRME", "EN_ATTENTE", "APPELE", "EN_CONSULTATION",
+            "ATTENTE_PAIEMENT", "CLOTURE", "ANNULE", "TERMINE");
 
     private final RendezVousRepository repository;
 
@@ -64,6 +65,7 @@ public class RendezVousServiceImpl implements RendezVousService {
                 }
                 rdv.setCreePar(utilisateurId != null ? utilisateurId : utilisateurConnecteId());
                 repository.inserer(cn, rdv);
+                notifierCreationRdv(cn, rdv);
 
                 cn.commit();
                 return rdv;
@@ -119,7 +121,12 @@ public class RendezVousServiceImpl implements RendezVousService {
             throw new ValidationException("Statut de rendez-vous non autorisé : " + statutNormalise);
         }
         try (Connection cn = ouvrirConnexion()) {
+            var existant = repository.trouverParId(cn, rdvId);
             repository.mettreAJourStatut(cn, rdvId, statutNormalise);
+            if (existant.isPresent() && ("ANNULE".equals(statutNormalise) || "CONFIRME".equals(statutNormalise))) {
+                String objet = "ANNULE".equals(statutNormalise) ? "Rendez-vous annulé" : "Rendez-vous confirmé";
+                notifierEvenementRdv(cn, existant.get(), objet, utilisateurConnecteId());
+            }
         } catch (SQLException e) {
             throw new DatabaseException("Erreur lors du changement de statut.", e);
         }
@@ -206,10 +213,10 @@ public class RendezVousServiceImpl implements RendezVousService {
                 }
 
                 repository.deplacer(cn, rdvId, nouveauDebut, nouvelleFin, utilisateurConnecteId());
-                cn.commit();
-
                 existant.setDebut(nouveauDebut);
                 existant.setFin(nouvelleFin);
+                notifierEvenementRdv(cn, existant, "Rendez-vous déplacé", utilisateurConnecteId());
+                cn.commit();
                 return existant;
             } catch (SQLException e) {
                 annuler(cn);
@@ -243,10 +250,16 @@ public class RendezVousServiceImpl implements RendezVousService {
             List<RendezVousRow> rdvExistants = repository.rechercherParPeriode(cn, medecinId, date, date);
             LocalTime heureDebut = LocalTime.of(8, 0);
             LocalTime heureFin = LocalTime.of(18, 0);
+            LocalDateTime maintenant = LocalDateTime.now();
 
             while (heureDebut.isBefore(heureFin)) {
                 LocalDateTime debutCreneau = LocalDateTime.of(date, heureDebut);
                 LocalDateTime finCreneau = debutCreneau.plusMinutes(30);
+
+                if (date.equals(maintenant.toLocalDate()) && debutCreneau.isBefore(maintenant)) {
+                    heureDebut = heureDebut.plusMinutes(30);
+                    continue;
+                }
 
                 boolean estOccupe = false;
                 for (RendezVousRow rdv : rdvExistants) {
@@ -332,6 +345,56 @@ public class RendezVousServiceImpl implements RendezVousService {
 
     protected Connection ouvrirConnexion() throws SQLException {
         return JdbcConnectionFactory.getConnection();
+    }
+
+    private void notifierCreationRdv(Connection cn, RendezVous rdv) {
+        notifierEvenementRdv(cn, rdv, "Nouveau rendez-vous planifié", rdv == null ? null : rdv.getCreePar());
+    }
+
+    private void notifierEvenementRdv(Connection cn, RendezVous rdv, String objet, Long auteurId) {
+        if (rdv == null || rdv.getMedecinId() == null) {
+            return;
+        }
+        try {
+            var notifRepo = new ma.dentalsoft.repository.impl.jdbc_mysql.JdbcNotificationRepository();
+            var cabRepo = new ma.dentalsoft.repository.impl.jdbc_mysql.JdbcCabinetRepository();
+            String dateTxt = rdv.getDebut() == null ? ""
+                    : java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy 'à' HH:mm").format(rdv.getDebut());
+            String patientTxt = "Dossier #" + rdv.getDossierId();
+            try (var ps = cn.prepareStatement("""
+                    SELECT CONCAT(p.prenom, ' ', p.nom)
+                    FROM dossier_medical d JOIN patient p ON p.id = d.patient_id
+                    WHERE d.id = ?
+                    """)) {
+                ps.setLong(1, rdv.getDossierId());
+                try (var rs = ps.executeQuery()) {
+                    if (rs.next() && rs.getString(1) != null && !rs.getString(1).isBlank()) {
+                        patientTxt = rs.getString(1).trim();
+                    }
+                }
+            }
+            String motifTxt = (rdv.getMotif() == null || rdv.getMotif().isBlank())
+                    ? "" : " — Motif : " + rdv.getMotif().trim();
+            String message = objet + " pour " + patientTxt + " le " + dateTxt + motifTxt + ".";
+
+            var destinataires = new java.util.LinkedHashSet<Long>();
+            destinataires.add(rdv.getMedecinId());
+            destinataires.addAll(cabRepo.listerSecretairesDuMedecin(cn, rdv.getMedecinId()));
+            for (Long destId : destinataires) {
+                var notif = new ma.dentalsoft.domain.Notification(
+                        destId,
+                        objet,
+                        message,
+                        "RDV",
+                        "NORMALE",
+                        LocalDateTime.now(),
+                        null);
+                notif.setCreePar(auteurId);
+                notifRepo.inserer(cn, notif);
+            }
+        } catch (SQLException ignored) {
+            // Ne jamais bloquer une opération RDV si la notification échoue
+        }
     }
 
     private void exigerPermission(Permission permission) {

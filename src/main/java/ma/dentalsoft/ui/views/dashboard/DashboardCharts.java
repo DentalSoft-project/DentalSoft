@@ -65,42 +65,55 @@ public final class DashboardCharts {
         USER_PLUS, REPORT, SETTINGS, FOLDER, CHART, TOOTH
     }
 
-    /** Carte KPI inspirée des maquettes : icône circulaire pastel, chiffre fort, libellé et badge ↑. */
+    /** Carte KPI inspirée des maquettes : icône circulaire pastel, libellé, chiffre fort adaptatif et badge ↑. */
     public static final class KpiCard extends CardPanel {
         private final JLabel lblValeur;
         private final JLabel lblTrend;
 
         public KpiCard(IconKind icon, String libelle, String valeurInit, String trendInit) {
-            super(new BorderLayout(14, 0), 16, 16);
+            super(new BorderLayout(10, 0), 12, 16);
 
-            JLabel badgeIcone = new JLabel(new CircleIcon(icon, 44, SOFT_BLUE_BG, NAVY));
-            badgeIcone.setPreferredSize(new Dimension(46, 46));
+            JLabel badgeIcone = new JLabel(new CircleIcon(icon, 38, SOFT_BLUE_BG, NAVY));
+            badgeIcone.setPreferredSize(new Dimension(40, 40));
+            badgeIcone.setVerticalAlignment(SwingConstants.CENTER);
             add(badgeIcone, BorderLayout.WEST);
 
-            JPanel centre = new JPanel(new BorderLayout(8, 2));
+            JPanel centre = new JPanel();
             centre.setOpaque(false);
-
-            JPanel ligneHaut = new JPanel(new BorderLayout(8, 0));
-            ligneHaut.setOpaque(false);
-            lblValeur = new JLabel(valeurInit);
-            lblValeur.setFont(new Font(UiTypography.body().getFamily(), Font.BOLD, 24));
-            lblValeur.setForeground(NAVY);
-
-            lblTrend = new JLabel(trendInit == null || trendInit.isBlank() ? "" : "↑ " + trendInit);
-            lblTrend.setFont(UiTypography.bold(11));
-            lblTrend.setForeground(TEAL);
-            lblTrend.setHorizontalAlignment(SwingConstants.RIGHT);
-
-            ligneHaut.add(lblValeur, BorderLayout.WEST);
-            ligneHaut.add(lblTrend, BorderLayout.EAST);
+            centre.setLayout(new BoxLayout(centre, BoxLayout.Y_AXIS));
 
             JLabel lblTitre = new JLabel(libelle);
             lblTitre.setFont(UiTypography.caption());
             lblTitre.setForeground(UiColors.SECONDARY);
+            lblTitre.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-            centre.add(ligneHaut, BorderLayout.NORTH);
-            centre.add(lblTitre, BorderLayout.SOUTH);
+            String texteInit = valeurInit == null ? "0" : valeurInit;
+            lblValeur = new JLabel(texteInit);
+            lblValeur.setForeground(NAVY);
+            lblValeur.setAlignmentX(Component.LEFT_ALIGNMENT);
+            ajusterPoliceValeur(texteInit);
+
+            lblTrend = new JLabel();
+            lblTrend.setFont(UiTypography.bold(11));
+            lblTrend.setForeground(TEAL);
+            lblTrend.setAlignmentX(Component.LEFT_ALIGNMENT);
+            appliquerTrend(trendInit);
+
+            centre.add(Box.createVerticalGlue());
+            centre.add(lblTitre);
+            centre.add(Box.createVerticalStrut(2));
+            centre.add(lblValeur);
+            centre.add(Box.createVerticalStrut(2));
+            centre.add(lblTrend);
+            centre.add(Box.createVerticalGlue());
             add(centre, BorderLayout.CENTER);
+        }
+
+        private void ajusterPoliceValeur(String texte) {
+            int len = texte == null ? 0 : texte.length();
+            int size = len >= 11 ? 16 : (len >= 8 ? 18 : 22);
+            lblValeur.setFont(new Font(UiTypography.body().getFamily(), Font.BOLD, size));
+            lblValeur.setToolTipText(texte);
         }
 
         private javax.swing.Timer animTimer;
@@ -114,7 +127,9 @@ public final class DashboardCharts {
             final long cible = valeur;
             if (depart == cible || !isShowing()) {
                 valeurCourante = cible;
-                lblValeur.setText(String.valueOf(cible));
+                String s = String.valueOf(cible);
+                lblValeur.setText(s);
+                ajusterPoliceValeur(s);
             } else {
                 final int steps = 14; // ~280 ms à 20 ms par frame (non bloquant sur EDT)
                 final int[] frame = {0};
@@ -123,10 +138,14 @@ public final class DashboardCharts {
                     double t = Math.min(1.0, frame[0] / (double) steps);
                     double eased = 1.0 - Math.pow(1.0 - t, 3);
                     long v = Math.round(depart + (cible - depart) * eased);
-                    lblValeur.setText(String.valueOf(v));
+                    String s = String.valueOf(v);
+                    lblValeur.setText(s);
+                    ajusterPoliceValeur(s);
                     if (frame[0] >= steps) {
                         valeurCourante = cible;
-                        lblValeur.setText(String.valueOf(cible));
+                        String f = String.valueOf(cible);
+                        lblValeur.setText(f);
+                        ajusterPoliceValeur(f);
                         ((javax.swing.Timer) e.getSource()).stop();
                     }
                 });
@@ -139,17 +158,21 @@ public final class DashboardCharts {
             if (animTimer != null && animTimer.isRunning()) {
                 animTimer.stop();
             }
-            lblValeur.setText(valeurTexte == null ? "0" : valeurTexte);
+            String s = valeurTexte == null ? "0" : valeurTexte;
+            lblValeur.setText(s);
+            ajusterPoliceValeur(s);
             appliquerTrend(trend);
         }
 
         private void appliquerTrend(String trend) {
             if (trend == null || trend.isBlank()) {
                 lblTrend.setText("");
+                lblTrend.setVisible(false);
             } else {
                 boolean negatif = trend.startsWith("-");
                 lblTrend.setText((negatif ? "↓ " : "↑ ") + trend);
                 lblTrend.setForeground(negatif ? UiColors.DANGER : TEAL);
+                lblTrend.setVisible(true);
             }
         }
     }
@@ -171,7 +194,8 @@ public final class DashboardCharts {
         if (texteLien != null && actionLien != null) {
             JButton lien = new JButton(texteLien + " →");
             lien.setFont(UiTypography.bold(12));
-            lien.setForeground(new Color(0x2563EB));
+            lien.setForeground(ma.dentalsoft.ui.theme.UiTheme.isDarkMode()
+                    ? new Color(0x60A5FA) : new Color(0x1D4ED8));
             lien.setBorderPainted(false);
             lien.setContentAreaFilled(false);
             lien.setFocusPainted(false);
@@ -199,6 +223,7 @@ public final class DashboardCharts {
             }
         };
         lbl.setOpaque(false);
+        lbl.putClientProperty(ma.dentalsoft.ui.theme.UiTheme.KEY_THEME_SKIP, Boolean.TRUE);
         lbl.setForeground(fg);
         lbl.setFont(UiTypography.bold(11));
         lbl.setBorder(BorderFactory.createEmptyBorder(4, 10, 4, 10));
@@ -244,7 +269,10 @@ public final class DashboardCharts {
                 Graphics2D g2 = (Graphics2D) g.create();
                 try {
                     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    g2.setColor(hover ? TILE_HOVER : TILE_BG);
+                    boolean dark = ma.dentalsoft.ui.theme.UiTheme.isDarkMode();
+                    g2.setColor(dark
+                            ? (hover ? new Color(0x253349) : new Color(0x1C2536))
+                            : (hover ? TILE_HOVER : TILE_BG));
                     g2.fill(new RoundRectangle2D.Float(0, 0, getWidth(), getHeight(), 14, 14));
                 } finally {
                     g2.dispose();
@@ -298,6 +326,11 @@ public final class DashboardCharts {
                 int chartW = Math.max(40, w - leftPad - rightPad);
                 int chartH = Math.max(40, h - topPad - bottomPad);
 
+                boolean dark = ma.dentalsoft.ui.theme.UiTheme.isDarkMode();
+                Color txtLegend = dark ? ma.dentalsoft.ui.theme.UiTheme.DARK_TEXT : UiColors.TEXT;
+                Color txtAxis = dark ? ma.dentalsoft.ui.theme.UiTheme.DARK_TEXT_MUTED : UiColors.SECONDARY;
+                Color gridLine = dark ? ma.dentalsoft.ui.theme.UiTheme.DARK_BORDER : new Color(0xE8EEF5);
+
                 // Légende en haut à droite
                 if (showLegend && !series.isEmpty()) {
                     g2.setFont(UiTypography.caption());
@@ -311,7 +344,7 @@ public final class DashboardCharts {
                     for (Series s : series) {
                         g2.setColor(s.color());
                         g2.fillOval(lx, ly - 8, 9, 9);
-                        g2.setColor(UiColors.TEXT);
+                        g2.setColor(txtLegend);
                         g2.drawString(s.label(), lx + 13, ly);
                         lx += 16 + fm.stringWidth(s.label()) + 16;
                     }
@@ -333,10 +366,10 @@ public final class DashboardCharts {
                 for (int i = 0; i <= steps; i++) {
                     int y = topPad + (int) Math.round((chartH * i) / (double) steps);
                     int val = niceMax - (int) Math.round((niceMax * i) / (double) steps);
-                    g2.setColor(new Color(0xE8EEF5));
+                    g2.setColor(gridLine);
                     g2.setStroke(new BasicStroke(1f));
                     g2.drawLine(leftPad, y, leftPad + chartW, y);
-                    g2.setColor(UiColors.SECONDARY);
+                    g2.setColor(txtAxis);
                     String txt = String.valueOf(val);
                     FontMetrics fm = g2.getFontMetrics();
                     g2.drawString(txt, leftPad - fm.stringWidth(txt) - 8, y + 4);
@@ -346,7 +379,7 @@ public final class DashboardCharts {
                 int n = xLabels.size();
                 if (n > 0) {
                     FontMetrics fm = g2.getFontMetrics();
-                    g2.setColor(UiColors.SECONDARY);
+                    g2.setColor(txtAxis);
                     for (int i = 0; i < n; i++) {
                         double x = n == 1 ? leftPad + chartW / 2.0 : leftPad + (chartW * i) / (double) (n - 1);
                         String lbl = xLabels.get(i);
@@ -534,14 +567,15 @@ public final class DashboardCharts {
                     }
 
                     // Texte au centre
+                    boolean dark = ma.dentalsoft.ui.theme.UiTheme.isDarkMode();
                     String totalStr = String.valueOf(total);
                     g2.setFont(new Font(UiTypography.body().getFamily(), Font.BOLD, 20));
-                    g2.setColor(NAVY);
+                    g2.setColor(dark ? ma.dentalsoft.ui.theme.UiTheme.DARK_TEXT : NAVY);
                     FontMetrics fm1 = g2.getFontMetrics();
                     g2.drawString(totalStr, (getWidth() - fm1.stringWidth(totalStr)) / 2, getHeight() / 2 + 2);
 
                     g2.setFont(UiTypography.caption());
-                    g2.setColor(UiColors.SECONDARY);
+                    g2.setColor(dark ? ma.dentalsoft.ui.theme.UiTheme.DARK_TEXT_MUTED : UiColors.SECONDARY);
                     FontMetrics fm2 = g2.getFontMetrics();
                     g2.drawString(subtitle, (getWidth() - fm2.stringWidth(subtitle)) / 2, getHeight() / 2 + 18);
                 } finally {

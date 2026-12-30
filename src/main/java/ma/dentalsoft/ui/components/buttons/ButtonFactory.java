@@ -18,7 +18,7 @@ import java.util.Objects;
  */
 public final class ButtonFactory {
 
-    private static final int MINIMUM_HEIGHT = 36;
+    private static final int MINIMUM_HEIGHT = 38;
 
     private ButtonFactory() {
         throw new AssertionError("Utility class");
@@ -37,7 +37,7 @@ public final class ButtonFactory {
                 UiTypography.bold(UiTypography.LABEL_SIZE)
         );
 
-        button.setMargin(new Insets(8, 14, 8, 14));
+        button.setMargin(new Insets(8, 18, 8, 18));
 
         button.setCursor(
                 Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)

@@ -1,9 +1,11 @@
 package ma.dentalsoft.service.impl;
 
 import ma.dentalsoft.domain.Acte;
+import ma.dentalsoft.domain.Permission;
 import ma.dentalsoft.repository.api.ActeRepository;
 import ma.dentalsoft.service.api.ActeService;
 import ma.dentalsoft.service.api.JournalAuditService;
+import ma.dentalsoft.session.SessionManager;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -22,11 +24,13 @@ public class ActeServiceImpl implements ActeService {
 
     @Override
     public List<Acte> lister() {
+        SessionManager.getInstance().exiger(Permission.REFERENTIELS_CONSULTER);
         return repo.findAll();
     }
 
     @Override
     public void ajouter(Acte acte, Long userId) {
+        SessionManager.getInstance().exiger(Permission.REFERENTIELS_CREER);
         valider(acte);
         acte.setCreePar(userId);
         repo.save(acte);
@@ -35,6 +39,7 @@ public class ActeServiceImpl implements ActeService {
 
     @Override
     public void modifier(Acte acte, Long userId) {
+        SessionManager.getInstance().exiger(Permission.REFERENTIELS_MODIFIER);
         if (acte.getId() == null) throw new IllegalArgumentException("Acte sans identifiant.");
         valider(acte);
         acte.setModifiePar(userId);
@@ -44,6 +49,7 @@ public class ActeServiceImpl implements ActeService {
 
     @Override
     public void supprimer(Long id, Long userId) {
+        SessionManager.getInstance().exiger(Permission.REFERENTIELS_SUPPRIMER);
         Acte acte = repo.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Acte introuvable (id=" + id + ")."));
         // Un acte référencé par une intervention est protégé par fk_intervention_acte (RESTRICT) :

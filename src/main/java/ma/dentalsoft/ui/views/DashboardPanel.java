@@ -184,7 +184,7 @@ public class DashboardPanel extends JPanel {
         String sousTitre;
         if (session.aLeRole(Role.ADMIN)) {
             salut = "Bonjour Administrateur !";
-            sousTitre = "Voici un aperçu général de votre cabinet dentaire";
+            sousTitre = "Voici un aperçu global de tous vos cabinets dentaires";
         } else if (session.aLeRole(Role.MEDECIN)) {
             String nom = u == null ? "Médecin" : (u instanceof Medecin ? u.getNomComplet() : u.getPrenom());
             salut = "Bonjour Dr. " + nom + " !";
@@ -250,7 +250,7 @@ public class DashboardPanel extends JPanel {
         kpis.add(admKpiRdv);
         kpis.add(admKpiMedecins);
         kpis.add(admKpiConsults);
-        kpis.setMaximumSize(new Dimension(Integer.MAX_VALUE, 92));
+        kpis.setMaximumSize(new Dimension(Integer.MAX_VALUE, 108));
         root.add(kpis);
         root.add(Box.createVerticalStrut(16));
 
@@ -324,7 +324,7 @@ public class DashboardPanel extends JPanel {
         JPanel grilleActions = new JPanel(new GridLayout(2, 2, 10, 10));
         grilleActions.setOpaque(false);
         grilleActions.add(DashboardCharts.quickActionTile(IconKind.USER_PLUS, "Ajouter un utilisateur", () -> naviguer("UTILISATEURS")));
-        grilleActions.add(DashboardCharts.quickActionTile(IconKind.DOCTOR, "Gérer les médecins", () -> naviguer("MEDECINS")));
+        grilleActions.add(DashboardCharts.quickActionTile(IconKind.DOCTOR, "Cabinets & équipes", () -> naviguer("CABINETS")));
         grilleActions.add(DashboardCharts.quickActionTile(IconKind.REPORT, "Consulter les rapports", () -> naviguer("RAPPORTS")));
         grilleActions.add(DashboardCharts.quickActionTile(IconKind.SETTINGS, "Paramètres système", () -> naviguer("PARAMETRES")));
         carteActions.add(grilleActions, BorderLayout.CENTER);
@@ -345,9 +345,9 @@ public class DashboardPanel extends JPanel {
             @Override public boolean isCellEditable(int row, int col) { return false; }
         };
         javax.swing.JTable tblCabinets = new javax.swing.JTable(admCabinetsModel);
-        tblCabinets.setRowHeight(30);
+        ma.dentalsoft.ui.components.tables.TableStyler.applyTo(tblCabinets);
         JScrollPane spCab = new JScrollPane(tblCabinets);
-        spCab.setPreferredSize(new Dimension(400, 120));
+        spCab.setPreferredSize(new Dimension(400, 150));
         carteCabinets.add(spCab, BorderLayout.CENTER);
         root.add(carteCabinets);
         return root;
@@ -375,7 +375,7 @@ public class DashboardPanel extends JPanel {
         kpis.add(medKpiConsults);
         kpis.add(medKpiRdv);
         kpis.add(medKpiOrdonnances);
-        kpis.setMaximumSize(new Dimension(Integer.MAX_VALUE, 92));
+        kpis.setMaximumSize(new Dimension(Integer.MAX_VALUE, 108));
         root.add(kpis);
         root.add(Box.createVerticalStrut(16));
 
@@ -472,7 +472,7 @@ public class DashboardPanel extends JPanel {
         kpis.add(secKpiConsults);
         kpis.add(secKpiOrdonnances);
         kpis.add(secKpiHeures);
-        kpis.setMaximumSize(new Dimension(Integer.MAX_VALUE, 92));
+        kpis.setMaximumSize(new Dimension(Integer.MAX_VALUE, 108));
         root.add(kpis);
         root.add(Box.createVerticalStrut(16));
 
@@ -566,7 +566,9 @@ public class DashboardPanel extends JPanel {
                 if (notificationController != null) {
                     try {
                         loadedNotifs = notificationController.listerMesNotifications(false);
-                    } catch (Exception ignored) {
+                    } catch (Exception ex) {
+                        java.util.logging.Logger.getLogger(DashboardPanel.class.getName())
+                                .log(java.util.logging.Level.WARNING, "Impossible de charger les notifications", ex);
                         loadedNotifs = List.of();
                     }
                 }
@@ -593,6 +595,12 @@ public class DashboardPanel extends JPanel {
                         appliquerMedecin(d);
                     } else if (res instanceof SecretaireDashboardData d) {
                         appliquerSecretaire(d);
+                    }
+                    if (ma.dentalsoft.ui.theme.UiTheme.isDarkMode()) {
+                        ma.dentalsoft.ui.theme.UiTheme.applyThemeToTree(DashboardPanel.this);
+                    }
+                    if (ma.dentalsoft.ui.i18n.I18nManager.getLangue() != ma.dentalsoft.ui.i18n.I18nManager.Langue.FR) {
+                        ma.dentalsoft.ui.i18n.I18nManager.translateTree(DashboardPanel.this);
                     }
                 } catch (InterruptedException ex) {
                     Thread.currentThread().interrupt();
@@ -950,6 +958,10 @@ public class DashboardPanel extends JPanel {
     }
 
     private void afficherNotifications() {
+        if (navigationCallback != null) {
+            naviguer("MESSAGES");
+            return;
+        }
         if (notifications.isEmpty()) {
             JOptionPane.showMessageDialog(this, "Aucune notification pour le moment.",
                     "Mes notifications", JOptionPane.INFORMATION_MESSAGE);

@@ -157,15 +157,15 @@ public class ConsultationPanel extends JPanel {
         btnCertificat.setEnabled(false);
         btnCertificat.addActionListener(event -> ouvrirCertificats());
 
-        JPanel droite = new JPanel(new FlowLayout(FlowLayout.RIGHT, 5, 2));
+        JPanel droite = new JPanel(new ma.dentalsoft.ui.components.WrapLayout(FlowLayout.LEFT, 6, 4));
         droite.setOpaque(false);
         for (JButton b : new JButton[]{btnSuspendre, btnReprendre, btnTerminer, btnAnnuler, btnHistorique, btnOrdonnance, btnCertificat}) {
             b.setBorder(BorderFactory.createEmptyBorder(5, 11, 5, 11));
             droite.add(b);
         }
 
-        header.add(gauche, BorderLayout.WEST);
-        header.add(droite, BorderLayout.EAST);
+        header.add(gauche, BorderLayout.NORTH);
+        header.add(droite, BorderLayout.CENTER);
         return header;
     }
 
@@ -178,15 +178,14 @@ public class ConsultationPanel extends JPanel {
         lblTotal = new JLabel(ma.dentalsoft.shared.formatting.DisplayFormats.formatAmount(BigDecimal.ZERO));
 
         // Partie supérieure : Schéma dentaire interactif (gauche 50%) + Détails du soin (droite 50%)
-        // Immédiatement visible SANS scroller !
-        CardPanel carteSchema = new CardPanel(new BorderLayout(0, 4), 14, 10);
-        JPanel enteteSchema = new JPanel(new BorderLayout(6, 0));
+        CardPanel carteSchema = new CardPanel(new BorderLayout(0, 6), 14, 10);
+        JPanel enteteSchema = new JPanel(new BorderLayout(0, 4));
         enteteSchema.setOpaque(false);
         JLabel titreSchema = new JLabel("Schéma dentaire (clic = sélection multiple)");
         titreSchema.setFont(UiTypography.bold(13));
         titreSchema.setForeground(new Color(0x0F3559));
 
-        JPanel raccourcisDents = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
+        JPanel raccourcisDents = new JPanel(new ma.dentalsoft.ui.components.WrapLayout(FlowLayout.LEFT, 4, 2));
         raccourcisDents.setOpaque(false);
         JButton btnSup = new ma.dentalsoft.ui.components.PillButton("Arcade sup.", ma.dentalsoft.ui.components.PillButton.Style.OUTLINED);
         JButton btnInf = new ma.dentalsoft.ui.components.PillButton("Arcade inf.", ma.dentalsoft.ui.components.PillButton.Style.OUTLINED);
@@ -197,8 +196,8 @@ public class ConsultationPanel extends JPanel {
             b.setBorder(BorderFactory.createEmptyBorder(3, 8, 3, 8));
             raccourcisDents.add(b);
         }
-        enteteSchema.add(titreSchema, BorderLayout.WEST);
-        enteteSchema.add(raccourcisDents, BorderLayout.EAST);
+        enteteSchema.add(titreSchema, BorderLayout.NORTH);
+        enteteSchema.add(raccourcisDents, BorderLayout.SOUTH);
 
         schemaDentaire = new ma.dentalsoft.ui.components.SchemaDentairePanel();
         btnSup.addActionListener(e -> schemaDentaire.selectionnerArcadeSup());
@@ -249,26 +248,20 @@ public class ConsultationPanel extends JPanel {
         droite.insets = new Insets(0, 0, 0, 0);
         hautTravail.add(formulaire, droite);
 
-        hautTravail.setPreferredSize(new Dimension(900, 345));
-        hautTravail.setMinimumSize(new Dimension(700, 320));
+        hautTravail.setPreferredSize(new Dimension(0, 385));
 
         // Partie inférieure : Historique des soins / Interventions + Radio panoramique
         CardPanel recapitulatif = creerRecapitulatif();
-        recapitulatif.setPreferredSize(new Dimension(900, 220));
-        recapitulatif.setMinimumSize(new Dimension(700, 190));
+        recapitulatif.setPreferredSize(new Dimension(0, 260));
 
-        // Empilage vertical dans un JScrollPane fluide : JAMAIS d'écrasement du schéma dentaire ni du formulaire !
-        JPanel pile = new JPanel(new BorderLayout(0, 12));
+        // Empilage vertical adaptatif dans un ScrollablePagePanel (suit la largeur du viewport)
+        JPanel pile = new ma.dentalsoft.ui.components.ScrollablePagePanel(new BorderLayout(0, 12));
         pile.setOpaque(false);
         pile.add(hautTravail, BorderLayout.NORTH);
         pile.add(recapitulatif, BorderLayout.CENTER);
 
-        JScrollPane scrollGlobal = new JScrollPane(pile);
-        scrollGlobal.setBorder(BorderFactory.createEmptyBorder());
-        scrollGlobal.setOpaque(false);
+        JScrollPane scrollGlobal = ma.dentalsoft.ui.components.ScrollablePagePanel.wrap(pile);
         scrollGlobal.getViewport().setOpaque(false);
-        scrollGlobal.getVerticalScrollBar().setUnitIncrement(18);
-        scrollGlobal.setHorizontalScrollBarPolicy(javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
 
         contenu.add(scrollGlobal, BorderLayout.CENTER);
         return contenu;
@@ -343,7 +336,7 @@ public class ConsultationPanel extends JPanel {
         txtDent = new JTextField("16");
         txtQuantite = new JTextField("1");
         txtPrix = new JTextField();
-        txtPrix.setEditable(false);
+        txtPrix.setToolTipText("Prix appliqué à cette intervention (modifiable sans affecter le catalogue)");
         txtObservation = new JTextArea(2, 20);
         txtObservation.setLineWrap(true);
         txtObservation.setWrapStyleWord(true);
@@ -412,9 +405,23 @@ public class ConsultationPanel extends JPanel {
         new SwingWorker<ConsultationData, Void>() {
             @Override
             protected ConsultationData doInBackground() throws Exception {
-                Consultation consultation = consultationId == null
-                        ? service.demarrerConsultation(dossierId, medecinId, rdvId)
-                        : service.trouverConsultation(consultationId);
+                Consultation consultation;
+                if (consultationId != null) {
+                    consultation = service.trouverConsultation(consultationId);
+                } else {
+                    Consultation existante = null;
+                    if (dossierId != null && rdvId != null) {
+                        for (Consultation c : service.listerConsultationsDossier(dossierId)) {
+                            if (rdvId.equals(c.getRdvId()) && !"ANNULEE".equals(c.getStatut())) {
+                                existante = c;
+                                break;
+                            }
+                        }
+                    }
+                    consultation = existante != null
+                            ? existante
+                            : service.demarrerConsultation(dossierId, medecinId, rdvId);
+                }
                 return chargerDonneesConsultation(consultation.getId(), consultation);
             }
 
@@ -509,6 +516,7 @@ public class ConsultationPanel extends JPanel {
             cmbActe.setEnabled(!enCours && consultationEnCours);
             txtDent.setEnabled(!enCours && consultationEnCours);
             txtQuantite.setEnabled(!enCours && consultationEnCours);
+            txtPrix.setEnabled(!enCours && consultationEnCours);
             txtObservation.setEnabled(!enCours && (consultationEnCours || consultationSuspendue));
         }
         actualiserBoutonsIntervention();
@@ -621,6 +629,11 @@ public class ConsultationPanel extends JPanel {
         }
         JTextField champDent = new JTextField(selection.getDent() == null ? "" : selection.getDent(), 16);
         JTextField champQte = new JTextField(String.valueOf(selection.getQuantite()), 8);
+        JTextField champPrix = new JTextField(
+                selection.getPrixUnitaire() == null
+                        ? ""
+                        : selection.getPrixUnitaire().setScale(2, java.math.RoundingMode.HALF_UP).toPlainString(),
+                10);
         JPanel form = new JPanel(new GridBagLayout());
         GridBagConstraints g = new GridBagConstraints();
         g.insets = new Insets(4, 4, 4, 4);
@@ -631,6 +644,8 @@ public class ConsultationPanel extends JPanel {
         g.gridx = 1; form.add(champDent, g);
         g.gridx = 0; g.gridy = 2; form.add(new JLabel("Quantité :"), g);
         g.gridx = 1; form.add(champQte, g);
+        g.gridx = 0; g.gridy = 3; form.add(new JLabel("Prix appliqué (MAD) :"), g);
+        g.gridx = 1; form.add(champPrix, g);
 
         int choix = JOptionPane.showConfirmDialog(
                 this, form, "Modifier l'intervention", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
@@ -639,16 +654,17 @@ public class ConsultationPanel extends JPanel {
         }
         try {
             int nouvelleQte = Integer.parseInt(champQte.getText().trim());
+            BigDecimal nouveauPrix = new BigDecimal(champPrix.getText().trim().replace(',', '.'));
             String nouvelleDent = champDent.getText().trim();
             Long consultationId = consultationCourante.getId();
             Long interventionId = selection.getId();
             executerMutation("Modification impossible",
                     () -> service.modifierIntervention(
                             consultationId, interventionId,
-                            nouvelleDent.isEmpty() ? null : nouvelleDent, nouvelleQte),
+                            nouvelleDent.isEmpty() ? null : nouvelleDent, nouvelleQte, nouveauPrix),
                     null);
         } catch (NumberFormatException ex) {
-            afficherErreur("Quantité invalide", "Veuillez saisir un entier positif.");
+            afficherErreur("Saisie invalide", "Veuillez saisir une quantité entière positive et un prix numérique valide.");
         }
     }
 
@@ -684,19 +700,24 @@ public class ConsultationPanel extends JPanel {
             }
             String dent = txtDent.getText().trim();
             int quantite = Integer.parseInt(txtQuantite.getText().trim());
+            String textePrix = txtPrix.getText() == null ? "" : txtPrix.getText().trim().replace(',', '.');
+            BigDecimal prixApplique = textePrix.isEmpty()
+                    ? acte.getPrix()
+                    : new BigDecimal(textePrix);
 
             Long consultationId = consultationCourante.getId();
             Long acteId = acte.getId();
             executerMutation("Impossible d'ajouter l'acte",
                     () -> service.ajouterIntervention(consultationId, acteId,
-                            dent.isEmpty() ? null : dent, quantite),
+                            dent.isEmpty() ? null : dent, quantite, prixApplique),
                     () -> {
                         txtDent.setText("");
                         txtQuantite.setText("1");
+                        actualiserPrixActe();
                         cmbActe.requestFocus();
                     });
         } catch (NumberFormatException ex) {
-            afficherErreur("Quantité invalide", "Veuillez saisir une quantité entière valide.");
+            afficherErreur("Saisie invalide", "Veuillez saisir une quantité entière et un prix numérique valides.");
         } catch (Exception ex) {
             afficherErreur("Impossible d'ajouter l'acte", ex.getMessage());
         }
@@ -706,10 +727,26 @@ public class ConsultationPanel extends JPanel {
         try {
             CatalogueActesDialog dialogue = new CatalogueActesDialog(
                     SwingUtilities.getWindowAncestor(this),
-                    catalogueActesService.getService()
+                    catalogueActesService.getService(),
+                    true
             );
             dialogue.setVisible(true);
-            chargerCatalogueActes();
+            Acte choisi = dialogue.getActeChoisi();
+            if (choisi != null) {
+                for (int i = 0; i < cmbActe.getItemCount(); i++) {
+                    Acte item = cmbActe.getItemAt(i);
+                    if (item != null && choisi.getId().equals(item.getId())) {
+                        cmbActe.setSelectedIndex(i);
+                        break;
+                    }
+                }
+                BigDecimal prixChoisi = dialogue.getPrixAppliqueChoisi();
+                if (prixChoisi != null) {
+                    txtPrix.setText(prixChoisi.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString());
+                }
+                txtPrix.requestFocusInWindow();
+                txtPrix.selectAll();
+            }
         } catch (SQLException ex) {
             afficherErreur("Catalogue indisponible", ex.getMessage());
         }
@@ -805,7 +842,7 @@ public class ConsultationPanel extends JPanel {
         try {
             javax.swing.JFrame frame = new javax.swing.JFrame("DentalSoft - Consultation #" + consultationId);
             frame.setDefaultCloseOperation(javax.swing.JFrame.DISPOSE_ON_CLOSE);
-            frame.setSize(new Dimension(1050, 760));
+            frame.setSize(ma.dentalsoft.ui.theme.UiTheme.fitToScreen(1050, 760));
             frame.setLocationRelativeTo(this);
             frame.setContentPane(new ConsultationPanel(consultationId));
             frame.setVisible(true);
@@ -856,7 +893,9 @@ public class ConsultationPanel extends JPanel {
 
     private void actualiserPrixActe() {
         Acte acte = cmbActe == null ? null : (Acte) cmbActe.getSelectedItem();
-        txtPrix.setText(acte == null ? "" : ma.dentalsoft.shared.formatting.DisplayFormats.formatAmount(acte.getPrix()));
+        txtPrix.setText(acte == null
+                ? ""
+                : acte.getPrix().setScale(2, java.math.RoundingMode.HALF_UP).toPlainString());
     }
 
     private void enregistrerObservation() {
@@ -875,24 +914,9 @@ public class ConsultationPanel extends JPanel {
     }
 
     private void reprendreConsultation() {
-        String rdv = JOptionPane.showInputDialog(
-                this,
-                "Identifiant du prochain rendez-vous :",
-                "Reprendre la consultation",
-                JOptionPane.QUESTION_MESSAGE
-        );
-        if (rdv == null || rdv.isBlank()) {
-            return;
-        }
-
-        try {
-            Long id = consultationCourante.getId();
-            Long prochainRdv = Long.parseLong(rdv.trim());
-            executerMutation("Reprise impossible",
-                    () -> service.reprendreConsultation(id, prochainRdv), null);
-        } catch (NumberFormatException ex) {
-            afficherErreur("RDV invalide", "Veuillez saisir un identifiant numérique.");
-        }
+        Long id = consultationCourante.getId();
+        executerMutation("Reprise impossible",
+                () -> service.reprendreConsultation(id, null), null);
     }
 
     private void terminerConsultation() {
@@ -915,38 +939,44 @@ public class ConsultationPanel extends JPanel {
 
         executerMutation("Impossible de clôturer la consultation", () -> {
             Consultation cloturee = service.terminerConsultation(id);
+            boolean factureNotifiee = false;
+            if (!lignesSnap.isEmpty()) {
+                try {
+                    var u = ma.dentalsoft.session.SessionManager.getInstance().getUtilisateur();
+                    String medNom = u != null ? ("Dr. " + u.getNomComplet()) : "Médecin";
+                    List<ma.dentalsoft.dto.FacturationClotureDTO.LigneCloture> lignes = lignesSnap.stream()
+                            .map(i -> new ma.dentalsoft.dto.FacturationClotureDTO.LigneCloture(
+                                    i.getLibelleActeSnapshot(), i.getQuantite(), i.getPrixUnitaire(), i.getSousTotal()))
+                            .toList();
+                    var dto = new ma.dentalsoft.dto.FacturationClotureDTO(
+                            cloturee.getId(), snap.getDossierId(), snap.getRdvId(), snap.getMedecinId(),
+                            null, medNom, lignes, totalSnap, java.time.LocalDateTime.now());
+                    var factureService = ma.dentalsoft.config.ApplicationContext.getInstance()
+                            .getBean(ma.dentalsoft.service.api.FactureService.class);
+                    if (factureService != null) {
+                        factureService.facturerConsultationCloturee(dto);
+                        factureNotifiee = true;
+                    }
+                } catch (Exception ex) {
+                    java.util.logging.Logger.getLogger(ConsultationPanel.class.getName())
+                            .warning("Facturation automatique à la clôture : " + ex.getMessage());
+                }
+            }
             if (snap.getRdvId() != null) {
                 try {
                     var fileAttenteService = ma.dentalsoft.config.ApplicationContext.getInstance()
                             .getBean(ma.dentalsoft.service.api.FileAttenteService.class);
                     if (fileAttenteService != null) {
-                        if (!lignesSnap.isEmpty()) {
+                        if (!lignesSnap.isEmpty() && totalSnap.signum() > 0 && !factureNotifiee) {
                             fileAttenteService.passerEnAttentePaiement(snap.getRdvId());
-                        } else {
+                        } else if (lignesSnap.isEmpty() || totalSnap.signum() <= 0) {
                             fileAttenteService.cloturerPassage(snap.getRdvId());
                         }
                     }
-                } catch (Exception ignored) {
-                    // Ne pas bloquer la clôture clinique si le passage était déjà clôturé
+                } catch (Exception ex) {
+                    java.util.logging.Logger.getLogger(ConsultationPanel.class.getName())
+                            .warning("Mise à jour statut RDV à la clôture : " + ex.getMessage());
                 }
-            }
-            try {
-                var u = ma.dentalsoft.session.SessionManager.getInstance().getUtilisateur();
-                String medNom = u != null ? ("Dr. " + u.getNomComplet()) : "Médecin";
-                List<ma.dentalsoft.dto.FacturationClotureDTO.LigneCloture> lignes = lignesSnap.stream()
-                        .map(i -> new ma.dentalsoft.dto.FacturationClotureDTO.LigneCloture(
-                                i.getLibelleActeSnapshot(), i.getQuantite(), i.getPrixUnitaire(), i.getSousTotal()))
-                        .toList();
-                var dto = new ma.dentalsoft.dto.FacturationClotureDTO(
-                        cloturee.getId(), snap.getDossierId(), snap.getRdvId(), snap.getMedecinId(),
-                        null, medNom, lignes, totalSnap, java.time.LocalDateTime.now());
-                var factureService = ma.dentalsoft.config.ApplicationContext.getInstance()
-                        .getBean(ma.dentalsoft.service.api.FactureService.class);
-                if (factureService != null && !lignes.isEmpty()) {
-                    factureService.facturerConsultationCloturee(dto);
-                }
-            } catch (Exception ignored) {
-                // La clôture clinique reste validée même si la facture existait déjà
             }
             return cloturee;
         }, () -> ma.dentalsoft.ui.i18n.UiPopups.info(this,
@@ -1007,9 +1037,12 @@ public class ConsultationPanel extends JPanel {
     }
 
     private void actualiserStatut() {
-        String statut = consultationCourante.getStatut();
+        String statut = consultationCourante.getStatut() == null
+                ? ""
+                : consultationCourante.getStatut().trim().toUpperCase(java.util.Locale.ROOT);
         lblConsultation.setText("Consultation #" + consultationCourante.getId());
-        boolean cloturee = "TERMINEE".equals(statut) || "CLOTURE".equals(statut);
+        boolean cloturee = "TERMINEE".equals(statut) || "TERMINE".equals(statut)
+                || "CLOTURE".equals(statut) || "CLOTUREE".equals(statut) || "VALIDEE".equals(statut);
         if (btnOrdonnance != null) btnOrdonnance.setEnabled(cloturee);
         if (btnCertificat != null) btnCertificat.setEnabled(cloturee);
 
@@ -1120,7 +1153,7 @@ public class ConsultationPanel extends JPanel {
 
                 javax.swing.JFrame frame = new javax.swing.JFrame("DentalSoft - Consultation");
                 frame.setDefaultCloseOperation(javax.swing.JFrame.EXIT_ON_CLOSE);
-                frame.setSize(new Dimension(1050, 760));
+                frame.setSize(ma.dentalsoft.ui.theme.UiTheme.fitToScreen(1050, 760));
                 frame.setLocationRelativeTo(null);
                 frame.setContentPane(panel);
                 frame.setVisible(true);

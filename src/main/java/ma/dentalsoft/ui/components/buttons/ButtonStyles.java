@@ -34,8 +34,8 @@ public final class ButtonStyles {
     public static final ButtonStyle SECONDARY = button ->
             applyStyle(
                     button,
-                    UiColors.ACCENT,
-                    UiColors.PRIMARY.darker()
+                    new Color(0x0D8077),
+                    WHITE
             );
 
     public static final ButtonStyle INVERTED = button ->
@@ -45,12 +45,20 @@ public final class ButtonStyles {
                     WHITE
             );
 
-    public static final ButtonStyle OUTLINED = button ->
+    public static final ButtonStyle OUTLINED = button -> {
             applyStyle(
                     button,
                     WHITE,
                     UiColors.PRIMARY
             );
+            @SuppressWarnings("unchecked")
+            Map<String, Object> style = (Map<String, Object>) button.getClientProperty(FlatClientProperties.STYLE);
+            style.put("borderColor", new Color(0xC3D5E7));
+            style.put("hoverBorderColor", new Color(0x14B8A6));
+            style.put("pressedBorderColor", new Color(0x0D8077));
+            style.put("focusedBorderColor", new Color(0x14B8A6));
+            button.putClientProperty(FlatClientProperties.STYLE, style);
+    };
 
     public static final ButtonStyle DANGER = button ->
             applyStyle(
@@ -70,7 +78,7 @@ public final class ButtonStyles {
 
             button.setBackground(background);
             button.setForeground(foreground);
-            button.setOpaque(true);
+            button.setOpaque(false);
 
             Map<String, Object> style = new HashMap<>();
 

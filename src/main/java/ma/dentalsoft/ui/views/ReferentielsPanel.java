@@ -19,29 +19,49 @@ import ma.dentalsoft.service.impl.AntecedentServiceImpl;
 import ma.dentalsoft.service.impl.AssuranceServiceImpl;
 import ma.dentalsoft.service.impl.JournalAuditServiceImpl;
 import ma.dentalsoft.service.impl.MedicamentServiceImpl;
+import ma.dentalsoft.ui.components.ScrollablePagePanel;
+import ma.dentalsoft.ui.theme.UiColors;
 
 import javax.swing.*;
 import java.awt.*;
 import java.util.List;
 
-/** Écran des référentiels : assurances, actes, médicaments, antécédents. */
+/** Écran des référentiels : actes, médicaments, antécédents et assurances. */
 public class ReferentielsPanel extends JPanel {
 
+    private final JTabbedPane onglets = new JTabbedPane();
+
     public ReferentielsPanel() {
-        setLayout(new BorderLayout());
+        setLayout(new BorderLayout(0, 14));
+        setBackground(UiColors.BACKGROUND);
+        setBorder(BorderFactory.createEmptyBorder(16, 20, 20, 20));
+
+        add(ScrollablePagePanel.creerEntetePage(
+                "Référentiels du cabinet",
+                "Catalogue des actes dentaires, médicaments, antécédents et assurances"),
+                BorderLayout.NORTH);
 
         JournalAuditService audit = new JournalAuditServiceImpl(new JdbcJournalAuditRepository());
 
-        JTabbedPane onglets = new JTabbedPane();
-        onglets.addTab("Assurances",
-                new AssurancesPanel(new AssuranceServiceImpl(new JdbcAssuranceRepository(), audit)));
         onglets.addTab("Actes",
                 new ActesPanel(new ActeServiceImpl(new JdbcActeRepository(), audit)));
         onglets.addTab("Médicaments",
                 new MedicamentsPanel(new MedicamentServiceImpl(new JdbcMedicamentRepository(), audit)));
         onglets.addTab("Antécédents",
                 new AntecedentsPanel(new AntecedentServiceImpl(new JdbcAntecedentRepository(), audit)));
+        onglets.addTab("Assurances",
+                new AssurancesPanel(new AssuranceServiceImpl(new JdbcAssuranceRepository(), audit)));
+        onglets.addChangeListener(e -> rafraichir());
+
         add(onglets, BorderLayout.CENTER);
+    }
+
+    /** Rafraîchit l'onglet actuellement sélectionné. */
+    public void rafraichir() {
+        Component selection = onglets.getSelectedComponent();
+        if (selection instanceof AbstractCrudPanel<?> panel) {
+            panel.rafraichir();
+        }
     }
 
     private static String nz(String s) { return s == null ? "" : s; }

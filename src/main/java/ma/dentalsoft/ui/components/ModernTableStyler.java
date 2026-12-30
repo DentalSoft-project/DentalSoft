@@ -60,9 +60,11 @@ public final class ModernTableStyler {
             public Component getTableCellRendererComponent(
                     JTable t, Object val, boolean sel, boolean foc, int r, int c) {
                 JLabel l = (JLabel) super.getTableCellRendererComponent(t, val, sel, foc, r, c);
-                l.setBackground(HEADER_BG);
-                l.setForeground(HEADER_FG);
-                l.setFont(UiTypography.bold(12));
+                boolean dark = ma.dentalsoft.ui.theme.UiTheme.isDarkMode();
+                l.setBackground(dark ? ma.dentalsoft.ui.theme.UiTheme.DARK_SURFACE_ALT : HEADER_BG);
+                l.setForeground(dark ? ma.dentalsoft.ui.theme.UiTheme.DARK_TEXT_MUTED : HEADER_FG);
+                l.setText(val == null ? "" : val.toString().toUpperCase(Locale.ROOT));
+                l.setFont(UiTypography.bold(11));
                 l.setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 12));
                 l.setHorizontalAlignment(SwingConstants.LEFT);
                 l.setOpaque(true);
@@ -85,16 +87,24 @@ public final class ModernTableStyler {
             String text = value == null ? "—" : value.toString();
             String colName = table.getColumnName(column).toLowerCase(Locale.ROOT);
 
+            boolean dark = ma.dentalsoft.ui.theme.UiTheme.isDarkMode();
+            Color rowEven = dark ? ma.dentalsoft.ui.theme.UiTheme.DARK_SURFACE : ROW_EVEN;
+            Color rowOdd = dark ? new Color(0x182130) : ROW_ODD;
+            Color rowSelBg = dark ? ma.dentalsoft.ui.theme.UiTheme.DARK_SELECTION : ROW_SEL_BG;
+            Color rowSelFg = dark ? ma.dentalsoft.ui.theme.UiTheme.DARK_TEXT : ROW_SEL_FG;
+            Color textMain = dark ? ma.dentalsoft.ui.theme.UiTheme.DARK_TEXT : TEXT_MAIN;
+            Color accentText = dark ? new Color(0x60A5FA) : new Color(0x0F3559);
+
             // Colonne Statut -> badge pilule coloré personnalisé
             if (colName.contains("statut") || colName.contains("règlement") || colName.contains("status")) {
-                PillCell pill = new PillCell(text, isSelected ? ROW_SEL_BG : (row % 2 == 0 ? ROW_EVEN : ROW_ODD));
+                PillCell pill = new PillCell(text, isSelected ? rowSelBg : (row % 2 == 0 ? rowEven : rowOdd));
                 return pill;
             }
 
             JLabel l = (JLabel) super.getTableCellRendererComponent(table, text, isSelected, false, row, column);
             l.setOpaque(true);
-            l.setBackground(isSelected ? ROW_SEL_BG : (row % 2 == 0 ? ROW_EVEN : ROW_ODD));
-            l.setForeground(isSelected ? ROW_SEL_FG : TEXT_MAIN);
+            l.setBackground(isSelected ? rowSelBg : (row % 2 == 0 ? rowEven : rowOdd));
+            l.setForeground(isSelected ? rowSelFg : textMain);
             l.setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 12));
 
             boolean isMoney = text.endsWith("DH") || text.endsWith("MAD")
@@ -102,11 +112,11 @@ public final class ModernTableStyler {
                     || colName.contains("total") || colName.contains("payé") || colName.contains("reste");
             if (isMoney) {
                 l.setFont(UiTypography.bold(13));
-                l.setForeground(new Color(0x0F3559));
+                l.setForeground(accentText);
                 l.setHorizontalAlignment(SwingConstants.RIGHT);
             } else if (column == 0) {
                 l.setFont(UiTypography.bold(12));
-                l.setForeground(new Color(0x0F3559));
+                l.setForeground(accentText);
                 l.setHorizontalAlignment(SwingConstants.LEFT);
             } else {
                 l.setFont(UiTypography.body());
@@ -117,8 +127,8 @@ public final class ModernTableStyler {
     }
 
     private static final class PillCell extends JLabel {
-        private final Color pillBg;
-        private final Color pillFg;
+        private Color pillBg;
+        private Color pillFg;
         private final Color cellBg;
 
         PillCell(String rawStatut, Color cellBg) {
@@ -146,11 +156,26 @@ public final class ModernTableStyler {
                 this.pillBg = new Color(0xDBEAFE); this.pillFg = new Color(0x1D4ED8);
                 setText("●  " + formatStatut(rawStatut));
             }
+            if (ma.dentalsoft.ui.theme.UiTheme.isDarkMode()) {
+                // Pastels adoucis sur ardoise : fond teinté sombre, texte éclairci (contraste AA)
+                Color surface = ma.dentalsoft.ui.theme.UiTheme.DARK_SURFACE;
+                Color teinte = pillFg;
+                this.pillBg = melanger(teinte, surface, 0.22f);
+                this.pillFg = melanger(teinte, Color.WHITE, 0.60f);
+            }
             setFont(new Font(UiTypography.body().getFamily(), Font.BOLD, 11));
             setForeground(pillFg);
             setHorizontalAlignment(SwingConstants.CENTER);
             setOpaque(false);
             setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 10));
+        }
+
+        private static Color melanger(Color a, Color b, float ratio) {
+            float inv = 1f - ratio;
+            return new Color(
+                    Math.round(a.getRed() * inv + b.getRed() * ratio),
+                    Math.round(a.getGreen() * inv + b.getGreen() * ratio),
+                    Math.round(a.getBlue() * inv + b.getBlue() * ratio));
         }
 
         private static String formatStatut(String s) {

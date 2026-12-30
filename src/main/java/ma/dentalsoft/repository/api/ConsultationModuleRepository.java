@@ -31,6 +31,12 @@ public interface ConsultationModuleRepository {
         throw new UnsupportedOperationException("Modification d'intervention non supportée.");
     }
 
+    default Intervention modifierIntervention(
+            long consultationId, long interventionId, String dent, int quantite, BigDecimal prixUnitaire)
+            throws SQLException {
+        return modifierIntervention(consultationId, interventionId, dent, quantite);
+    }
+
     default void supprimerIntervention(long consultationId, long interventionId) throws SQLException {
         throw new UnsupportedOperationException("Suppression d'intervention non supportée.");
     }

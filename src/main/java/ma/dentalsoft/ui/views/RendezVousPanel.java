@@ -92,26 +92,19 @@ public class RendezVousPanel extends JPanel {
     }
 
     private void initComponents() {
-        setLayout(new BorderLayout(0, 14));
+        setLayout(new BorderLayout(0, 12));
         setBackground(UiColors.BACKGROUND);
-        setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
+        setBorder(BorderFactory.createEmptyBorder(16, 20, 14, 20));
 
-        JLabel titre = new JLabel("Gestion des rendez-vous");
-        titre.setFont(UiTypography.pageTitle());
-        titre.setForeground(UiColors.PRIMARY);
-        JLabel sousTitre = new JLabel("Planification, confirmation, arrivée patient et suivi des créneaux.");
-        sousTitre.setFont(UiTypography.body());
-        sousTitre.setForeground(UiColors.SECONDARY);
-        JPanel titres = new JPanel(new GridLayout(2, 1, 0, 2));
-        titres.setOpaque(false);
-        titres.add(titre);
-        titres.add(sousTitre);
+        JPanel titres = ma.dentalsoft.ui.components.ScrollablePagePanel.creerEntetePage(
+                "Gestion des rendez-vous",
+                "Planification, confirmation, arrivée patient et suivi des créneaux.");
 
-        CardPanel barreOutils = new CardPanel(new BorderLayout(0, 8));
-        JPanel filtres = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
+        CardPanel barreOutils = new CardPanel(new BorderLayout(0, 8), 12, 10);
+        JPanel filtres = new JPanel(new ma.dentalsoft.ui.components.WrapLayout(FlowLayout.LEFT, 8, 4));
         filtres.setOpaque(false);
         filtres.add(new JLabel("Médecin :"));
-        cmbMedecin.setPreferredSize(new Dimension(240, 32));
+        cmbMedecin.setPreferredSize(new Dimension(210, 36));
         filtres.add(cmbMedecin);
         filtres.add(new JLabel("Période :"));
         filtres.add(cmbPeriode);
@@ -121,10 +114,9 @@ public class RendezVousPanel extends JPanel {
         lblInfo = new JLabel("Chargement…");
         lblInfo.setFont(UiTypography.caption());
         lblInfo.setForeground(UiColors.SECONDARY);
-        filtres.add(Box.createHorizontalStrut(12));
         filtres.add(lblInfo);
 
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
+        JPanel actions = new JPanel(new ma.dentalsoft.ui.components.WrapLayout(FlowLayout.LEFT, 8, 4));
         actions.setOpaque(false);
         btnNouveau = ButtonFactory.create("Nouveau RDV", ButtonStyles.PRIMARY);
         btnConfirmer = ButtonFactory.create("Confirmer", ButtonStyles.OUTLINED);
@@ -168,9 +160,15 @@ public class RendezVousPanel extends JPanel {
         tableRdv = new JTable(tableModel);
         tableRdv.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         TableStyler.applyTo(tableRdv);
+        tableRdv.setRowHeight(34);
 
-        CardPanel carteTableau = new CardPanel(new BorderLayout());
-        carteTableau.add(new JScrollPane(tableRdv), BorderLayout.CENTER);
+        JScrollPane scrollRdv = new JScrollPane(tableRdv);
+        scrollRdv.setBorder(BorderFactory.createLineBorder(UiColors.BORDER));
+        scrollRdv.getViewport().setBackground(UiColors.SURFACE);
+        ma.dentalsoft.ui.components.ScrollablePagePanel.configurerTableResponsive(tableRdv, scrollRdv, 780);
+
+        CardPanel carteTableau = new CardPanel(new BorderLayout(), 10, 10);
+        carteTableau.add(scrollRdv, BorderLayout.CENTER);
         add(carteTableau, BorderLayout.CENTER);
 
         cmbMedecin.addActionListener(e -> {
@@ -341,7 +339,7 @@ public class RendezVousPanel extends JPanel {
                     rdv.getDossierId(), utilisateur.getIdUtilisateur(), rdv.getId());
             JFrame fenetre = new JFrame("DentalSoft — Consultation (RDV #" + rdv.getId() + ")");
             fenetre.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-            fenetre.setSize(1050, 760);
+            fenetre.setSize(ma.dentalsoft.ui.theme.UiTheme.fitToScreen(1050, 760));
             fenetre.setLocationRelativeTo(this);
             fenetre.setContentPane(panel);
             fenetre.setVisible(true);
