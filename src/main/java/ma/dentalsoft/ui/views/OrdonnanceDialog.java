@@ -192,8 +192,14 @@ public final class OrdonnanceDialog extends JDialog {
         bas.setOpaque(false);
         lblMode.setFont(UiTypography.label());
         lblMode.setForeground(UiColors.SECONDARY);
+        JButton btnSignerDirect = new ma.dentalsoft.ui.components.PillButton("✍ Signer", ma.dentalsoft.ui.components.PillButton.Style.OUTLINED);
+        btnSignerDirect.addActionListener(event -> {
+            var u = ma.dentalsoft.session.SessionManager.getInstance().getUtilisateur();
+            new ma.dentalsoft.ui.components.SignaturePadDialog(this, u != null ? u.getLogin() : "praticien").setVisible(true);
+        });
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         actions.setOpaque(false);
+        actions.add(btnSignerDirect);
         actions.add(btnEnregistrer);
         bas.add(lblMode, BorderLayout.WEST);
         bas.add(actions, BorderLayout.EAST);
@@ -217,6 +223,15 @@ public final class OrdonnanceDialog extends JDialog {
         btnModifier.addActionListener(event -> chargerPourModification());
         btnAnnuler.addActionListener(event -> annulerSelection());
         btnImprimer.addActionListener(event -> imprimerSelection());
+        JButton btnSignerApercu = new ma.dentalsoft.ui.components.PillButton("✍ Aperçu, Signer & PDF", ma.dentalsoft.ui.components.PillButton.Style.TEAL_PRIMARY);
+        btnSignerApercu.addActionListener(event -> {
+            int row = tableauHistorique.getSelectedRow();
+            if (row < 0 || row >= historique.size()) {
+                JOptionPane.showMessageDialog(this, "Sélectionnez une ordonnance dans l'historique.", "Aperçu & Signature", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            ApercuDocumentMedicalDialog.ouvrirOrdonnance(this, historique.get(row));
+        });
         JButton btnActualiser = ButtonFactory.create("Actualiser", ButtonStyles.OUTLINED);
         btnActualiser.addActionListener(event -> actualiserHistoriqueAvecErreur());
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
@@ -224,6 +239,7 @@ public final class OrdonnanceDialog extends JDialog {
         actions.add(btnActualiser);
         actions.add(btnModifier);
         actions.add(btnAnnuler);
+        actions.add(btnSignerApercu);
         actions.add(btnImprimer);
         root.add(actions, BorderLayout.SOUTH);
         actualiserActionsHistorique();

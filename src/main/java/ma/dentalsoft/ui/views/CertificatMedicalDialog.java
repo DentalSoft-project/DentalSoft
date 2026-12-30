@@ -168,8 +168,14 @@ public final class CertificatMedicalDialog extends JDialog {
         actions.setOpaque(false);
         lblMode.setFont(UiTypography.label());
         lblMode.setForeground(UiColors.SECONDARY);
+        JButton btnSignerDirect = new ma.dentalsoft.ui.components.PillButton("✍ Signer", ma.dentalsoft.ui.components.PillButton.Style.OUTLINED);
+        btnSignerDirect.addActionListener(event -> {
+            var u = ma.dentalsoft.session.SessionManager.getInstance().getUtilisateur();
+            new ma.dentalsoft.ui.components.SignaturePadDialog(this, u != null ? u.getLogin() : "praticien").setVisible(true);
+        });
         JPanel boutons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         boutons.setOpaque(false);
+        boutons.add(btnSignerDirect);
         boutons.add(btnEnregistrer);
         actions.add(lblMode, BorderLayout.WEST);
         actions.add(boutons, BorderLayout.EAST);
@@ -203,6 +209,15 @@ public final class CertificatMedicalDialog extends JDialog {
         btnModifier.addActionListener(event -> chargerPourModification());
         btnAnnuler.addActionListener(event -> annulerSelection());
         btnImprimer.addActionListener(event -> imprimerSelection());
+        JButton btnSignerApercu = new ma.dentalsoft.ui.components.PillButton("✍ Aperçu, Signer & PDF", ma.dentalsoft.ui.components.PillButton.Style.TEAL_PRIMARY);
+        btnSignerApercu.addActionListener(event -> {
+            int row = tableauHistorique.getSelectedRow();
+            if (row < 0 || row >= historique.size()) {
+                JOptionPane.showMessageDialog(this, "Sélectionnez un certificat dans l'historique.", "Aperçu & Signature", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            ApercuDocumentMedicalDialog.ouvrirCertificat(this, historique.get(row));
+        });
         JButton btnActualiser = ButtonFactory.create("Actualiser", ButtonStyles.OUTLINED);
         btnActualiser.addActionListener(event -> actualiserHistoriqueAvecErreur());
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
@@ -210,6 +225,7 @@ public final class CertificatMedicalDialog extends JDialog {
         actions.add(btnActualiser);
         actions.add(btnModifier);
         actions.add(btnAnnuler);
+        actions.add(btnSignerApercu);
         actions.add(btnImprimer);
         root.add(actions, BorderLayout.SOUTH);
         actualiserActionsHistorique();
