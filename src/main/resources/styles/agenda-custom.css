@@ -1,123 +1,40 @@
-/* ==========================================================================
-   DentalSoft — AgendaFX (Thème clair harmonisé avec File d'attente Navy/Teal)
-   ========================================================================== */
 .Agenda {
-    -fx-font-family: "Segoe UI", system-ui, sans-serif;
-    -fx-font-size: 13px;
-    -fx-background-color: #FFFFFF;
+    -fx-font-family: "Segoe UI", sans-serif;
+    -fx-font-size: 12px;
 }
 
 .Agenda .DayHeader {
-    -fx-background-color: #EDF3FA;
-    -fx-border-color: #DCE8F4;
-    -fx-border-width: 0 0 1 1;
     -fx-font-weight: bold;
-    -fx-font-size: 12.5px;
-    -fx-padding: 9 8 9 8;
-    -fx-text-fill: #0F3559;
-}
-
-.Agenda .DayHeader .today {
-    -fx-background-color: #E2F8F5;
-    -fx-text-fill: #0F766E;
+    -fx-font-size: 12px;
+    -fx-padding: 5 4 5 4;
 }
 
 .Agenda .HourLabel {
-    -fx-font-size: 11.5px;
-    -fx-font-weight: bold;
-    -fx-fill: #64748B;
+    -fx-font-size: 11px;
+    -fx-fill: #475569;
 }
 
-.Agenda .HourLine {
-    -fx-stroke: #DCE8F4;
-}
-
-.Agenda .HalfHourLine {
-    -fx-stroke: #F1F6FC;
-}
-
-.Agenda .DayBody {
-    -fx-background-color: #FFFFFF;
-    -fx-border-color: #E6EEF6;
-    -fx-border-width: 0 0 0 1;
-}
-
-/* Cartes RDV lisibles, aérées et contrastées (JFXtras gère X/Y via paddingProperty) */
-.Agenda .Appointment,
-.Agenda .AppointmentRegularBodyPane {
-    -fx-background-radius: 8px;
-    -fx-border-radius: 8px;
-    -fx-cursor: hand;
-    -fx-effect: dropshadow(gaussian, rgba(15, 53, 89, 0.08), 6, 0, 0, 2);
-}
-
-.Agenda .Appointment:hover,
-.Agenda .AppointmentRegularBodyPane:hover {
-    -fx-effect: dropshadow(gaussian, rgba(15, 53, 89, 0.18), 10, 0, 0, 3);
-}
-
-/* Masquer les poignées grises JFXtras qui couvrent le texte */
-.Agenda .DurationDragger {
-    -fx-fill: transparent;
-    -fx-stroke: transparent;
-    -fx-opacity: 0;
-}
-
-.Agenda .MenuIcon {
-    -fx-opacity: 0;
-    -fx-max-width: 0;
-    -fx-max-height: 0;
-}
-
-/* Planifié (Bleu clinique) */
-.Agenda .group15 {
-    -fx-background-color: #E0EEFF;
-    -fx-border-color: #93C5FD #93C5FD #93C5FD #2563EB;
-    -fx-border-width: 1 1 1 4;
-}
-
-/* Confirmé / En consultation (Teal DentalSoft) */
-.Agenda .group7 {
-    -fx-background-color: #CCFBF1;
-    -fx-border-color: #5EEAD4 #5EEAD4 #5EEAD4 #0D9488;
-    -fx-border-width: 1 1 1 4;
-}
-
-/* En attente / Attente paiement (Ambre) */
-.Agenda .group5 {
-    -fx-background-color: #FEF3C7;
-    -fx-border-color: #FCD34D #FCD34D #FCD34D #D97706;
-    -fx-border-width: 1 1 1 4;
-}
-
-/* Annulé / Clôturé (Ardoise) */
-.Agenda .group18 {
-    -fx-background-color: #E2E8F0;
-    -fx-border-color: #CBD5E1 #CBD5E1 #CBD5E1 #64748B;
-    -fx-border-width: 1 1 1 4;
-}
-
-/* Indisponible (Corail) */
-.Agenda .group2 {
-    -fx-background-color: #FEE2E2;
-    -fx-border-color: #FCA5A5 #FCA5A5 #FCA5A5 #DC2626;
-    -fx-border-width: 1 1 1 4;
+.Agenda .Appointment {
+    -fx-background-radius: 6px;
+    -fx-border-radius: 6px;
+    -fx-border-color: WHITE;
+    -fx-border-width: 1.5px;
+    -fx-padding: 4 6 4 6;
 }
 
 .Agenda .AppointmentTimeLabel {
     -fx-font-size: 11px;
     -fx-font-weight: bold;
-    -fx-fill: #0F3559;
+    -fx-fill: #0F172A;
 }
 
-.Agenda .AppointmentLabel,
-.Agenda .Appointment Text {
-    -fx-font-size: 11.5px;
+.Agenda .AppointmentLabel {
+    -fx-font-size: 11px;
     -fx-font-weight: bold;
     -fx-fill: #0F172A;
 }
 
 .Agenda .Selected {
-    -fx-border-color: #0F3559;
+    -fx-border-color: #143D66;
     -fx-border-width: 2px;
 }
