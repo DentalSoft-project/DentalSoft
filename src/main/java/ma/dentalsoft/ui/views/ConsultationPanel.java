@@ -144,6 +144,10 @@ public class ConsultationPanel extends JPanel {
         btnAnnuler = new ma.dentalsoft.ui.components.PillButton("✕ Annuler", ma.dentalsoft.ui.components.PillButton.Style.DANGER_SOFT);
         btnAnnuler.addActionListener(event -> annulerConsultation());
 
+        JButton btnAntecedents = new ma.dentalsoft.ui.components.PillButton("Antécédents/Allergies", ma.dentalsoft.ui.components.PillButton.Style.OUTLINED);
+        btnAntecedents.setToolTipText("Consulter ou mettre à jour les antécédents médicaux et allergies du patient");
+        btnAntecedents.addActionListener(event -> ouvrirAntecedentsAllergies());
+
         JButton btnHistorique = new ma.dentalsoft.ui.components.PillButton("Historique", ma.dentalsoft.ui.components.PillButton.Style.OUTLINED);
         btnHistorique.addActionListener(event -> ouvrirHistorique());
 
@@ -159,7 +163,7 @@ public class ConsultationPanel extends JPanel {
 
         JPanel droite = new JPanel(new ma.dentalsoft.ui.components.WrapLayout(FlowLayout.LEFT, 6, 4));
         droite.setOpaque(false);
-        for (JButton b : new JButton[]{btnSuspendre, btnReprendre, btnTerminer, btnAnnuler, btnHistorique, btnOrdonnance, btnCertificat}) {
+        for (JButton b : new JButton[]{btnSuspendre, btnReprendre, btnTerminer, btnAnnuler, btnAntecedents, btnHistorique, btnOrdonnance, btnCertificat}) {
             b.setBorder(BorderFactory.createEmptyBorder(5, 11, 5, 11));
             droite.add(b);
         }
@@ -750,6 +754,36 @@ public class ConsultationPanel extends JPanel {
         } catch (SQLException ex) {
             afficherErreur("Catalogue indisponible", ex.getMessage());
         }
+    }
+
+    private void ouvrirAntecedentsAllergies() {
+        if (consultationCourante == null || consultationCourante.getDossierId() == null) {
+            return;
+        }
+        Long dossierId = consultationCourante.getDossierId();
+        new SwingWorker<java.util.Optional<Long>, Void>() {
+            @Override
+            protected java.util.Optional<Long> doInBackground() throws Exception {
+                return ma.dentalsoft.config.ApplicationContext.getInstance()
+                        .getDossierMedicalService()
+                        .trouverPatientIdParDossier(dossierId);
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    var opt = get();
+                    if (opt.isEmpty()) {
+                        afficherErreur("Antécédents/Allergies", "Patient introuvable pour ce dossier médical.");
+                        return;
+                    }
+                    new AntecedentsAllergiesDialog(SwingUtilities.getWindowAncestor(ConsultationPanel.this), opt.get())
+                            .setVisible(true);
+                } catch (Exception ex) {
+                    afficherErreur("Antécédents/Allergies", messageErreur(ex.getCause() != null ? ex.getCause() : ex));
+                }
+            }
+        }.execute();
     }
 
     private void ouvrirHistorique() {

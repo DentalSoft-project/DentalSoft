@@ -60,4 +60,9 @@ public class DossierMedicalService {
         return transactions.execute(connection -> repository.trouverParPatientId(connection, patientId)
                 .map(DossierMedical::getId));
     }
+
+    public Optional<Long> trouverPatientIdParDossier(long dossierId) throws SQLException {
+        SessionManager.getInstance().exiger(Permission.DOSSIER_CLINIQUE_CONSULTER);
+        return transactions.execute(connection -> repository.trouverPatientIdParDossierId(connection, dossierId));
+    }
 }

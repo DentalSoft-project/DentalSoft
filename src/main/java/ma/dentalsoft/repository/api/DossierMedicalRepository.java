@@ -12,5 +12,10 @@ public interface DossierMedicalRepository {
     Optional<DossierMedical> trouverParPatientId(Connection connection, long patientId)
             throws SQLException;
 
+    default Optional<Long> trouverPatientIdParDossierId(Connection connection, long dossierId)
+            throws SQLException {
+        return Optional.empty();
+    }
+
     DossierMedical mettreAJour(Connection connection, DossierMedical dossier) throws SQLException;
 }

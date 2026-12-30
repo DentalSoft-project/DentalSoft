@@ -74,6 +74,17 @@ public class JdbcDossierMedicalRepository implements DossierMedicalRepository {
         }
     }
 
+    @Override
+    public Optional<Long> trouverPatientIdParDossierId(Connection connection, long dossierId)
+            throws SQLException {
+        try (PreparedStatement ps = connection.prepareStatement("SELECT patient_id FROM dossier_medical WHERE id = ?")) {
+            ps.setLong(1, dossierId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? Optional.of(rs.getLong("patient_id")) : Optional.empty();
+            }
+        }
+    }
+
     private Optional<DossierMedical> lireParPatient(Connection connection, long patientId, boolean avecObservations)
             throws SQLException {
         String sql = avecObservations ? SQL_PAR_PATIENT : SQL_PAR_PATIENT_SANS_OBS;
