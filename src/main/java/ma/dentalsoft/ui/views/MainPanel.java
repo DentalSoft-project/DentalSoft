@@ -866,10 +866,12 @@ public final class MainPanel extends JPanel {
                     });
             case "CABINETS" -> securise(() -> {
                 var ctx = ma.dentalsoft.config.ApplicationContext.getInstance();
-                return new CabinetsPanel(
+                var panel = new CabinetsPanel(
                         new ma.dentalsoft.ui.controllers.CabinetController(
                                 ctx.getBean(ma.dentalsoft.service.api.CabinetService.class)),
                         ctx.getBean(ma.dentalsoft.service.api.UtilisateurService.class));
+                actionsRafraichissement.put("CABINETS", panel::rafraichirTout);
+                return panel;
             });
             case "FILE_ATTENTE" -> securise(() -> {
                 var faService = new ma.dentalsoft.service.impl.FileAttenteServiceImpl(
