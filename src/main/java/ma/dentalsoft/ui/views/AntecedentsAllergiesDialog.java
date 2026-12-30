@@ -42,11 +42,16 @@ public class AntecedentsAllergiesDialog extends JDialog {
     private final ma.dentalsoft.service.api.AntecedentService referentielService = resoudreReferentielService();
 
     private static ma.dentalsoft.service.api.AntecedentService resoudreReferentielService() {
-        var bean = ma.dentalsoft.config.ApplicationContext.getInstance()
-                .getBean(ma.dentalsoft.service.api.AntecedentService.class);
-        return bean != null
-                ? bean
-                : new AntecedentServiceImpl(new ma.dentalsoft.repository.impl.jdbc_mysql.JdbcAntecedentRepository(), null);
+        try {
+            var bean = ma.dentalsoft.config.ApplicationContext.getInstance()
+                    .getBean(ma.dentalsoft.service.api.AntecedentService.class);
+            if (bean != null) {
+                return bean;
+            }
+        } catch (Exception ignored) {
+            // Repli direct si le bean n'est pas enregistré dans ApplicationContext
+        }
+        return new AntecedentServiceImpl(new ma.dentalsoft.repository.impl.jdbc_mysql.JdbcAntecedentRepository(), null);
     }
 
     private final DefaultTableModel model = new DefaultTableModel(
