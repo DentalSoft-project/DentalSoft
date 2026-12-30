@@ -314,9 +314,8 @@ public final class OrdonnanceDialog extends JDialog {
                     ? ordonnanceService.creer(demande)
                     : ordonnanceService.modifier(idModification, date, lignes), enregistree -> {
                 nouvelleOrdonnance();
-                JOptionPane.showMessageDialog(this, "Ordonnance #" + enregistree.id() + " enregistrée.",
-                        "Ordonnance", JOptionPane.INFORMATION_MESSAGE);
                 SwingUtilities.invokeLater(this::chargerDonnees);
+                ApercuDocumentMedicalDialog.ouvrirOrdonnance(this, enregistree);
             });
         } catch (DateTimeParseException ex) {
             afficherErreur("Date invalide", "Saisissez une date au format jj/mm/aaaa.");

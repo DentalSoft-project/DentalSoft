@@ -248,9 +248,8 @@ public final class CertificatMedicalDialog extends JDialog {
                             : service.modifier(idModification, saisie),
                     enregistre -> {
                         nouveauCertificat();
-                        JOptionPane.showMessageDialog(this, "Certificat #" + enregistre.id() + " enregistré.",
-                                "Certificat médical", JOptionPane.INFORMATION_MESSAGE);
                         chargerHistorique();
+                        ApercuDocumentMedicalDialog.ouvrirCertificat(this, enregistre);
                     });
         } catch (DateTimeParseException ex) {
             afficherErreur("Date invalide", "Saisissez les dates au format jj/mm/aaaa.");

@@ -147,6 +147,43 @@ public final class ApercuDocumentMedicalDialog extends JDialog {
         return "<div style='height:32px;color:#94A3B8;font-size:10px;font-style:italic;'>(Cliquez sur « ✍ Signer » pour apposer votre signature)</div>";
     }
 
+    private String logoHtml() {
+        try {
+            File logoFile = new File(System.getProperty("user.home") + "/.dentalsoft/logo_dentalsoft.png");
+            if (!logoFile.exists()) {
+                logoFile.getParentFile().mkdirs();
+                java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(84, 84, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+                java.awt.Graphics2D g2 = img.createGraphics();
+                try {
+                    g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.setPaint(new java.awt.GradientPaint(0, 0, new Color(0x0B2C4D), 84, 84, new Color(0x0D9488)));
+                    g2.fillRoundRect(2, 2, 80, 80, 22, 22);
+                    java.awt.geom.Path2D p = new java.awt.geom.Path2D.Double();
+                    double x = 18, y = 16, s = 48;
+                    p.moveTo(x + s * 0.24, y + s * 0.08);
+                    p.curveTo(x + s * 0.06, y + s * 0.08, x + s * 0.04, y + s * 0.38, x + s * 0.16, y + s * 0.56);
+                    p.curveTo(x + s * 0.22, y + s * 0.78, x + s * 0.25, y + s * 0.94, x + s * 0.34, y + s * 0.94);
+                    p.curveTo(x + s * 0.42, y + s * 0.94, x + s * 0.44, y + s * 0.68, x + s * 0.50, y + s * 0.68);
+                    p.curveTo(x + s * 0.56, y + s * 0.68, x + s * 0.58, y + s * 0.94, x + s * 0.66, y + s * 0.94);
+                    p.curveTo(x + s * 0.75, y + s * 0.94, x + s * 0.78, y + s * 0.78, x + s * 0.84, y + s * 0.56);
+                    p.curveTo(x + s * 0.96, y + s * 0.38, x + s * 0.94, y + s * 0.08, x + s * 0.76, y + s * 0.08);
+                    p.curveTo(x + s * 0.64, y + s * 0.08, x + s * 0.56, y + s * 0.18, x + s * 0.50, y + s * 0.18);
+                    p.curveTo(x + s * 0.44, y + s * 0.18, x + s * 0.36, y + s * 0.08, x + s * 0.24, y + s * 0.08);
+                    p.closePath();
+                    g2.setColor(Color.WHITE);
+                    g2.setStroke(new java.awt.BasicStroke(4.2f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND));
+                    g2.draw(p);
+                } finally {
+                    g2.dispose();
+                }
+                javax.imageio.ImageIO.write(img, "png", logoFile);
+            }
+            return "<img src='" + logoFile.toURI() + "' width='42' height='42'/>";
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
+
     private String genererHtmlCertificat(CertificatMedicalDTO cert) {
         var u = SessionManager.getInstance().getUtilisateur();
         String medecin = u != null ? esc(u.getNomComplet()) : "Dr. Médecin";
@@ -157,6 +194,7 @@ public final class ApercuDocumentMedicalDialog extends JDialog {
         return "<html><body style='font-family:Segoe UI,sans-serif;font-size:12px;color:#0F172A;'>"
                 + "<div style='border-bottom:2px solid #0D9488;padding-bottom:8px;margin-bottom:12px;'>"
                 + "<table width='100%'><tr>"
+                + "<td width='50'>" + logoHtml() + "</td>"
                 + "<td><b style='font-size:18px;color:#0F3559;'>DentalSoft</b><br>"
                 + "<span style='font-size:10px;color:#64748B;'>Cabinet dentaire YOU SMILE · Casablanca</span></td>"
                 + "<td align='right'><span style='font-size:11px;color:#64748B;'>Casablanca, le " + dateEm + "</span></td>"
@@ -207,6 +245,7 @@ public final class ApercuDocumentMedicalDialog extends JDialog {
         return "<html><body style='font-family:Segoe UI,sans-serif;font-size:12px;color:#0F172A;'>"
                 + "<div style='border-bottom:2px solid #0D9488;padding-bottom:8px;margin-bottom:12px;'>"
                 + "<table width='100%'><tr>"
+                + "<td width='50'>" + logoHtml() + "</td>"
                 + "<td><b style='font-size:18px;color:#0F3559;'>DentalSoft</b><br>"
                 + "<span style='font-size:10px;color:#64748B;'>Cabinet dentaire YOU SMILE · Casablanca</span></td>"
                 + "<td align='right'><b style='color:#0D9488;font-size:13px;'>ORDONNANCE MÉDICALE</b><br>"
