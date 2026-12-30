@@ -17,5 +17,9 @@ public interface SituationFinanciereRepository {
 
     List<SituationFinanciere> listerToutes(Connection cn) throws SQLException;
 
+    default List<SituationFinanciere> listerToutes(Connection cn, Long cabinetId) throws SQLException {
+        return listerToutes(cn);
+    }
+
     void reinitialiser(Connection cn, long sfId, long modifiePar) throws SQLException;
 }

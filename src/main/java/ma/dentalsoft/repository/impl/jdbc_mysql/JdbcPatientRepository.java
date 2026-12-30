@@ -138,7 +138,7 @@ public class JdbcPatientRepository implements PatientRepository {
     public List<PatientRow> rechercherParCabinet(Connection cn, String motCle, Long cabinetId) throws SQLException {
         boolean filtre = motCle != null && !motCle.isBlank();
         String sql = SQL_RECHERCHE
-                + (cabinetId != null ? " AND (p.cabinet_id = ? OR p.cabinet_id IS NULL) " : "")
+                + (cabinetId != null ? " AND COALESCE(p.cabinet_id, 1) = ? " : "")
                 + (filtre ? " AND (p.nom LIKE ? OR p.prenom LIKE ? OR p.telephone LIKE ? OR CAST(p.id AS CHAR) = ?) " : "")
                 + " ORDER BY p.nom, p.prenom";
 
@@ -167,7 +167,7 @@ public class JdbcPatientRepository implements PatientRepository {
                                                         int limite, int offset) throws SQLException {
         boolean filtre = motCle != null && !motCle.isBlank();
         String sql = SQL_RECHERCHE
-                + (cabinetId != null ? " AND (p.cabinet_id = ? OR p.cabinet_id IS NULL) " : "")
+                + (cabinetId != null ? " AND COALESCE(p.cabinet_id, 1) = ? " : "")
                 + (filtre ? " AND (p.nom LIKE ? OR p.prenom LIKE ? OR p.telephone LIKE ? OR CAST(p.id AS CHAR) = ?) " : "")
                 + " ORDER BY p.nom, p.prenom LIMIT ? OFFSET ?";
 
@@ -198,7 +198,7 @@ public class JdbcPatientRepository implements PatientRepository {
     public int compterParCabinet(Connection cn, String motCle, Long cabinetId) throws SQLException {
         boolean filtre = motCle != null && !motCle.isBlank();
         String sql = "SELECT COUNT(*) FROM patient p WHERE p.archive = FALSE "
-                + (cabinetId != null ? " AND (p.cabinet_id = ? OR p.cabinet_id IS NULL) " : "")
+                + (cabinetId != null ? " AND COALESCE(p.cabinet_id, 1) = ? " : "")
                 + (filtre ? " AND (p.nom LIKE ? OR p.prenom LIKE ? OR p.telephone LIKE ? OR CAST(p.id AS CHAR) = ?)" : "");
 
         try (PreparedStatement ps = cn.prepareStatement(sql)) {

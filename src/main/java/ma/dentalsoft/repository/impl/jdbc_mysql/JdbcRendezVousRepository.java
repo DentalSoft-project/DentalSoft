@@ -388,37 +388,75 @@ public class JdbcRendezVousRepository implements RendezVousRepository {
 
     @Override
     public List<MedecinOptionDTO> listerMedecinsActifs(Connection cn) throws SQLException {
-        try (PreparedStatement ps = cn.prepareStatement(SQL_LISTER_MEDECINS);
-             ResultSet rs = ps.executeQuery()) {
-            List<MedecinOptionDTO> medecins = new ArrayList<>();
-            while (rs.next()) {
-                medecins.add(new MedecinOptionDTO(
-                        rs.getLong("id_utilisateur"),
-                        rs.getString("nom"),
-                        rs.getString("prenom"),
-                        rs.getString("specialite")
-                ));
+        return listerMedecinsActifs(cn, null);
+    }
+
+    @Override
+    public List<MedecinOptionDTO> listerMedecinsActifs(Connection cn, Long cabinetId) throws SQLException {
+        String sql = cabinetId == null
+                ? SQL_LISTER_MEDECINS
+                : """
+                  SELECT u.id_utilisateur, u.nom, u.prenom, u.specialite
+                  FROM utilisateurs u
+                  JOIN roles r ON r.id_role = u.id_role
+                  WHERE r.code = 'MEDECIN' AND u.actif = TRUE
+                    AND COALESCE(u.cabinet_id, 1) = ?
+                  ORDER BY u.nom, u.prenom
+                  """;
+        try (PreparedStatement ps = cn.prepareStatement(sql)) {
+            if (cabinetId != null) {
+                ps.setLong(1, cabinetId);
             }
-            return medecins;
+            try (ResultSet rs = ps.executeQuery()) {
+                List<MedecinOptionDTO> medecins = new ArrayList<>();
+                while (rs.next()) {
+                    medecins.add(new MedecinOptionDTO(
+                            rs.getLong("id_utilisateur"),
+                            rs.getString("nom"),
+                            rs.getString("prenom"),
+                            rs.getString("specialite")
+                    ));
+                }
+                return medecins;
+            }
         }
     }
 
     @Override
     public List<PatientDossierDTO> listerPatientsAvecDossier(Connection cn) throws SQLException {
-        try (PreparedStatement ps = cn.prepareStatement(SQL_LISTER_PATIENTS_DOSSIERS);
-             ResultSet rs = ps.executeQuery()) {
-            List<PatientDossierDTO> patients = new ArrayList<>();
-            while (rs.next()) {
-                patients.add(new PatientDossierDTO(
-                        rs.getLong("patient_id"),
-                        rs.getLong("dossier_id"),
-                        rs.getString("nom"),
-                        rs.getString("prenom"),
-                        rs.getString("cin"),
-                        rs.getString("telephone")
-                ));
+        return listerPatientsAvecDossier(cn, null);
+    }
+
+    @Override
+    public List<PatientDossierDTO> listerPatientsAvecDossier(Connection cn, Long cabinetId) throws SQLException {
+        String sql = cabinetId == null
+                ? SQL_LISTER_PATIENTS_DOSSIERS
+                : """
+                  SELECT p.id AS patient_id, d.id AS dossier_id, p.nom, p.prenom, p.cin, p.telephone
+                  FROM patient p
+                  JOIN dossier_medical d ON d.patient_id = p.id
+                  WHERE p.archive = FALSE
+                    AND COALESCE(p.cabinet_id, 1) = ?
+                  ORDER BY p.nom, p.prenom
+                  """;
+        try (PreparedStatement ps = cn.prepareStatement(sql)) {
+            if (cabinetId != null) {
+                ps.setLong(1, cabinetId);
             }
-            return patients;
+            try (ResultSet rs = ps.executeQuery()) {
+                List<PatientDossierDTO> patients = new ArrayList<>();
+                while (rs.next()) {
+                    patients.add(new PatientDossierDTO(
+                            rs.getLong("patient_id"),
+                            rs.getLong("dossier_id"),
+                            rs.getString("nom"),
+                            rs.getString("prenom"),
+                            rs.getString("cin"),
+                            rs.getString("telephone")
+                    ));
+                }
+                return patients;
+            }
         }
     }
 

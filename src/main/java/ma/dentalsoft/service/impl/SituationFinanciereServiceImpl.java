@@ -49,9 +49,10 @@ public class SituationFinanciereServiceImpl implements SituationFinanciereServic
 
     @Override
     public List<SituationFinanciereDTO> listerSituationsFinancieres() throws DentalSoftException {
-        verifierAccesLecture();
+        Utilisateur utilisateur = verifierAccesLecture();
+        Long cabinetId = utilisateur.getCabinetId();
         try (Connection cn = ouvrirConnexion()) {
-            List<SituationFinanciere> liste = sfRepository.listerToutes(cn);
+            List<SituationFinanciere> liste = sfRepository.listerToutes(cn, cabinetId);
             var dtos = new ArrayList<SituationFinanciereDTO>(liste.size());
             for (SituationFinanciere sf : liste) {
                 dtos.add(toDTO(sf));

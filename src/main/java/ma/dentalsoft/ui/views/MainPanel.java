@@ -894,7 +894,11 @@ public final class MainPanel extends JPanel {
             case "DOSSIER_CLINIQUE" -> patientController == null
                     ? texteCentre("Module « Dossier médical » indisponible.")
                     : securise(() -> new DossierCliniquePanel(session, patientController));
-            case "APROPOS" -> new AProposPanel();
+            case "APROPOS" -> {
+                var aProposPanel = new AProposPanel(session);
+                actionsRafraichissement.put("APROPOS", aProposPanel::rafraichir);
+                yield aProposPanel;
+            }
             default -> texteCentre("Module « " + entree.libelle() + " » : à venir.");
         };
     }

@@ -112,6 +112,7 @@ public class AgendaPanel extends JPanel {
     private LocalDate periodeDebut = dateReference.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
     private LocalDate periodeFin = periodeDebut.plusDays(6);
     private boolean selectionMedecinActive;
+    private boolean conserverDateReference;
 
     public AgendaPanel(AgendaController controller, Long medecinId) {
         this(controller, new IndisponibiliteController(controller.getService()),
@@ -209,7 +210,7 @@ public class AgendaPanel extends JPanel {
         btnAller.addActionListener(e -> naviguerVersDateSaisie());
         txtDate.addActionListener(e -> naviguerVersDateSaisie());
         btnPrecedent.addActionListener(e -> deplacerFenetreTemps(-7));
-        btnAujourdhui.addActionListener(e -> allerADate(LocalDate.now()));
+        btnAujourdhui.addActionListener(e -> allerAujourdhuiEtProchainRdv());
         btnSuivant.addActionListener(e -> deplacerFenetreTemps(7));
         btnNouveauRdv.addActionListener(e -> ouvrirCreationRdv(
                 LocalDateTime.of(dateReference, java.time.LocalTime.of(9, 0)),
@@ -248,8 +249,13 @@ public class AgendaPanel extends JPanel {
                         }
                         periodeDebut = debut;
                         periodeFin = finNormalisee;
-                        dateReference = debut;
-                        txtDate.setText(dateReference.format(DATE_FORMAT));
+                        if (conserverDateReference) {
+                            conserverDateReference = false;
+                            txtDate.setText(dateReference.format(DATE_FORMAT));
+                        } else if (dateReference.isBefore(debut) || dateReference.isAfter(finNormalisee)) {
+                            dateReference = debut;
+                            txtDate.setText(dateReference.format(DATE_FORMAT));
+                        }
                         chargerDonneesAgenda();
                     });
                 }
@@ -563,12 +569,97 @@ public class AgendaPanel extends JPanel {
         txtDate.setText(date.format(DATE_FORMAT));
         periodeDebut = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
         periodeFin = periodeDebut.plusDays(6);
+        conserverDateReference = true;
         Platform.runLater(() -> {
             if (agendaFx != null) {
                 agendaFx.setDisplayedLocalDateTime(date.atTime(8, 30));
             }
         });
         chargerDonneesAgenda();
+    }
+
+    private void allerAujourdhuiEtProchainRdv() {
+        LocalDate aujourdHui = LocalDate.now();
+        dateReference = aujourdHui;
+        txtDate.setText(aujourdHui.format(DATE_FORMAT));
+        conserverDateReference = true;
+
+        MedecinOptionDTO medecin = medecinSelectionne();
+        if (medecin == null) {
+            allerADate(aujourdHui);
+            return;
+        }
+        Long medecinId = medecin.id();
+        LocalDateTime maintenant = LocalDateTime.now();
+
+        new SwingWorker<RendezVousRow, Void>() {
+            @Override
+            protected RendezVousRow doInBackground() throws Exception {
+                List<RendezVousRow> futurs = controller.chargerRendezVous(
+                        medecinId, aujourdHui, aujourdHui.plusDays(90));
+                RendezVousRow prochain = null;
+                for (RendezVousRow r : futurs) {
+                    if (r.getDebut() == null) {
+                        continue;
+                    }
+                    String statut = r.getStatut() == null ? "" : r.getStatut().toUpperCase(Locale.ROOT);
+                    if (statut.startsWith("ANNUL")) {
+                        continue;
+                    }
+                    if (!r.getDebut().isBefore(maintenant)) {
+                        if (prochain == null || r.getDebut().isBefore(prochain.getDebut())) {
+                            prochain = r;
+                        }
+                    }
+                }
+                return prochain;
+            }
+
+            @Override
+            protected void done() {
+                LocalDateTime cible = LocalDateTime.now();
+                try {
+                    RendezVousRow prochain = get();
+                    if (prochain != null && prochain.getDebut() != null) {
+                        cible = prochain.getDebut();
+                    }
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                } catch (ExecutionException ex) {
+                    afficherErreur(ex.getCause());
+                }
+                LocalDate dateCible = cible.toLocalDate();
+                LocalDateTime momentCible = cible;
+                // Toujours afficher la date d'aujourd'hui dans le champ Date.
+                dateReference = aujourdHui;
+                txtDate.setText(aujourdHui.format(DATE_FORMAT));
+                periodeDebut = dateCible.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+                periodeFin = periodeDebut.plusDays(6);
+                conserverDateReference = true;
+                Platform.runLater(() -> {
+                    if (agendaFx != null) {
+                        agendaFx.setDisplayedLocalDateTime(momentCible);
+                        defilerVersHeure(momentCible);
+                    }
+                });
+                chargerDonneesAgenda();
+            }
+        }.execute();
+    }
+
+    private void defilerVersHeure(LocalDateTime moment) {
+        if (agendaFx == null || moment == null) {
+            return;
+        }
+        double heure = moment.getHour() + moment.getMinute() / 60.0;
+        // Centre légèrement avant l'heure cible pour voir le créneau en contexte.
+        double ratio = Math.max(0.0, Math.min(1.0, (heure - 1.0) / 22.0));
+        Platform.runLater(() -> {
+            javafx.scene.Node node = agendaFx.lookup(".scroll-pane");
+            if (node instanceof javafx.scene.control.ScrollPane scrollPane) {
+                scrollPane.setVvalue(ratio);
+            }
+        });
     }
 
     public void chargerDonneesAgenda() {

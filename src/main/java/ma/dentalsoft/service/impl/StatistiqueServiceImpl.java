@@ -49,12 +49,13 @@ public class StatistiqueServiceImpl implements StatistiqueService {
         LocalDateTime debutJour = aujourdhui.atStartOfDay();
         LocalDateTime finJourExcluse = aujourdhui.plusDays(1).atStartOfDay();
 
+        Long cabinetId = utilisateur.getCabinetId();
         try (Connection cn = ouvrirConnexion()) {
-            BigDecimal totalRecettes = statistiqueRepository.calculerRecettes(cn, debutPeriode, finPeriodeExcluse);
-            long nombreImpayees = statistiqueRepository.compterFacturesImpayees(cn);
-            BigDecimal montantImpayes = statistiqueRepository.calculerMontantImpayes(cn);
-            long rdvDuJour = statistiqueRepository.compterRdvDuJour(cn, debutJour, finJourExcluse);
-            long patientsEnAttente = statistiqueRepository.compterPatientsEnAttente(cn, debutJour, finJourExcluse);
+            BigDecimal totalRecettes = statistiqueRepository.calculerRecettes(cn, debutPeriode, finPeriodeExcluse, cabinetId);
+            long nombreImpayees = statistiqueRepository.compterFacturesImpayees(cn, cabinetId);
+            BigDecimal montantImpayes = statistiqueRepository.calculerMontantImpayes(cn, cabinetId);
+            long rdvDuJour = statistiqueRepository.compterRdvDuJour(cn, debutJour, finJourExcluse, cabinetId);
+            long patientsEnAttente = statistiqueRepository.compterPatientsEnAttente(cn, debutJour, finJourExcluse, cabinetId);
 
             return new StatistiqueDTO(
                     dateDebut,

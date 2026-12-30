@@ -344,6 +344,7 @@ public class CaissePanel extends JPanel {
             return;
         }
         StatistiqueDTO stats = derniereSynthese;
+        var cabinet = ma.dentalsoft.ui.components.DocumentPrinter.chargerCabinetCourant();
         PrinterJob job = PrinterJob.getPrinterJob();
         job.setJobName("Rapport de caisse DentalSoft");
         job.setPrintable(new Printable() {
@@ -354,19 +355,23 @@ public class CaissePanel extends JPanel {
                 }
                 Graphics2D g2 = (Graphics2D) graphics;
                 g2.translate(pageFormat.getImageableX(), pageFormat.getImageableY());
-                int y = 26;
-                g2.setFont(new Font("SansSerif", Font.BOLD, 16));
-                g2.drawString(ma.dentalsoft.ui.util.CabinetCourantHelper.nomCabinet().toUpperCase() + " — RAPPORT DE CAISSE", 20, y);
-                y += 22;
-                g2.setFont(new Font("SansSerif", Font.PLAIN, 11));
-                g2.drawString("Période : du " + FORMAT_DATE.format(stats.dateDebut())
-                        + " au " + FORMAT_DATE.format(stats.dateFin()), 20, y);
-                y += 24;
-                g2.setFont(new Font("SansSerif", Font.BOLD, 12));
-                g2.drawString("Recettes (paiements) : " + formaterMontant(stats.totalRecettes()), 20, y);
-                y += 18;
-                g2.drawString("Factures impayées : " + stats.nombreFacturesImpayees()
-                        + " (" + formaterMontant(stats.montantImpayes()) + ")", 20, y);
+                int width = (int) Math.max(460, pageFormat.getImageableWidth());
+                int x = 16;
+                int w = width - 32;
+
+                int y = ma.dentalsoft.ui.components.DocumentPrinter.dessinerEntete(
+                        g2, pageFormat, cabinet, "RAPPORT DE CAISSE",
+                        FORMAT_DATE.format(stats.dateDebut()) + " – " + FORMAT_DATE.format(stats.dateFin()));
+
+                y = ma.dentalsoft.ui.components.DocumentPrinter.dessinerCarteInfos(g2, x, y, w, new String[][]{
+                        {"Période analysée :", "du " + FORMAT_DATE.format(stats.dateDebut())
+                                + " au " + FORMAT_DATE.format(stats.dateFin())},
+                        {"Recettes (paiements) :", formaterMontant(stats.totalRecettes())},
+                        {"Factures impayées :", stats.nombreFacturesImpayees()
+                                + " (" + formaterMontant(stats.montantImpayes()) + ")"}
+                });
+
+                ma.dentalsoft.ui.components.DocumentPrinter.dessinerPiedDePage(g2, pageFormat, cabinet);
                 return PAGE_EXISTS;
             }
         });

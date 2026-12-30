@@ -24,6 +24,10 @@ public interface FactureRepository {
 
     List<Facture> listerToutes(Connection cn) throws SQLException;
 
+    default List<Facture> listerToutes(Connection cn, Long cabinetId) throws SQLException {
+        return listerToutes(cn);
+    }
+
     long obtenirSituationFinanciere(Connection cn, long dossierId, long auteurId) throws SQLException;
 
     Facture inserer(Connection cn, Facture facture) throws SQLException;
@@ -43,6 +47,11 @@ public interface FactureRepository {
 
     default List<ConsultationFacturableDTO> listerConsultationsFacturables(Connection cn) throws SQLException {
         return List.of();
+    }
+
+    default List<ConsultationFacturableDTO> listerConsultationsFacturables(Connection cn, Long cabinetId)
+            throws SQLException {
+        return listerConsultationsFacturables(cn);
     }
 
     default void enregistrerImpression(Connection cn, long factureId, long modifiePar) throws SQLException {

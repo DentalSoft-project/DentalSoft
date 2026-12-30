@@ -210,11 +210,32 @@ public class JdbcFactureRepository implements FactureRepository {
 
     @Override
     public List<Facture> listerToutes(Connection cn) throws SQLException {
+        return listerToutes(cn, null);
+    }
+
+    @Override
+    public List<Facture> listerToutes(Connection cn, Long cabinetId) throws SQLException {
         var resultats = new ArrayList<Facture>();
-        try (var ps = cn.prepareStatement(SELECT_FACTURE + " ORDER BY date_facture DESC, id DESC");
-             var rs = ps.executeQuery()) {
-            while (rs.next()) {
-                resultats.add(mapFacture(rs));
+        String sql = cabinetId == null
+                ? SELECT_FACTURE + " ORDER BY date_facture DESC, id DESC"
+                : """
+                  SELECT f.id, f.consultation_id, f.id_sf, f.numero, f.date_facture, f.total, f.statut,
+                         f.motif_annulation, f.date_creation, f.cree_par
+                  FROM facture f
+                  JOIN situation_financiere sf ON sf.id = f.id_sf
+                  JOIN dossier_medical d ON d.id = sf.id_dossier
+                  JOIN patient p ON p.id = d.patient_id
+                  WHERE COALESCE(p.cabinet_id, 1) = ?
+                  ORDER BY f.date_facture DESC, f.id DESC
+                  """;
+        try (var ps = cn.prepareStatement(sql)) {
+            if (cabinetId != null) {
+                ps.setLong(1, cabinetId);
+            }
+            try (var rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    resultats.add(mapFacture(rs));
+                }
             }
         }
         return resultats;
@@ -417,8 +438,15 @@ public class JdbcFactureRepository implements FactureRepository {
 
     @Override
     public List<ConsultationFacturableDTO> listerConsultationsFacturables(Connection cn) throws SQLException {
+        return listerConsultationsFacturables(cn, null);
+    }
+
+    @Override
+    public List<ConsultationFacturableDTO> listerConsultationsFacturables(Connection cn, Long cabinetId)
+            throws SQLException {
         var resultats = new ArrayList<ConsultationFacturableDTO>();
         java.util.Set<Long> rdvDejaInclus = new java.util.HashSet<>();
+        String filtreCabinet = cabinetId == null ? "" : " AND COALESCE(p.cabinet_id, 1) = ? ";
 
         try (var ps = cn.prepareStatement("""
                 SELECT c.id, c.dossier_id, c.rdv_id, c.date_consultation,
@@ -433,33 +461,37 @@ public class JdbcFactureRepository implements FactureRepository {
                 JOIN utilisateurs u ON u.id_utilisateur = c.medecin_id
                 LEFT JOIN intervention i ON i.consultation_id = c.id
                 LEFT JOIN facture f ON f.consultation_id = c.id
-                WHERE c.statut = 'TERMINEE'
+                WHERE c.statut = 'TERMINEE'""" + filtreCabinet + """
                 GROUP BY c.id, c.dossier_id, c.rdv_id, c.date_consultation,
                          p.prenom, p.nom, u.prenom, u.nom, f.id, f.numero, f.statut
                 HAVING COUNT(i.id) > 0 OR f.id IS NOT NULL
                 ORDER BY c.date_consultation DESC, c.id DESC
-                """);
-             var rs = ps.executeQuery()) {
-            while (rs.next()) {
-                long rdv = rs.getLong("rdv_id");
-                if (!rs.wasNull()) {
-                    rdvDejaInclus.add(rdv);
+                """)) {
+            if (cabinetId != null) {
+                ps.setLong(1, cabinetId);
+            }
+            try (var rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    long rdv = rs.getLong("rdv_id");
+                    if (!rs.wasNull()) {
+                        rdvDejaInclus.add(rdv);
+                    }
+                    long fId = rs.getLong("facture_id");
+                    Long factureId = rs.wasNull() ? null : fId;
+                    resultats.add(new ConsultationFacturableDTO(
+                            rs.getLong("id"),
+                            "CONSULTATION",
+                            rs.getLong("dossier_id"),
+                            rs.getString("patient_nom"),
+                            rs.getString("medecin_nom"),
+                            rs.getTimestamp("date_consultation").toLocalDateTime(),
+                            rs.getInt("nb_actes"),
+                            rs.getBigDecimal("total"),
+                            factureId,
+                            rs.getString("facture_numero"),
+                            rs.getString("facture_statut")
+                    ));
                 }
-                long fId = rs.getLong("facture_id");
-                Long factureId = rs.wasNull() ? null : fId;
-                resultats.add(new ConsultationFacturableDTO(
-                        rs.getLong("id"),
-                        "CONSULTATION",
-                        rs.getLong("dossier_id"),
-                        rs.getString("patient_nom"),
-                        rs.getString("medecin_nom"),
-                        rs.getTimestamp("date_consultation").toLocalDateTime(),
-                        rs.getInt("nb_actes"),
-                        rs.getBigDecimal("total"),
-                        factureId,
-                        rs.getString("facture_numero"),
-                        rs.getString("facture_statut")
-                ));
             }
         }
 
@@ -475,30 +507,34 @@ public class JdbcFactureRepository implements FactureRepository {
                     JOIN patient p ON p.id = d.patient_id
                     JOIN utilisateurs u ON u.id_utilisateur = cm.medecin_id
                     JOIN consultation_module_intervention cmi ON cmi.id_consultation = cm.id
-                    WHERE cm.statut = 'TERMINEE'
+                    WHERE cm.statut = 'TERMINEE'""" + filtreCabinet + """
                     GROUP BY cm.id, cm.dossier_id, cm.rdv_id, cm.date_consultation,
                              p.prenom, p.nom, u.prenom, u.nom
                     ORDER BY cm.date_consultation DESC, cm.id DESC
-                    """);
-                 var rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    long rdv = rs.getLong("rdv_id");
-                    if (!rs.wasNull() && rdvDejaInclus.contains(rdv)) {
-                        continue;
+                    """)) {
+                if (cabinetId != null) {
+                    ps.setLong(1, cabinetId);
+                }
+                try (var rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        long rdv = rs.getLong("rdv_id");
+                        if (!rs.wasNull() && rdvDejaInclus.contains(rdv)) {
+                            continue;
+                        }
+                        resultats.add(new ConsultationFacturableDTO(
+                                rs.getLong("id"),
+                                "MODULE_M5",
+                                rs.getLong("dossier_id"),
+                                rs.getString("patient_nom"),
+                                rs.getString("medecin_nom"),
+                                rs.getTimestamp("date_consultation").toLocalDateTime(),
+                                rs.getInt("nb_actes"),
+                                rs.getBigDecimal("total"),
+                                null,
+                                null,
+                                null
+                        ));
                     }
-                    resultats.add(new ConsultationFacturableDTO(
-                            rs.getLong("id"),
-                            "MODULE_M5",
-                            rs.getLong("dossier_id"),
-                            rs.getString("patient_nom"),
-                            rs.getString("medecin_nom"),
-                            rs.getTimestamp("date_consultation").toLocalDateTime(),
-                            rs.getInt("nb_actes"),
-                            rs.getBigDecimal("total"),
-                            null,
-                            null,
-                            null
-                    ));
                 }
             }
         }

@@ -55,11 +55,31 @@ public class JdbcSituationFinanciereRepository implements SituationFinanciereRep
 
     @Override
     public List<SituationFinanciere> listerToutes(Connection cn) throws SQLException {
+        return listerToutes(cn, null);
+    }
+
+    @Override
+    public List<SituationFinanciere> listerToutes(Connection cn, Long cabinetId) throws SQLException {
         var resultats = new ArrayList<SituationFinanciere>();
-        try (var ps = cn.prepareStatement(SELECT_SF + " ORDER BY credit DESC, id DESC");
-             var rs = ps.executeQuery()) {
-            while (rs.next()) {
-                resultats.add(mapSf(rs));
+        String sql = cabinetId == null
+                ? SELECT_SF + " ORDER BY credit DESC, id DESC"
+                : """
+                  SELECT sf.id, sf.id_dossier, sf.total_actes, sf.total_paye, sf.credit,
+                         sf.statut, sf.en_promo, sf.date_creation, sf.cree_par
+                  FROM situation_financiere sf
+                  JOIN dossier_medical d ON d.id = sf.id_dossier
+                  JOIN patient p ON p.id = d.patient_id
+                  WHERE COALESCE(p.cabinet_id, 1) = ?
+                  ORDER BY sf.credit DESC, sf.id DESC
+                  """;
+        try (var ps = cn.prepareStatement(sql)) {
+            if (cabinetId != null) {
+                ps.setLong(1, cabinetId);
+            }
+            try (var rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    resultats.add(mapSf(rs));
+                }
             }
         }
         return resultats;

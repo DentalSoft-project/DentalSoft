@@ -565,6 +565,7 @@ public class PaiementPanel extends JPanel {
         }
         PaiementDTO paiement = modelePaiements.getPaiement(row);
         FactureDTO facture = factureSelectionnee;
+        var cabinet = ma.dentalsoft.ui.components.DocumentPrinter.chargerCabinetCourant();
 
         PrinterJob job = PrinterJob.getPrinterJob();
         job.setJobName("Reçu paiement " + paiement.reference());
@@ -576,31 +577,55 @@ public class PaiementPanel extends JPanel {
                 }
                 Graphics2D g2 = (Graphics2D) graphics;
                 g2.translate(pageFormat.getImageableX(), pageFormat.getImageableY());
-                int y = 24;
-                g2.setFont(new Font("SansSerif", Font.BOLD, 16));
-                g2.drawString(ma.dentalsoft.ui.util.CabinetCourantHelper.nomCabinet().toUpperCase(), 20, y);
-                y += 22;
-                g2.setFont(new Font("SansSerif", Font.BOLD, 13));
-                g2.drawString("REÇU DE PAIEMENT", 20, y);
-                y += 24;
-                g2.setFont(new Font("SansSerif", Font.PLAIN, 11));
-                g2.drawString("Facture N° : " + facture.numero(), 20, y);
-                y += 18;
-                g2.drawString("Date du paiement : " + formaterDate(paiement.datePaiement()), 20, y);
-                y += 18;
-                g2.drawString("Référence : " + paiement.reference(), 20, y);
-                y += 18;
-                g2.drawString("Mode de règlement : " + paiement.mode(), 20, y);
-                y += 22;
-                g2.setFont(new Font("SansSerif", Font.BOLD, 12));
-                g2.drawString("Montant encaissé : " + formaterMontant(paiement.montant()), 20, y);
-                y += 22;
-                g2.setFont(new Font("SansSerif", Font.PLAIN, 11));
-                g2.drawString("Total facture : " + formaterMontant(facture.total()), 20, y);
-                y += 16;
-                g2.drawString("Cumul payé : " + formaterMontant(facture.totalPaye()), 20, y);
-                y += 16;
-                g2.drawString("Reste à payer : " + formaterMontant(facture.reste()), 20, y);
+                int width = (int) Math.max(460, pageFormat.getImageableWidth());
+                int x = 16;
+                int w = width - 32;
+
+                int y = ma.dentalsoft.ui.components.DocumentPrinter.dessinerEntete(
+                        g2, pageFormat, cabinet, "REÇU DE PAIEMENT", "Facture " + facture.numero());
+
+                // Encadré montant encaissé mis en avant
+                g2.setColor(ma.dentalsoft.ui.components.DocumentPrinter.TEAL_SOFT);
+                g2.fill(new java.awt.geom.RoundRectangle2D.Float(x, y, w, 52, 10, 10));
+                g2.setColor(ma.dentalsoft.ui.components.DocumentPrinter.TEAL);
+                g2.setStroke(new java.awt.BasicStroke(1.0f));
+                g2.draw(new java.awt.geom.RoundRectangle2D.Float(x, y, w, 52, 10, 10));
+                g2.setFont(new Font("SansSerif", Font.BOLD, 10));
+                g2.setColor(new Color(0x0F766E));
+                g2.drawString("MONTANT ENCAISSÉ", x + 16, y + 21);
+                g2.setFont(new Font("SansSerif", Font.BOLD, 20));
+                g2.setColor(ma.dentalsoft.ui.components.DocumentPrinter.NAVY);
+                ma.dentalsoft.ui.components.DocumentPrinter.drawRight(
+                        g2, formaterMontant(paiement.montant()), x + w - 16, y + 34);
+                g2.setFont(new Font("SansSerif", Font.PLAIN, 9));
+                g2.setColor(ma.dentalsoft.ui.components.DocumentPrinter.MUTED);
+                g2.drawString("Mode de règlement : " + paiement.mode(), x + 16, y + 38);
+                y += 68;
+
+                // Détails du paiement
+                y = ma.dentalsoft.ui.components.DocumentPrinter.dessinerCarteInfos(g2, x, y, w, new String[][]{
+                        {"Facture N° :", facture.numero()},
+                        {"Date du paiement :", formaterDate(paiement.datePaiement())},
+                        {"Référence :", paiement.reference()},
+                        {"Mode de règlement :", paiement.mode()}
+                });
+
+                // Récapitulatif de la facture
+                y = ma.dentalsoft.ui.components.DocumentPrinter.dessinerCarteInfos(g2, x, y, w, new String[][]{
+                        {"Total facture :", formaterMontant(facture.total())},
+                        {"Cumul payé :", formaterMontant(facture.totalPaye())},
+                        {"Reste à payer :", formaterMontant(facture.reste())}
+                });
+
+                // Zone signature
+                g2.setFont(new Font("SansSerif", Font.PLAIN, 9));
+                g2.setColor(ma.dentalsoft.ui.components.DocumentPrinter.MUTED);
+                g2.drawString("Merci pour votre confiance.", x + 4, y + 18);
+                ma.dentalsoft.ui.components.DocumentPrinter.drawRight(g2, "Cachet & signature du cabinet", x + w - 4, y + 18);
+                g2.setColor(ma.dentalsoft.ui.components.DocumentPrinter.BORDER);
+                g2.drawLine(x + w - 170, y + 60, x + w - 4, y + 60);
+
+                ma.dentalsoft.ui.components.DocumentPrinter.dessinerPiedDePage(g2, pageFormat, cabinet);
                 return PAGE_EXISTS;
             }
         });

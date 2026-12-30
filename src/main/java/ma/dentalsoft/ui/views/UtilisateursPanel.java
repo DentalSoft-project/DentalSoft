@@ -739,8 +739,22 @@ public final class UtilisateursPanel extends JPanel {
         private final JTextField adresse = new JTextField(18);
         private final JTextField login = new JTextField(18);
         private final JPasswordField motDePasse = new JPasswordField(18);
-        private final JTextField specialite = new JTextField(18);
-        private final JTextField cnss = new JTextField(18);
+        private static final String[] SPECIALITES_DENTAIRES = {
+                "",
+                "Omnipratique",
+                "Chirurgie dentaire",
+                "Orthodontie",
+                "Parodontologie",
+                "Endodontie",
+                "Implantologie",
+                "Prothèse dentaire",
+                "Pédodontie",
+                "Chirurgie orale et maxillo-faciale",
+                "Esthétique dentaire",
+                "Radiologie dentaire"
+        };
+        private final JComboBox<String> specialite = new JComboBox<>(SPECIALITES_DENTAIRES);
+        private final JComboBox<String> cnss = new JComboBox<>();
         private final JTextField commission = new JTextField(18);
         private final FormFieldPanel nomField = champ("Nom", nom, true);
         private final FormFieldPanel prenomField = champ("Prénom", prenom, true);
@@ -752,7 +766,7 @@ public final class UtilisateursPanel extends JPanel {
         private final FormFieldPanel naissanceField = champ("Date de naissance", naissance, false);
         private final FormFieldPanel adresseField = champ("Adresse", adresse, false);
         private final FormFieldPanel specialiteField = champ("Spécialité", specialite, true);
-        private final FormFieldPanel cnssField = champ("CNSS", cnss, true);
+        private final FormFieldPanel cnssField = champ("Assurance", cnss, true);
         private final FormFieldPanel commissionField = champ("Commission (%)", commission, true);
         private final JLabel erreur = new JLabel(" ");
         private final JPanel specific = new JPanel(new GridBagLayout());
@@ -776,6 +790,8 @@ public final class UtilisateursPanel extends JPanel {
             setSize(ma.dentalsoft.ui.theme.UiTheme.fitToScreen(780, 720));
             setLocationRelativeTo(owner);
             remplirRoles(roles);
+            configurerSpecialites();
+            remplirAssurances();
             construire();
             if (utilisateur != null) {
                 remplirUtilisateur(utilisateur);
@@ -798,6 +814,54 @@ public final class UtilisateursPanel extends JPanel {
 
         private void remplirRoles(List<Role> roles) {
             roles.forEach(role::addItem);
+        }
+
+        private void configurerSpecialites() {
+            specialite.setRenderer(new DefaultListCellRenderer() {
+                @Override
+                public Component getListCellRendererComponent(
+                        javax.swing.JList<?> list, Object value, int index,
+                        boolean selected, boolean cellHasFocus) {
+                    super.getListCellRendererComponent(list, value, index, selected, cellHasFocus);
+                    String texte = value == null ? "" : value.toString();
+                    setText(texte.isBlank() ? "— Sélectionner une spécialité —" : texte);
+                    return this;
+                }
+            });
+        }
+
+        private void remplirAssurances() {
+            cnss.removeAllItems();
+            cnss.addItem("");
+            try {
+                var service = ma.dentalsoft.config.ApplicationContext.getInstance()
+                        .getBean(ma.dentalsoft.service.api.AssuranceService.class);
+                if (service != null) {
+                    var assurances = service.lister();
+                    if (assurances != null) {
+                        for (var assurance : assurances) {
+                            if (assurance != null && assurance.getLibelle() != null
+                                    && !assurance.getLibelle().isBlank()) {
+                                cnss.addItem(assurance.getLibelle().trim());
+                            }
+                        }
+                    }
+                }
+            } catch (Exception ex) {
+                java.util.logging.Logger.getLogger(UtilisateursPanel.class.getName())
+                        .log(java.util.logging.Level.WARNING, "Impossible de charger les assurances", ex);
+            }
+            cnss.setRenderer(new DefaultListCellRenderer() {
+                @Override
+                public Component getListCellRendererComponent(
+                        javax.swing.JList<?> list, Object value, int index,
+                        boolean selected, boolean cellHasFocus) {
+                    super.getListCellRendererComponent(list, value, index, selected, cellHasFocus);
+                    String texte = value == null ? "" : value.toString();
+                    setText(texte.isBlank() ? "— Sélectionner une assurance —" : texte);
+                    return this;
+                }
+            });
         }
 
         private void construire() {
@@ -932,12 +996,29 @@ public final class UtilisateursPanel extends JPanel {
                 }
             }
             if (u instanceof Medecin medecin) {
-                specialite.setText(medecin.getSpecialite());
+                selectionnerDansCombo(specialite, medecin.getSpecialite());
             } else if (u instanceof Secretaire secretaire) {
-                cnss.setText(secretaire.getNumCnss());
+                selectionnerDansCombo(cnss, secretaire.getNumCnss());
                 commission.setText(secretaire.getCommission() == null
                         ? "" : secretaire.getCommission().toString());
             }
+        }
+
+        private void selectionnerDansCombo(JComboBox<String> combo, String valeur) {
+            if (valeur == null || valeur.isBlank()) {
+                combo.setSelectedIndex(0);
+                return;
+            }
+            String cible = valeur.trim();
+            for (int i = 0; i < combo.getItemCount(); i++) {
+                if (cible.equalsIgnoreCase(combo.getItemAt(i))) {
+                    combo.setSelectedIndex(i);
+                    return;
+                }
+            }
+            // Conserver une éventuelle ancienne valeur sans la perdre.
+            combo.addItem(cible);
+            combo.setSelectedItem(cible);
         }
 
         private void sauvegarder() {
@@ -975,12 +1056,16 @@ public final class UtilisateursPanel extends JPanel {
             String numeroCnss = null;
             Double taux = null;
             if (choisi != null && Role.MEDECIN.equals(choisi.getCode())) {
-                valide &= exiger(specialiteField, specialite.getText(), "La spécialité est obligatoire.");
-                spec = specialite.getText();
+                String specChoisie = specialite.getSelectedItem() == null
+                        ? "" : specialite.getSelectedItem().toString().trim();
+                valide &= exiger(specialiteField, specChoisie, "La spécialité est obligatoire.");
+                spec = specChoisie;
             } else if (choisi != null && Role.SECRETAIRE.equals(choisi.getCode())) {
-                valide &= exiger(cnssField, cnss.getText(), "Le numéro CNSS est obligatoire.");
+                String assuranceChoisie = cnss.getSelectedItem() == null
+                        ? "" : cnss.getSelectedItem().toString().trim();
+                valide &= exiger(cnssField, assuranceChoisie, "L'assurance est obligatoire.");
                 valide &= exiger(commissionField, commission.getText(), "La commission est obligatoire.");
-                numeroCnss = cnss.getText();
+                numeroCnss = assuranceChoisie;
                 try {
                     taux = Double.valueOf(commission.getText().trim().replace(',', '.'));
                 } catch (NumberFormatException e) {

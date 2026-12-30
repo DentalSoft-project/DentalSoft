@@ -97,7 +97,7 @@ public class JdbcFileAttenteRepository implements FileAttenteRepository {
                          AND r.statut <> 'ANNULE'
                         """);
         if (cabinetId != null) {
-            inner.append(" AND (p.cabinet_id = ? OR p.cabinet_id IS NULL) ");
+            inner.append(" AND COALESCE(p.cabinet_id, 1) = ? ");
         }
         if (medecinId != null) {
             inner.append(" AND r.medecin_id = ? ");

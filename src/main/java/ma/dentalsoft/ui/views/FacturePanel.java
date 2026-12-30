@@ -272,9 +272,29 @@ public class FacturePanel extends JPanel {
         gauche.setOpaque(false);
         gauche.setLayout(new BoxLayout(gauche, BoxLayout.Y_AXIS));
 
-        var cabinet = new JLabel(ma.dentalsoft.ui.util.CabinetCourantHelper.nomCabinet().toUpperCase() + " — DÉTAIL & APERÇU A4");
-        cabinet.setFont(UiTypography.caption().deriveFont(Font.BOLD));
-        cabinet.setForeground(UiColors.SECONDARY);
+        var cabinetLabel = new JLabel("DÉTAIL & APERÇU A4 DE LA FACTURE");
+        cabinetLabel.setFont(UiTypography.caption().deriveFont(Font.BOLD));
+        cabinetLabel.setForeground(UiColors.SECONDARY);
+        new SwingWorker<ma.dentalsoft.domain.CabinetMedical, Void>() {
+            @Override
+            protected ma.dentalsoft.domain.CabinetMedical doInBackground() {
+                return ma.dentalsoft.ui.components.DocumentPrinter.chargerCabinetCourant();
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    var cab = get();
+                    if (cab != null && cab.getNom() != null && !cab.getNom().isBlank()) {
+                        cabinetLabel.setText(
+                                ma.dentalsoft.ui.components.DocumentPrinter.nomCabinet(cab)
+                                        + " — DÉTAIL & APERÇU A4");
+                    }
+                } catch (Exception ignored) {
+                    // Garde le libellé générique
+                }
+            }
+        }.execute();
 
         detailNumero.setFont(UiTypography.sectionTitle());
         detailNumero.setForeground(UiColors.PRIMARY);
@@ -285,7 +305,7 @@ public class FacturePanel extends JPanel {
         detailMotif.setFont(UiTypography.caption());
         detailMotif.setForeground(COULEUR_DANGER);
 
-        gauche.add(cabinet);
+        gauche.add(cabinetLabel);
         gauche.add(Box.createVerticalStrut(4));
         gauche.add(detailNumero);
         gauche.add(Box.createVerticalStrut(2));
@@ -628,6 +648,7 @@ public class FacturePanel extends JPanel {
         }
         FactureDTO f = factureSelectionnee;
         List<LigneFactureDTO> lignes = List.copyOf(lignesSelectionnees);
+        var cabinet = ma.dentalsoft.ui.components.DocumentPrinter.chargerCabinetCourant();
         PrinterJob job = PrinterJob.getPrinterJob();
         job.setJobName("Facture " + f.numero());
         job.setPrintable((Graphics graphics, PageFormat pf, int pageIndex) -> {
@@ -636,41 +657,89 @@ public class FacturePanel extends JPanel {
             }
             Graphics2D g = (Graphics2D) graphics;
             g.translate(pf.getImageableX(), pf.getImageableY());
-            int y = 24;
-            g.setFont(UiTypography.bold(16));
-            g.drawString(ma.dentalsoft.ui.util.CabinetCourantHelper.nomCabinet().toUpperCase(), 20, y);
-            y += 22;
-            g.setFont(UiTypography.bold(13));
-            g.drawString("Facture N° " + f.numero() + "  (" + f.statut() + " — " + f.statutReglement() + ")", 20, y);
-            y += 18;
-            g.setFont(UiTypography.body());
-            g.drawString("Date : " + formaterDate(f.dateFacture()) + "   |   Consultation #" + f.consultationId(), 20, y);
-            y += 24;
-            g.setFont(UiTypography.bold(11));
-            g.drawString("Pos", 20, y);
-            g.drawString("Acte", 55, y);
-            g.drawString("Qté", 290, y);
-            g.drawString("P.U.", 335, y);
-            g.drawString("Sous-total", 425, y);
-            y += 8;
-            g.drawLine(20, y, 500, y);
-            y += 16;
-            g.setFont(UiTypography.body());
+            int width = (int) Math.max(460, pf.getImageableWidth());
+            int x = 16;
+            int w = width - 32;
+
+            int y = ma.dentalsoft.ui.components.DocumentPrinter.dessinerEntete(
+                    g, pf, cabinet, "FACTURE", "N° " + f.numero());
+
+            y = ma.dentalsoft.ui.components.DocumentPrinter.dessinerCarteInfos(g, x, y, w, new String[][]{
+                    {"Numéro de facture :", f.numero()},
+                    {"Date d'émission :", formaterDate(f.dateFacture())},
+                    {"Consultation :", "#" + f.consultationId()},
+                    {"Statut :", f.statut() + "  ·  " + f.statutReglement()}
+            });
+
+            // En-tête du tableau des actes
+            int rowH = 22;
+            g.setColor(ma.dentalsoft.ui.components.DocumentPrinter.NAVY);
+            g.fill(new java.awt.geom.RoundRectangle2D.Float(x, y, w, rowH, 6, 6));
+            g.setColor(Color.WHITE);
+            g.setFont(new Font("SansSerif", Font.BOLD, 10));
+            int colPos = x + 10;
+            int colActe = x + 44;
+            int colQte = x + w - 190;
+            int colPu = x + w - 105;
+            int colTotal = x + w - 12;
+            g.drawString("#", colPos, y + 14);
+            g.drawString("Désignation de l'acte", colActe, y + 14);
+            ma.dentalsoft.ui.components.DocumentPrinter.drawRight(g, "Qté", colQte, y + 14);
+            ma.dentalsoft.ui.components.DocumentPrinter.drawRight(g, "P.U.", colPu, y + 14);
+            ma.dentalsoft.ui.components.DocumentPrinter.drawRight(g, "Sous-total", colTotal, y + 14);
+            y += rowH;
+
+            g.setFont(new Font("SansSerif", Font.PLAIN, 10));
+            int idx = 0;
             for (LigneFactureDTO l : lignes) {
-                g.drawString(String.valueOf(l.position()), 20, y);
-                g.drawString(l.libelleActeSnapshot(), 55, y);
-                g.drawString(String.valueOf(l.quantite()), 290, y);
-                g.drawString(formaterMontant(l.prixUnitaire()), 335, y);
-                g.drawString(formaterMontant(l.sousTotal()), 425, y);
-                y += 18;
+                if (idx % 2 == 1) {
+                    g.setColor(ma.dentalsoft.ui.components.DocumentPrinter.ZEBRA);
+                    g.fillRect(x, y, w, rowH);
+                }
+                g.setColor(ma.dentalsoft.ui.components.DocumentPrinter.BORDER);
+                g.drawLine(x, y + rowH, x + w, y + rowH);
+                g.setColor(ma.dentalsoft.ui.components.DocumentPrinter.TEXT);
+                g.drawString(String.valueOf(l.position()), colPos, y + 14);
+                g.drawString(ma.dentalsoft.ui.components.DocumentPrinter.tronquer(
+                        g, l.libelleActeSnapshot(), colQte - colActe - 28), colActe, y + 14);
+                ma.dentalsoft.ui.components.DocumentPrinter.drawRight(g, String.valueOf(l.quantite()), colQte, y + 14);
+                ma.dentalsoft.ui.components.DocumentPrinter.drawRight(g, formaterMontant(l.prixUnitaire()), colPu, y + 14);
+                g.setFont(new Font("SansSerif", Font.BOLD, 10));
+                ma.dentalsoft.ui.components.DocumentPrinter.drawRight(g, formaterMontant(l.sousTotal()), colTotal, y + 14);
+                g.setFont(new Font("SansSerif", Font.PLAIN, 10));
+                y += rowH;
+                idx++;
             }
-            y += 12;
-            g.drawLine(20, y, 500, y);
-            y += 20;
-            g.setFont(UiTypography.bold(12));
-            g.drawString("Total : " + formaterMontant(f.total())
-                    + "   |   Payé : " + formaterMontant(f.totalPaye())
-                    + "   |   Reste : " + formaterMontant(f.reste()), 20, y);
+
+            // Bloc totaux aligné à droite
+            y += 18;
+            int boxW = 215;
+            int boxX = x + w - boxW;
+            g.setColor(ma.dentalsoft.ui.components.DocumentPrinter.SURFACE_SOFT);
+            g.fill(new java.awt.geom.RoundRectangle2D.Float(boxX, y, boxW, 68, 8, 8));
+            g.setColor(ma.dentalsoft.ui.components.DocumentPrinter.BORDER);
+            g.draw(new java.awt.geom.RoundRectangle2D.Float(boxX, y, boxW, 68, 8, 8));
+
+            g.setFont(new Font("SansSerif", Font.PLAIN, 10));
+            g.setColor(ma.dentalsoft.ui.components.DocumentPrinter.MUTED);
+            g.drawString("Total facture", boxX + 12, y + 19);
+            g.setColor(ma.dentalsoft.ui.components.DocumentPrinter.TEXT);
+            ma.dentalsoft.ui.components.DocumentPrinter.drawRight(g, formaterMontant(f.total()), boxX + boxW - 12, y + 19);
+
+            g.setColor(ma.dentalsoft.ui.components.DocumentPrinter.MUTED);
+            g.drawString("Déjà payé", boxX + 12, y + 37);
+            g.setColor(new Color(0x0F766E));
+            ma.dentalsoft.ui.components.DocumentPrinter.drawRight(g, formaterMontant(f.totalPaye()), boxX + boxW - 12, y + 37);
+
+            g.setColor(ma.dentalsoft.ui.components.DocumentPrinter.BORDER);
+            g.drawLine(boxX + 10, y + 45, boxX + boxW - 10, y + 45);
+
+            g.setFont(new Font("SansSerif", Font.BOLD, 11));
+            g.setColor(ma.dentalsoft.ui.components.DocumentPrinter.NAVY);
+            g.drawString("Reste à payer", boxX + 12, y + 60);
+            ma.dentalsoft.ui.components.DocumentPrinter.drawRight(g, formaterMontant(f.reste()), boxX + boxW - 12, y + 60);
+
+            ma.dentalsoft.ui.components.DocumentPrinter.dessinerPiedDePage(g, pf, cabinet);
             return Printable.PAGE_EXISTS;
         });
         if (job.printDialog()) {

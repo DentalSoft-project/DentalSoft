@@ -2,7 +2,9 @@ package ma.dentalsoft.ui.views;
 
 import ma.dentalsoft.config.ApplicationContext;
 import ma.dentalsoft.domain.CabinetMedical;
+import ma.dentalsoft.domain.Utilisateur;
 import ma.dentalsoft.service.api.CabinetService;
+import ma.dentalsoft.session.SessionManager;
 import ma.dentalsoft.ui.components.CardPanel;
 import ma.dentalsoft.ui.i18n.I18nManager;
 import ma.dentalsoft.ui.theme.UiColors;
@@ -40,10 +42,16 @@ public class AProposPanel extends JPanel {
     private final JTextArea txtContact = creerParagraphe();
     private final JLabel lblFooter = new JLabel();
 
+    private final SessionManager session;
     private CabinetMedical cabinetPrincipal;
     private final Runnable i18nListener = this::actualiserTextes;
 
     public AProposPanel() {
+        this(SessionManager.getInstance());
+    }
+
+    public AProposPanel(SessionManager session) {
+        this.session = session;
         setLayout(new BorderLayout());
         setOpaque(false);
 
@@ -123,11 +131,35 @@ public class AProposPanel extends JPanel {
         }
     }
 
+    /** Recharge les informations du cabinet de l'utilisateur connecté. */
+    public void rafraichir() {
+        chargerInfosCabinet();
+    }
+
     private void chargerInfosCabinet() {
+        Utilisateur u = session != null ? session.getUtilisateur() : null;
+        Long cabinetId = u != null ? u.getCabinetId() : null;
         new SwingWorker<CabinetMedical, Void>() {
             @Override
             protected CabinetMedical doInBackground() {
-                return ma.dentalsoft.ui.util.CabinetCourantHelper.obtenirCabinetCourant();
+                try {
+                    CabinetService service = ApplicationContext.getInstance().getBean(CabinetService.class);
+                    if (service == null) return null;
+                    List<CabinetMedical> cabinets = service.listerCabinets();
+                    if (cabinets == null || cabinets.isEmpty()) return null;
+                    if (cabinetId != null) {
+                        for (CabinetMedical c : cabinets) {
+                            if (cabinetId.equals(c.getId())) {
+                                return c;
+                            }
+                        }
+                    }
+                    return cabinets.get(0);
+                } catch (Exception ex) {
+                    java.util.logging.Logger.getLogger(AProposPanel.class.getName())
+                            .log(java.util.logging.Level.WARNING, "Impossible de charger les infos du cabinet", ex);
+                    return null;
+                }
             }
 
             @Override
@@ -239,14 +271,16 @@ public class AProposPanel extends JPanel {
 
     private void actualiserTextes() {
         String nomCabinet = (cabinetPrincipal != null && cabinetPrincipal.getNom() != null && !cabinetPrincipal.getNom().isBlank())
-                ? cabinetPrincipal.getNom()
-                : "Cabinet Dentaire YOU SMILE";
+                ? cabinetPrincipal.getNom().trim()
+                : "";
 
-        lblTitle.setText(I18nManager.get("about.title") + " — " + nomCabinet);
+        lblTitle.setText(nomCabinet.isEmpty()
+                ? I18nManager.get("about.title")
+                : I18nManager.get("about.title") + " — " + nomCabinet);
         lblSubtitle.setText(I18nManager.get("about.subtitle"));
         lblMissionTitle.setText(I18nManager.get("about.mission_title"));
         String descDb = (cabinetPrincipal != null && cabinetPrincipal.getDescription() != null && !cabinetPrincipal.getDescription().isBlank())
-                ? cabinetPrincipal.getDescription() + "\n\n"
+                ? cabinetPrincipal.getDescription().trim() + "\n\n"
                 : "";
         txtMission.setText(descDb + I18nManager.get("about.mission_body"));
 
@@ -260,24 +294,22 @@ public class AProposPanel extends JPanel {
         StringBuilder contact = new StringBuilder();
         if (cabinetPrincipal != null) {
             if (cabinetPrincipal.getAdresse() != null && !cabinetPrincipal.getAdresse().isBlank()) {
-                contact.append("Adresse : ").append(cabinetPrincipal.getAdresse()).append("\n");
+                contact.append("Adresse : ").append(cabinetPrincipal.getAdresse().trim()).append("\n");
             }
             if (cabinetPrincipal.getTelephone1() != null && !cabinetPrincipal.getTelephone1().isBlank()) {
-                contact.append("Téléphone : ").append(cabinetPrincipal.getTelephone1());
+                contact.append("Téléphone : ").append(cabinetPrincipal.getTelephone1().trim());
                 if (cabinetPrincipal.getTelephone2() != null && !cabinetPrincipal.getTelephone2().isBlank()) {
-                    contact.append(" / ").append(cabinetPrincipal.getTelephone2());
+                    contact.append(" / ").append(cabinetPrincipal.getTelephone2().trim());
                 }
                 contact.append("\n");
             }
             if (cabinetPrincipal.getEmail() != null && !cabinetPrincipal.getEmail().isBlank()) {
-                contact.append("Email : ").append(cabinetPrincipal.getEmail()).append("\n");
+                contact.append("Email : ").append(cabinetPrincipal.getEmail().trim()).append("\n");
             }
             if (cabinetPrincipal.getSiteWeb() != null && !cabinetPrincipal.getSiteWeb().isBlank()) {
-                contact.append("Site web : ").append(cabinetPrincipal.getSiteWeb()).append("\n");
+                contact.append("Site web : ").append(cabinetPrincipal.getSiteWeb().trim()).append("\n");
             }
             if (!contact.isEmpty()) contact.append("\n");
-        } else {
-            contact.append("Adresse : Casablanca, Maroc  •  Tél : +212 5 22 00 00 00  •  contact@yousmile.ma\n\n");
         }
         contact.append(I18nManager.get("about.quality_body"));
         txtContact.setText(contact.toString());

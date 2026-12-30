@@ -58,5 +58,13 @@ public interface RendezVousRepository {
 
     List<MedecinOptionDTO> listerMedecinsActifs(Connection cn) throws SQLException;
 
+    default List<MedecinOptionDTO> listerMedecinsActifs(Connection cn, Long cabinetId) throws SQLException {
+        return listerMedecinsActifs(cn);
+    }
+
     List<PatientDossierDTO> listerPatientsAvecDossier(Connection cn) throws SQLException;
+
+    default List<PatientDossierDTO> listerPatientsAvecDossier(Connection cn, Long cabinetId) throws SQLException {
+        return listerPatientsAvecDossier(cn);
+    }
 }

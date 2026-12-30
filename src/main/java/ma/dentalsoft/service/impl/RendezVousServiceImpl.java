@@ -326,8 +326,9 @@ public class RendezVousServiceImpl implements RendezVousService {
     @Override
     public List<MedecinOptionDTO> listerMedecinsActifs() throws DentalSoftException {
         exigerUnePermission(Permission.RDV_CONSULTER, Permission.AGENDA_CONSULTER);
+        Long cabinetId = cabinetFiltreSession();
         try (Connection cn = ouvrirConnexion()) {
-            return repository.listerMedecinsActifs(cn);
+            return repository.listerMedecinsActifs(cn, cabinetId);
         } catch (SQLException e) {
             throw new DatabaseException("Erreur lors du chargement des médecins.", e);
         }
@@ -336,11 +337,20 @@ public class RendezVousServiceImpl implements RendezVousService {
     @Override
     public List<PatientDossierDTO> listerPatientsAvecDossier() throws DentalSoftException {
         exigerUnePermission(Permission.RDV_CONSULTER, Permission.RDV_CREER, Permission.AGENDA_CONSULTER);
+        Long cabinetId = cabinetFiltreSession();
         try (Connection cn = ouvrirConnexion()) {
-            return repository.listerPatientsAvecDossier(cn);
+            return repository.listerPatientsAvecDossier(cn, cabinetId);
         } catch (SQLException e) {
             throw new DatabaseException("Erreur lors du chargement des patients.", e);
         }
+    }
+
+    private Long cabinetFiltreSession() {
+        var u = SessionManager.getInstance().getUtilisateur();
+        if (u == null || u.getRole() == null || "ADMIN".equals(u.getRole().getCode())) {
+            return null;
+        }
+        return u.getCabinetId();
     }
 
     protected Connection ouvrirConnexion() throws SQLException {

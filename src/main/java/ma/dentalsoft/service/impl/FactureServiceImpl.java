@@ -272,9 +272,10 @@ public class FactureServiceImpl implements FactureService {
 
     @Override
     public List<FactureDTO> listerFactures() throws DentalSoftException {
-        verifierAcces();
+        Utilisateur utilisateur = verifierAcces();
+        Long cabinetId = utilisateur.getCabinetId();
         try (Connection cn = ouvrirConnexion()) {
-            List<Facture> factures = factureRepository.listerToutes(cn);
+            List<Facture> factures = factureRepository.listerToutes(cn, cabinetId);
             var dtos = new ArrayList<FactureDTO>(factures.size());
             for (Facture facture : factures) {
                 BigDecimal totalPaye = factureRepository.calculerTotalPaye(cn, facture.getId());
@@ -312,9 +313,10 @@ public class FactureServiceImpl implements FactureService {
 
     @Override
     public List<ConsultationFacturableDTO> listerConsultationsFacturables() throws DentalSoftException {
-        verifierAcces();
+        Utilisateur utilisateur = verifierAcces();
+        Long cabinetId = utilisateur.getCabinetId();
         try (Connection cn = ouvrirConnexion()) {
-            return factureRepository.listerConsultationsFacturables(cn);
+            return factureRepository.listerConsultationsFacturables(cn, cabinetId);
         } catch (SQLException e) {
             throw new DatabaseException("Échec du chargement des consultations facturables.", e);
         }
