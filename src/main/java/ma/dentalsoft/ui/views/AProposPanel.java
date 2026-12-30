@@ -127,16 +127,7 @@ public class AProposPanel extends JPanel {
         new SwingWorker<CabinetMedical, Void>() {
             @Override
             protected CabinetMedical doInBackground() {
-                try {
-                    CabinetService service = ApplicationContext.getInstance().getBean(CabinetService.class);
-                    if (service == null) return null;
-                    List<CabinetMedical> cabinets = service.listerCabinets();
-                    return cabinets.isEmpty() ? null : cabinets.get(0);
-                } catch (Exception ex) {
-                    java.util.logging.Logger.getLogger(AProposPanel.class.getName())
-                            .log(java.util.logging.Level.WARNING, "Impossible de charger les infos du cabinet", ex);
-                    return null;
-                }
+                return ma.dentalsoft.ui.util.CabinetCourantHelper.obtenirCabinetCourant();
             }
 
             @Override

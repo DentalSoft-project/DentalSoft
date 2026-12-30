@@ -578,7 +578,7 @@ public class PaiementPanel extends JPanel {
                 g2.translate(pageFormat.getImageableX(), pageFormat.getImageableY());
                 int y = 24;
                 g2.setFont(new Font("SansSerif", Font.BOLD, 16));
-                g2.drawString("CABINET DENTAIRE YOU SMILE", 20, y);
+                g2.drawString(ma.dentalsoft.ui.util.CabinetCourantHelper.nomCabinet().toUpperCase(), 20, y);
                 y += 22;
                 g2.setFont(new Font("SansSerif", Font.BOLD, 13));
                 g2.drawString("REÇU DE PAIEMENT", 20, y);

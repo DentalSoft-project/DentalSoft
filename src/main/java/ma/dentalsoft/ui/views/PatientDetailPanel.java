@@ -1062,7 +1062,7 @@ public class PatientDetailPanel extends JPanel {
                 + "<div style='border-bottom:2px solid #0D9488;padding-bottom:8px;margin-bottom:10px;'>"
                 + "<table width='100%'><tr>"
                 + "<td><b style='font-size:16px;color:#0F3559;'>DentalSoft</b><br>"
-                + "<span style='font-size:10px;color:#64748B;'>Cabinet dentaire YOU SMILE · Casablanca</span></td>"
+                + "<span style='font-size:10px;color:#64748B;'>" + esc(ma.dentalsoft.ui.util.CabinetCourantHelper.sousTitreCabinet()) + "</span></td>"
                 + "<td align='right'><b style='color:#0D9488;font-size:12px;'>ORDONNANCE MÉDICALE</b><br>"
                 + "<span style='font-size:10px;color:#64748B;'>Date : " + date + "</span></td>"
                 + "</tr></table></div>"
@@ -1099,7 +1099,7 @@ public class PatientDetailPanel extends JPanel {
             String du = cert.dateDebut() != null ? cert.dateDebut().format(FMT_DATE) : "—";
             String au = cert.dateFin() != null ? cert.dateFin().format(FMT_DATE) : "—";
             corps = "<p style='line-height:1.55;margin:10px 0;'>Je soussigné(e), <b>" + medecin
-                    + "</b>, chirurgien-dentiste au Cabinet YOU SMILE, certifie que le/la patient(e) <b>"
+                    + "</b>, chirurgien-dentiste au " + esc(ma.dentalsoft.ui.util.CabinetCourantHelper.nomCabinet()) + ", certifie que le/la patient(e) <b>"
                     + nomPatient + "</b> a bénéficié de soins dentaires nécessitant un repos médical :</p>"
                     + "<div style='background:#E0F7FA;padding:8px 12px;margin:10px 0;text-align:center;'>"
                     + "<b style='color:#0E7490;font-size:12px;'>Du " + du + " au " + au
@@ -1115,8 +1115,8 @@ public class PatientDetailPanel extends JPanel {
                 + "<div style='border-bottom:2px solid #0D9488;padding-bottom:8px;margin-bottom:10px;'>"
                 + "<table width='100%'><tr>"
                 + "<td><b style='font-size:16px;color:#0F3559;'>DentalSoft</b><br>"
-                + "<span style='font-size:10px;color:#64748B;'>Cabinet dentaire YOU SMILE · Casablanca</span></td>"
-                + "<td align='right'><span style='font-size:10px;color:#64748B;'>Casablanca, le " + dateEm + "</span></td>"
+                + "<span style='font-size:10px;color:#64748B;'>" + esc(ma.dentalsoft.ui.util.CabinetCourantHelper.sousTitreCabinet()) + "</span></td>"
+                + "<td align='right'><span style='font-size:10px;color:#64748B;'>Le " + dateEm + "</span></td>"
                 + "</tr></table></div>"
                 + "<div style='text-align:center;margin:8px 0 12px 0;'>"
                 + "<b style='font-size:15px;color:#0F3559;letter-spacing:1px;'>CERTIFICAT MÉDICAL</b>"

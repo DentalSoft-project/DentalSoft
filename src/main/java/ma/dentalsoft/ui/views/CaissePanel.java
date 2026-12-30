@@ -356,7 +356,7 @@ public class CaissePanel extends JPanel {
                 g2.translate(pageFormat.getImageableX(), pageFormat.getImageableY());
                 int y = 26;
                 g2.setFont(new Font("SansSerif", Font.BOLD, 16));
-                g2.drawString("CABINET DENTAIRE YOU SMILE — RAPPORT DE CAISSE", 20, y);
+                g2.drawString(ma.dentalsoft.ui.util.CabinetCourantHelper.nomCabinet().toUpperCase() + " — RAPPORT DE CAISSE", 20, y);
                 y += 22;
                 g2.setFont(new Font("SansSerif", Font.PLAIN, 11));
                 g2.drawString("Période : du " + FORMAT_DATE.format(stats.dateDebut())

@@ -272,7 +272,7 @@ public class FacturePanel extends JPanel {
         gauche.setOpaque(false);
         gauche.setLayout(new BoxLayout(gauche, BoxLayout.Y_AXIS));
 
-        var cabinet = new JLabel("CABINET DENTAIRE YOU SMILE — DÉTAIL & APERÇU A4");
+        var cabinet = new JLabel(ma.dentalsoft.ui.util.CabinetCourantHelper.nomCabinet().toUpperCase() + " — DÉTAIL & APERÇU A4");
         cabinet.setFont(UiTypography.caption().deriveFont(Font.BOLD));
         cabinet.setForeground(UiColors.SECONDARY);
 
@@ -638,7 +638,7 @@ public class FacturePanel extends JPanel {
             g.translate(pf.getImageableX(), pf.getImageableY());
             int y = 24;
             g.setFont(UiTypography.bold(16));
-            g.drawString("CABINET DENTAIRE YOU SMILE", 20, y);
+            g.drawString(ma.dentalsoft.ui.util.CabinetCourantHelper.nomCabinet().toUpperCase(), 20, y);
             y += 22;
             g.setFont(UiTypography.bold(13));
             g.drawString("Facture N° " + f.numero() + "  (" + f.statut() + " — " + f.statutReglement() + ")", 20, y);
